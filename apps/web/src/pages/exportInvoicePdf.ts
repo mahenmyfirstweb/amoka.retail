@@ -337,7 +337,7 @@ async function buildEway(inv: Row) {
     { logo: exLogo, items: [L('Invoice From'), V(inv.exporter_name, true, 9.3), V(inv.exporter_address), ...(contact ? [V(contact, false, 7)] : [])] },
     [
       [{ items: [L('Invoice Number'), V(inv.invoice_no, true)] }, { items: [L('Delivery Note'), V(inv.delivery_note || inv.invoice_no)] }, { items: [V(`GST NO: ${inv.gst_no ?? ''}`, true), V(`IE CODE: ${inv.ie_code ?? ''}`)] }],
-      [{ items: [L('Invoice Date'), V(dmy(inv.invoice_date), true)] }, { items: [V(`Freight Term: ${inv.freight_term ?? ''}`), V(`FSSAI: ${inv.fssai_no ?? ''}`), V(`LUT No: ${inv.lut_no ?? ''}`, true), V(`Date: ${fy}`)] }],
+      [{ items: [L('Invoice Date'), V(dmy(inv.invoice_date), true)] }, { items: [V(`Freight Term: ${inv.freight_term ?? ''}`), V(`FSSAI: ${inv.fssai_no ?? ''}`), V(`LUT No: ${inv.lut_no ?? ''}`, true), V(`Date: ${fy}`), ...(inv.ewb_no ? [V(`E-way Bill No: ${inv.ewb_no}`, true)] : []), ...(inv.ewb_valid_upto ? [V(`Valid upto: ${dmy(inv.ewb_valid_upto)}`)] : []), ...(inv.vehicle_no ? [V(`Vehicle No: ${inv.vehicle_no}`)] : [])] }],
     ],
     [C3, C4],
   );

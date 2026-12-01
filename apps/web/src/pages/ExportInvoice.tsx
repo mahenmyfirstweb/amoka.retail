@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
+import { ClipboardPaste, Copy, Download, FileJson, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import { type Row } from '../lib/data';
 import { dateFmt, isoDate, qtyFmt, round2 } from '../lib/format';
@@ -21,9 +21,9 @@ export const byPackage = (b: Basis) => b === 'BOX' || b === 'CTN' || b === 'BAG'
 export const PER: Record<Basis, string> = { KG: '/kg', BOX: '/box', CTN: '/ctn', BAG: '/bag', PCS: '/pc' };
 export interface ExLine {
   description: string; brand: string; boxes: string; net_kg: string; gross_kg: string;
-  price: string; basis: Basis; pcs: string;
+  price: string; basis: Basis; pcs: string; hsn: string;
 }
-const blankLine = (): ExLine => ({ description: '', brand: '', boxes: '', net_kg: '', gross_kg: '', price: '', basis: 'KG', pcs: '' });
+const blankLine = (): ExLine => ({ description: '', brand: '', boxes: '', net_kg: '', gross_kg: '', price: '', basis: 'KG', pcs: '', hsn: '' });
 export const num = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
 
 /** Quantity the unit price is multiplied by. */
@@ -84,7 +84,7 @@ async function nextInvoiceNo(prefix: string, date: string) {
 const MASTER_KEYS = {
   EXPORTER: ['exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'invoice_prefix', 'signatory', 'exporter_phone', 'exporter_email', 'bank_name', 'bank_beneficiary', 'bank_account', 'bank_branch_ifsc', 'exporter_logo'],
   CONSIGNEE: ['consignee_name', 'consignee_address', 'consignee_phone', 'buyer', 'consignee_reg_no', 'consignee_logo'],
-  SHIPMENT: ['pre_carriage', 'place_of_receipt', 'port_of_loading', 'port_of_discharge', 'final_destination', 'country_origin', 'terms', 'marks', 'declaration', 'dispatch_from', 'deliver_to', 'vessel_voyage', 'freight_term', 'ew_loading', 'ew_discharge', 'ew_destination'],
+  SHIPMENT: ['pre_carriage', 'place_of_receipt', 'port_of_loading', 'port_of_discharge', 'final_destination', 'country_origin', 'terms', 'marks', 'declaration', 'dispatch_from', 'deliver_to', 'vessel_voyage', 'freight_term', 'ew_loading', 'ew_discharge', 'ew_destination', 'from_pincode', 'to_pincode', 'trans_distance', 'trans_type', 'trans_mode', 'vehicle_type', 'transporter_name', 'transporter_id'],
 } as const;
 type MasterKind = keyof typeof MASTER_KEYS;
 const masterName = (kind: MasterKind, h: Row) =>
@@ -103,10 +103,11 @@ const HEADER_KEYS = [
   'port_of_loading', 'port_of_discharge', 'final_destination', 'terms', 'currency', 'marks', 'first_box', 'declaration', 'signatory',
   'exchange_rate', 'invoice_prefix', 'exporter_phone', 'exporter_email', 'consignee_reg_no', 'delivery_note', 'dispatch_from', 'deliver_to',
   'vessel_voyage', 'freight_term', 'ew_loading', 'ew_discharge', 'ew_destination', 'bank_name', 'bank_beneficiary', 'bank_account', 'bank_branch_ifsc',
-  'exporter_logo', 'consignee_logo',
+  'exporter_logo', 'consignee_logo', 'from_pincode', 'to_pincode', 'trans_distance', 'trans_type', 'trans_mode', 'vehicle_no', 'vehicle_type',
+  'transporter_name', 'transporter_id', 'trans_doc_no', 'trans_doc_date', 'ewb_no', 'ewb_date', 'ewb_valid_upto',
 ] as const;
 // Kept from the last invoice when a new one is started (everything except number, date and goods).
-const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'other_ref', 'first_box', 'delivery_note'].includes(k));
+const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'other_ref', 'first_box', 'delivery_note', 'trans_doc_no', 'trans_doc_date', 'ewb_no', 'ewb_date', 'ewb_valid_upto'].includes(k));
 
 const DEFAULTS: Row = {
   country_origin: 'INDIA', pre_carriage: 'BY SEA', place_of_receipt: 'NA', port_of_loading: 'CHENNAI (INMAA)',
@@ -174,6 +175,7 @@ const GRID: { key: keyof ExLine; label: string; cls: string; numeric?: boolean }
   { key: 'net_kg', label: 'Net wt kg', cls: 'w-24', numeric: true },
   { key: 'gross_kg', label: 'Gross wt kg', cls: 'w-24', numeric: true },
   { key: 'price', label: 'Unit price', cls: 'w-24', numeric: true },
+  { key: 'hsn', label: 'HSN code', cls: 'w-24' },
 ];
 
 export function ExportInvoiceEdit() {
@@ -303,9 +305,10 @@ export function ExportInvoiceEdit() {
     if (rec.exchange_rate <= 0) { setSaving(false); return setError(`Enter the exchange rate (1 ${rec.currency} = ? INR)`); }
     rec.invoice_prefix = prefixFor(h);
     rec.first_box = Number(h.first_box) || 1;
+    rec.trans_distance = Number(String(h.trans_distance ?? '').replace(/\D/g, '')) || null;
     rec.lines = filled.map((l) => ({
       description: l.description.trim(), brand: l.brand.trim(), boxes: num(l.boxes), net_kg: num(l.net_kg), gross_kg: num(l.gross_kg),
-      price: num(l.price), basis: l.basis, pcs: num(l.pcs),
+      price: num(l.price), basis: l.basis, pcs: num(l.pcs), hsn: l.hsn.replace(/\D/g, ''),
     }));
     rec.total_boxes = t.boxes; rec.net_weight = t.net; rec.gross_weight = t.gross; rec.total_amount = t.amount;
     rec.updated_at = new Date().toISOString();
@@ -443,11 +446,46 @@ export function ExportInvoiceEdit() {
           <Field label="Delivery note" hint="Empty = same as invoice no">
             <input className="input" value={(h.delivery_note as string) ?? ''} placeholder={String(h.invoice_no ?? '')} onChange={(e) => set('delivery_note', e.target.value)} />
           </Field>
+
+          <div className="mt-2 border-t border-ink-100 pt-4 md:col-span-4">
+            <div className="text-sm font-semibold text-ink-900">GST e-way bill</div>
+            <div className="text-xs text-ink-400">Needed for the e-way bill file (Download e-way bill JSON → upload at ewaybillgst.gov.in → Generate Bulk). Also enter the HSN code on each goods line.</div>
+          </div>
+          {text('from_pincode', 'Dispatch pincode')}
+          {text('to_pincode', 'Delivery pincode')}
+          {text('trans_distance', 'Distance (km)')}
+          <Field label="Transaction type">
+            <select className="input" value={String(h.trans_type ?? '1')} onChange={(e) => set('trans_type', e.target.value)}>
+              <option value="1">1 · Regular</option><option value="2">2 · Bill to – Ship to</option>
+              <option value="3">3 · Bill from – Dispatch from</option><option value="4">4 · Combination of 2 and 3</option>
+            </select>
+          </Field>
+          <Field label="Transport mode">
+            <select className="input" value={String(h.trans_mode ?? '1')} onChange={(e) => set('trans_mode', e.target.value)}>
+              <option value="1">Road</option><option value="2">Rail</option><option value="3">Air</option><option value="4">Ship</option>
+            </select>
+          </Field>
+          <Field label="Vehicle no">
+            <input className="input uppercase" value={(h.vehicle_no as string) ?? ''} placeholder="TN59AB1234" onChange={(e) => set('vehicle_no', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+          </Field>
+          <Field label="Vehicle type">
+            <select className="input" value={String(h.vehicle_type ?? 'R')} onChange={(e) => set('vehicle_type', e.target.value)}>
+              <option value="R">Regular</option><option value="O">Over dimensional cargo</option>
+            </select>
+          </Field>
+          {text('transporter_name', 'Transporter name')}
+          {text('transporter_id', 'Transporter ID / GSTIN')}
+          {text('trans_doc_no', 'Transport doc no (LR / RR / AWB / BL)')}
+          <Field label="Transport doc date"><input type="date" className="input" value={(h.trans_doc_date as string) ?? ''} onChange={(e) => set('trans_doc_date', e.target.value)} /></Field>
+          <div className="hidden md:block" />
+          <Field label="E-way bill no (after generating)"><input className="input" inputMode="numeric" value={(h.ewb_no as string) ?? ''} placeholder="12 digits" onChange={(e) => set('ewb_no', e.target.value.replace(/\D/g, '').slice(0, 12))} /></Field>
+          <Field label="E-way bill date"><input type="date" className="input" value={(h.ewb_date as string) ?? ''} onChange={(e) => set('ewb_date', e.target.value)} /></Field>
+          <Field label="Valid upto"><input type="date" className="input" value={(h.ewb_valid_upto as string) ?? ''} onChange={(e) => set('ewb_valid_upto', e.target.value)} /></Field>
         </div>
 
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 text-sm">
-            <span className="flex items-center gap-2 text-ink-500"><ClipboardPaste size={16} /> Paste from Excel in this order: <b>Description, Brand, Boxes, Net kg, Gross kg, Unit price</b> (click a Description cell, Ctrl+V). Box numbers are filled in automatically.</span>
+            <span className="flex items-center gap-2 text-ink-500"><ClipboardPaste size={16} /> Paste from Excel in this order: <b>Description, Brand, Boxes, Net kg, Gross kg, Unit price, HSN</b> (click a Description cell, Ctrl+V). Box numbers are filled in automatically.</span>
             <div className="flex gap-2">
               <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, blankLine()])}><Plus size={14} /> Row</button>
               <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, ...Array.from({ length: 5 }, blankLine)])}><Plus size={14} /> 5 rows</button>
@@ -518,6 +556,13 @@ export function ExportInvoiceView() {
   const toast = useToast();
   const [fmt, setFmt] = useState<'CI' | 'EWAY'>('CI');
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [ewbErrors, setEwbErrors] = useState<string[]>([]);
+  async function ewbJson() {
+    const { downloadEwayBillJson } = await import('./ewayBillJson');
+    const errs = downloadEwayBillJson(inv!);
+    setEwbErrors(errs);
+    if (!errs.length) toast('ok', 'E-way bill JSON downloaded — upload it at ewaybillgst.gov.in → Generate Bulk');
+  }
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
     queryFn: async () => {
@@ -575,9 +620,16 @@ export function ExportInvoiceView() {
           {!final && <button className="btn-ghost text-rose-600" onClick={remove}><Trash2 size={15} /></button>}
           {fmt === 'CI' && <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>}
           <button className="btn-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>
+          <button className="btn-secondary" onClick={ewbJson} title="File for ewaybillgst.gov.in → Generate Bulk"><FileJson size={15} /> E-way bill JSON</button>
           <button className="btn-gold" disabled={pdfBusy} onClick={pdf}><Download size={15} /> {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</button>
         </div>
       </div>
+      {ewbErrors.length > 0 && (
+        <div className="no-print mb-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-800 ring-1 ring-rose-200">
+          <div className="mb-1 font-semibold">Before the e-way bill file can be made, please complete (Edit → GST e-way bill / goods lines):</div>
+          <ul className="list-disc space-y-0.5 pl-5">{ewbErrors.map((e) => <li key={e}>{e}</li>)}</ul>
+        </div>
+      )}
       <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl bg-ink-100 p-1 text-sm">
           {([['CI', 'Commercial Invoice & Packing List'], ['EWAY', 'E-way Bill Invoice']] as const).map(([k, label]) => (
@@ -993,6 +1045,9 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
                 <div>FSSAI: {inv.fssai_no}</div>
                 <div className="ew-b">LUT No: {inv.lut_no}</div>
                 <div>Date: {fy}</div>
+                {inv.ewb_no && <div className="ew-b">E-way Bill No: {inv.ewb_no}</div>}
+                {inv.ewb_valid_upto && <div>Valid upto: {dmy(inv.ewb_valid_upto)}</div>}
+                {inv.vehicle_no && <div>Vehicle No: {inv.vehicle_no}</div>}
               </div>
             </td>
           </tr>
