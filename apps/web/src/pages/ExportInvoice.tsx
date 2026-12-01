@@ -15,7 +15,10 @@ import { Badge, Empty, ErrorBox, Field, Loading, PageHeader, useToast } from '..
 // ---------------------------------------------------------------------------------------------
 // Data + calculations
 // ---------------------------------------------------------------------------------------------
-export type Basis = 'KG' | 'BOX' | 'PCS';
+export type Basis = 'KG' | 'BOX' | 'CTN' | 'BAG' | 'PCS';
+/** Prices charged per box / carton / bag use the number of packages on the line. */
+export const byPackage = (b: Basis) => b === 'BOX' || b === 'CTN' || b === 'BAG';
+export const PER: Record<Basis, string> = { KG: '/kg', BOX: '/box', CTN: '/ctn', BAG: '/bag', PCS: '/pc' };
 export interface ExLine {
   description: string; brand: string; boxes: string; net_kg: string; gross_kg: string;
   price: string; basis: Basis; pcs: string;
@@ -24,11 +27,11 @@ const blankLine = (): ExLine => ({ description: '', brand: '', boxes: '', net_kg
 export const num = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
 
 /** Quantity the unit price is multiplied by. */
-export const lineQty = (l: ExLine) => (l.basis === 'BOX' ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
+export const lineQty = (l: ExLine) => (byPackage(l.basis) ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
 /** Unit price in the invoice currency. Prices are typed in INR; rate = INR for 1 unit of the invoice currency. */
 export const unitPrice = (l: ExLine, rate = 1) => (rate === 1 ? num(l.price) : round2(num(l.price) / rate));
 export const lineAmount = (l: ExLine, rate = 1) => round2(lineQty(l) * unitPrice(l, rate));
-const BASIS_LABEL: Record<Basis, string> = { KG: 'per kg (net weight)', BOX: 'per box / carton', PCS: 'per piece' };
+const BASIS_LABEL: Record<Basis, string> = { KG: 'per kg (net weight)', BOX: 'per box', CTN: 'per carton', BAG: 'per bag', PCS: 'per piece' };
 
 /** "001 TO 024" style box numbers, running on from the first box number. */
 export function boxRanges(lines: ExLine[], first: number) {
@@ -474,8 +477,8 @@ export function ExportInvoiceEdit() {
                     ))}
                     <td className="px-1 py-1">
                       <div className="flex items-center gap-1">
-                        <select className="input w-24 py-1.5" value={l.basis} onChange={(e) => setCell(i, 'basis', e.target.value)} title={BASIS_LABEL[l.basis]}>
-                          <option value="KG">per kg</option><option value="BOX">per box</option><option value="PCS">per pc</option>
+                        <select className="input w-28 py-1.5" value={l.basis} onChange={(e) => setCell(i, 'basis', e.target.value)} title={BASIS_LABEL[l.basis]}>
+                          <option value="KG">per kg</option><option value="BOX">per box</option><option value="CTN">per ctn</option><option value="BAG">per bag</option><option value="PCS">per pc</option>
                         </select>
                         {l.basis === 'PCS' && <input className="input num w-20 py-1.5" placeholder="pcs" inputMode="numeric" value={l.pcs} onChange={(e) => setCell(i, 'pcs', e.target.value)} />}
                       </div>
@@ -749,7 +752,7 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
               <td className="n">{wt(num(l.gross_kg))}</td>
               <td className="n">
                 {amt(unitPrice(l, rate))}
-                <span className="ci-sub"> {l.basis === 'KG' ? '/kg' : l.basis === 'BOX' ? '/box' : '/pc'}</span>{l.basis === 'PCS' && <div className="ci-sub">× {qtyFmt(num(l.pcs))} pcs</div>}
+                <span className="ci-sub"> {PER[l.basis]}</span>{l.basis === 'PCS' && <div className="ci-sub">× {qtyFmt(num(l.pcs))} pcs</div>}
               </td>
               <td className="n">{amt(lineAmount(l, rate))}</td>
             </tr>
@@ -854,7 +857,7 @@ async function downloadExcel(inv: Row) {
   ws.getRow(row).height = 30; row++;
   const firstLine = row;
   lines.forEach((l, i) => {
-    const qtyCol = l.basis === 'BOX' ? 'E' : l.basis === 'KG' ? 'F' : null;
+    const qtyCol = byPackage(l.basis) ? 'E' : l.basis === 'KG' ? 'F' : null;
     const vals: (string | number | { formula: string; result: number })[] = [
       i + 1, r.labels[i], l.description + (l.basis === 'PCS' ? ` (${num(l.pcs)} PCS)` : ''), l.brand, num(l.boxes), num(l.net_kg), num(l.gross_kg), unitPrice(l, rateOf(inv)),
       qtyCol ? { formula: `${qtyCol}${row}*H${row}`, result: lineAmount(l, rateOf(inv)) } : { formula: `${num(l.pcs)}*H${row}`, result: lineAmount(l, rateOf(inv)) },
@@ -917,8 +920,8 @@ function MasterBar({ kind, title, list, onPick, onDelete, className = '' }: {
 // ---------------------------------------------------------------------------------------------
 // E-way bill invoice ("COMMERCIAL INVOICE (Original)") – same data, domestic movement layout with bank details
 // ---------------------------------------------------------------------------------------------
-export const EW_UNIT: Record<Basis, string> = { KG: 'KGS', BOX: 'CTNS', PCS: 'PCS' };
-export const ewQty = (l: ExLine) => (l.basis === 'BOX' ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
+export const EW_UNIT: Record<Basis, string> = { KG: 'KGS', BOX: 'BOXES', CTN: 'CTNS', BAG: 'BAGS', PCS: 'PCS' };
+export const ewQty = (l: ExLine) => (byPackage(l.basis) ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
 
 export function EwayInvoiceSheet({ inv }: { inv: Row }) {
   const lines = useMemo(() => toLines(inv.lines), [inv.lines]);

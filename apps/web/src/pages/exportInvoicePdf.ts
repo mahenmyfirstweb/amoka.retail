@@ -8,7 +8,7 @@ import type { jsPDF as JsPDF } from 'jspdf';
 import type { Row } from '../lib/data';
 import { qtyFmt } from '../lib/format';
 import {
-  amountInWords, amt, boxRanges, dmy, EW_UNIT, ewQty, finYear, lineAmount, num, rateOf, SYMBOL, toLines, totalsOf, unitPrice, wt,
+  amountInWords, amt, boxRanges, dmy, EW_UNIT, PER, ewQty, finYear, lineAmount, num, rateOf, SYMBOL, toLines, totalsOf, unitPrice, wt,
   type ExLine,
 } from './ExportInvoice';
 
@@ -235,7 +235,7 @@ async function buildCommercial(inv: Row) {
   ];
   y = twoColumns(pen, M, y, left, right, LW);
 
-  const per = (l: ExLine) => (l.basis === 'KG' ? '/kg' : l.basis === 'BOX' ? '/box' : `/pc\n× ${qtyFmt(num(l.pcs))} pcs`);
+  const per = (l: ExLine) => (l.basis === 'PCS' ? `/pc\n× ${qtyFmt(num(l.pcs))} pcs` : PER[l.basis]);
   const bold = { fontStyle: 'bold' as const, fillColor: 238 };
   autoTable(pdf, {
     ...tableBase(font),
