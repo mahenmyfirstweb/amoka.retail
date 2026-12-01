@@ -79,8 +79,8 @@ async function nextInvoiceNo(prefix: string, date: string) {
 
 // Fields kept in the saved lists (masters).
 const MASTER_KEYS = {
-  EXPORTER: ['exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'invoice_prefix', 'signatory', 'exporter_phone', 'exporter_email', 'bank_name', 'bank_beneficiary', 'bank_account', 'bank_branch_ifsc'],
-  CONSIGNEE: ['consignee_name', 'consignee_address', 'consignee_phone', 'buyer', 'consignee_reg_no'],
+  EXPORTER: ['exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'invoice_prefix', 'signatory', 'exporter_phone', 'exporter_email', 'bank_name', 'bank_beneficiary', 'bank_account', 'bank_branch_ifsc', 'exporter_logo'],
+  CONSIGNEE: ['consignee_name', 'consignee_address', 'consignee_phone', 'buyer', 'consignee_reg_no', 'consignee_logo'],
   SHIPMENT: ['pre_carriage', 'place_of_receipt', 'port_of_loading', 'port_of_discharge', 'final_destination', 'country_origin', 'terms', 'marks', 'declaration', 'dispatch_from', 'deliver_to', 'vessel_voyage', 'freight_term', 'ew_loading', 'ew_discharge', 'ew_destination'],
 } as const;
 type MasterKind = keyof typeof MASTER_KEYS;
@@ -100,6 +100,7 @@ const HEADER_KEYS = [
   'port_of_loading', 'port_of_discharge', 'final_destination', 'terms', 'currency', 'marks', 'first_box', 'declaration', 'signatory',
   'exchange_rate', 'invoice_prefix', 'exporter_phone', 'exporter_email', 'consignee_reg_no', 'delivery_note', 'dispatch_from', 'deliver_to',
   'vessel_voyage', 'freight_term', 'ew_loading', 'ew_discharge', 'ew_destination', 'bank_name', 'bank_beneficiary', 'bank_account', 'bank_branch_ifsc',
+  'exporter_logo', 'consignee_logo',
 ] as const;
 // Kept from the last invoice when a new one is started (everything except number, date and goods).
 const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'other_ref', 'first_box', 'delivery_note'].includes(k));
@@ -379,6 +380,7 @@ export function ExportInvoiceEdit() {
           <div className="card grid gap-4 p-5 md:grid-cols-2">
             <MasterBar kind="EXPORTER" title="Exporter" list={masters.data} onPick={pickMaster} onDelete={deleteMaster} className="md:col-span-2" />
             {text('exporter_name', 'Exporter name', 'md:col-span-2')}
+            <LogoField label="Exporter logo" value={h.exporter_logo as string} onChange={(v) => set('exporter_logo', v)} className="md:col-span-2" />
             {area('exporter_address', 'Address', 3, 'md:col-span-2')}
             {text('gst_no', 'GST no')}
             {text('fssai_no', 'FSSAI no')}
@@ -399,6 +401,7 @@ export function ExportInvoiceEdit() {
           <div className="card grid gap-4 p-5 md:grid-cols-2">
             <MasterBar kind="CONSIGNEE" title="Consignee" list={masters.data} onPick={pickMaster} onDelete={deleteMaster} className="md:col-span-2" />
             {text('consignee_name', 'Consignee name', 'md:col-span-2')}
+            <LogoField label="Consignee logo" value={h.consignee_logo as string} onChange={(v) => set('consignee_logo', v)} className="md:col-span-2" />
             {area('consignee_address', 'Address', 3, 'md:col-span-2')}
             {text('consignee_phone', 'Phone')}
             {text('buyer', 'Buyer (if other than consignee)')}
@@ -657,10 +660,12 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
         .ci-row { display: grid; border-bottom: 1px solid #000; }
         .ci-row.two { grid-template-columns: 1fr 1fr; }
         .ci-row.two > .ci-box + .ci-box { border-left: 1px solid #000; }
-        .ci-box { padding: 2px 5px 3px; min-height: 8mm; }
+        .ci-box { padding: 2px 5px 3px; min-height: 8mm; position: relative; }
+        .ci-haslogo { padding-right: 19mm; }
+        .ci-logo { position: absolute; top: 3px; right: 5px; height: 15mm; width: auto; }
         .ci-label { font-size: 6.6pt; font-weight: 600; text-transform: uppercase; color: #555; letter-spacing: .5px; margin-bottom: 1px; }
         .ci-value { font-size: 8.3pt; font-weight: 400; }
-        .ci-party .ci-value > div:first-child { font-weight: 600; font-size: 9.5pt; }
+        .ci-party .ci-value > div:first-of-type { font-weight: 600; font-size: 9.5pt; }
         .ci-strong { font-weight: 600; }
         table.ci-goods { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .ci-goods th, .ci-goods td { border: 1px solid #000; padding: 2px 4px; vertical-align: top; }
@@ -690,13 +695,15 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
       <div className="ci-grid">
         <div className="ci-col">
           <div className="ci-row">
-            <F label="Exporter" className="ci-party">
+            <F label="Exporter" className={`ci-party${inv.exporter_logo ? ' ci-haslogo' : ''}`}>
+              {inv.exporter_logo && <img className="ci-logo" src={String(inv.exporter_logo)} alt="" />}
               <div>{inv.exporter_name}</div>
               {multi(inv.exporter_address)}
             </F>
           </div>
           <div className="ci-row">
-            <F label="Consignee" className="ci-party">
+            <F label="Consignee" className={`ci-party${inv.consignee_logo ? ' ci-haslogo' : ''}`}>
+              {inv.consignee_logo && <img className="ci-logo" src={String(inv.consignee_logo)} alt="" />}
               <div>{inv.consignee_name}</div>
               {multi(inv.consignee_address)}
               {inv.consignee_phone && <div>Ph: {inv.consignee_phone}</div>}
@@ -941,6 +948,7 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
         .ew-stack > div { padding: 2px 5px 3px; }
         .ew-stack > div + div { border-top: 1px solid #000; }
         .ew-name { font-weight: 600; font-size: 9.5pt; }
+        .ew-logo { float: right; height: 15mm; width: auto; margin: 1px 0 2px 6px; }
         .ew-b { font-weight: 600; }
         .ew-goods th { background: #f0f0f0; font-size: 6.8pt; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; text-align: center; padding: 4px; }
         .ew-goods td.c { text-align: center; }
@@ -965,6 +973,7 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
           <tr><td colSpan={4} className="ew-title">COMMERCIAL INVOICE (Original)</td></tr>
           <tr>
             <td colSpan={2}>
+              {inv.exporter_logo && <img className="ew-logo" src={String(inv.exporter_logo)} alt="" />}
               <L>Invoice From</L>
               <div className="ew-name">{inv.exporter_name}</div>
               {multi(inv.exporter_address)}
@@ -989,6 +998,7 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
           </tr>
           <tr>
             <td colSpan={2}>
+              {inv.consignee_logo && <img className="ew-logo" src={String(inv.consignee_logo)} alt="" />}
               <L>Consignee</L>
               <div className="ew-name">{inv.consignee_name}</div>
               {multi(inv.consignee_address)}
@@ -1132,4 +1142,37 @@ export async function downloadSheetPdf(el: HTMLElement, fileName: string) {
     y = end;
   }
   pdf.save(fileName);
+}
+
+/** Logo picker: shows the current logo, upload a new one (stored small, as an image inside the record) or remove it. */
+function LogoField({ label, value, onChange, className = '' }: { label: string; value?: string | null; onChange: (v: string | null) => void; className?: string }) {
+  const toast = useToast();
+  async function pick(file: File) {
+    if (!file.type.startsWith('image/')) return toast('err', 'Choose an image file (PNG or JPG)');
+    const img = new Image();
+    img.src = URL.createObjectURL(file);
+    await img.decode();
+    const s = Math.min(1, 300 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * s);
+    c.height = Math.round(img.height * s);
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src);
+    onChange(c.toDataURL('image/png'));
+  }
+  return (
+    <div className={`flex items-center gap-3 ${className}`}>
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-ink-100 bg-white">
+        {value ? <img src={value} alt="" className="max-h-12 max-w-12 object-contain" /> : <span className="text-[10px] text-ink-300">No logo</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-xs font-medium text-ink-500">{label}</span>
+        <label className="btn-secondary btn-sm cursor-pointer">
+          {value ? 'Change' : 'Upload'}
+          <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) pick(f); e.target.value = ''; }} />
+        </label>
+        {value && <button className="btn-ghost btn-sm text-rose-600" onClick={() => onChange(null)}>Remove</button>}
+      </div>
+    </div>
+  );
 }
