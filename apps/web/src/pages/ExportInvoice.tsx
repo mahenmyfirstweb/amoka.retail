@@ -79,9 +79,9 @@ async function nextInvoiceNo(prefix: string, date: string) {
 
 // Fields kept in the saved lists (masters).
 const MASTER_KEYS = {
-  EXPORTER: ['exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'invoice_prefix', 'signatory'],
-  CONSIGNEE: ['consignee_name', 'consignee_address', 'consignee_phone', 'buyer'],
-  SHIPMENT: ['pre_carriage', 'place_of_receipt', 'port_of_loading', 'port_of_discharge', 'final_destination', 'country_origin', 'terms', 'marks', 'declaration'],
+  EXPORTER: ['exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'invoice_prefix', 'signatory', 'exporter_phone', 'exporter_email', 'bank_name', 'bank_beneficiary', 'bank_account', 'bank_branch_ifsc'],
+  CONSIGNEE: ['consignee_name', 'consignee_address', 'consignee_phone', 'buyer', 'consignee_reg_no'],
+  SHIPMENT: ['pre_carriage', 'place_of_receipt', 'port_of_loading', 'port_of_discharge', 'final_destination', 'country_origin', 'terms', 'marks', 'declaration', 'dispatch_from', 'deliver_to', 'vessel_voyage', 'freight_term', 'ew_loading', 'ew_discharge', 'ew_destination'],
 } as const;
 type MasterKind = keyof typeof MASTER_KEYS;
 const masterName = (kind: MasterKind, h: Row) =>
@@ -98,15 +98,16 @@ const HEADER_KEYS = [
   'invoice_no', 'invoice_date', 'exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'other_ref',
   'consignee_name', 'consignee_address', 'consignee_phone', 'buyer', 'country_origin', 'pre_carriage', 'place_of_receipt',
   'port_of_loading', 'port_of_discharge', 'final_destination', 'terms', 'currency', 'marks', 'first_box', 'declaration', 'signatory',
-  'exchange_rate', 'invoice_prefix',
+  'exchange_rate', 'invoice_prefix', 'exporter_phone', 'exporter_email', 'consignee_reg_no', 'delivery_note', 'dispatch_from', 'deliver_to',
+  'vessel_voyage', 'freight_term', 'ew_loading', 'ew_discharge', 'ew_destination', 'bank_name', 'bank_beneficiary', 'bank_account', 'bank_branch_ifsc',
 ] as const;
 // Kept from the last invoice when a new one is started (everything except number, date and goods).
-const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'other_ref', 'first_box'].includes(k));
+const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'other_ref', 'first_box', 'delivery_note'].includes(k));
 
 const DEFAULTS: Row = {
   country_origin: 'INDIA', pre_carriage: 'BY SEA', place_of_receipt: 'NA', port_of_loading: 'CHENNAI (INMAA)',
   port_of_discharge: 'SINGAPORE (SGSIN)', final_destination: 'SINGAPORE', terms: 'C&F (100% advance payment)', currency: 'INR',
-  first_box: 1,
+  first_box: 1, freight_term: 'C&F', ew_loading: 'MADURAI', ew_discharge: 'CHENNAI', ew_destination: 'CHENNAI',
   declaration: 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.',
 };
 
@@ -387,6 +388,13 @@ export function ExportInvoiceEdit() {
               <input className="input" value={(h.invoice_prefix as string) ?? ''} placeholder={prefix} onChange={(e) => set('invoice_prefix', e.target.value.toUpperCase().replace(/\s/g, ''))} />
             </Field>
             {text('signatory', 'Signed for (name under signature)')}
+            {text('exporter_phone', 'Phone')}
+            {text('exporter_email', 'Email')}
+            <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-ink-400 md:col-span-2">Bank account (printed on the E-way bill invoice)</div>
+            {text('bank_name', 'Bank name')}
+            {text('bank_beneficiary', 'Beneficiary name')}
+            {text('bank_account', 'A/C no')}
+            {text('bank_branch_ifsc', 'Branch & IFSC code')}
           </div>
           <div className="card grid gap-4 p-5 md:grid-cols-2">
             <MasterBar kind="CONSIGNEE" title="Consignee" list={masters.data} onPick={pickMaster} onDelete={deleteMaster} className="md:col-span-2" />
@@ -394,6 +402,7 @@ export function ExportInvoiceEdit() {
             {area('consignee_address', 'Address', 3, 'md:col-span-2')}
             {text('consignee_phone', 'Phone')}
             {text('buyer', 'Buyer (if other than consignee)')}
+            {text('consignee_reg_no', 'Co. Regn. no (UEN)')}
           </div>
         </div>
 
@@ -411,6 +420,23 @@ export function ExportInvoiceEdit() {
             <input className="input" inputMode="numeric" value={String(h.first_box ?? 1)} onChange={(e) => set('first_box', e.target.value.replace(/[^0-9]/g, ''))} />
           </Field>
           {area('declaration', 'Declaration', 2, 'md:col-span-2')}
+        </div>
+
+        <div className="card grid gap-4 p-5 md:grid-cols-4">
+          <div className="md:col-span-4">
+            <div className="text-sm font-semibold text-ink-900">E-way bill invoice (movement inside India)</div>
+            <div className="text-xs text-ink-400">Printed on the “E-way Bill Invoice”. Saved with the shipment details.</div>
+          </div>
+          {area('dispatch_from', 'Place of dispatch (address)', 3, 'md:col-span-2')}
+          {area('deliver_to', 'Place of delivery (address)', 3, 'md:col-span-2')}
+          {text('ew_loading', 'Place of loading')}
+          {text('ew_discharge', 'Place of discharge')}
+          {text('ew_destination', 'Final destination')}
+          {text('freight_term', 'Freight term')}
+          {text('vessel_voyage', 'Vessel / Voyage no')}
+          <Field label="Delivery note" hint="Empty = same as invoice no">
+            <input className="input" value={(h.delivery_note as string) ?? ''} placeholder={String(h.invoice_no ?? '')} onChange={(e) => set('delivery_note', e.target.value)} />
+          </Field>
         </div>
 
         <div className="card overflow-hidden">
@@ -484,6 +510,7 @@ export function ExportInvoiceView() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
+  const [fmt, setFmt] = useState<'CI' | 'EWAY'>('CI');
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
     queryFn: async () => {
@@ -528,13 +555,20 @@ export function ExportInvoiceView() {
             ? <button className="btn-secondary" onClick={() => setStatus('DRAFT')}><Unlock size={15} /> Reopen</button>
             : <button className="btn-secondary" onClick={() => setStatus('FINAL')}><Lock size={15} /> Mark final</button>}
           {!final && <button className="btn-ghost text-rose-600" onClick={remove}><Trash2 size={15} /></button>}
-          <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>
+          {fmt === 'CI' && <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>}
           <button className="btn-gold" onClick={() => window.print()}><Printer size={15} /> Print / PDF</button>
         </div>
       </div>
-      <p className="no-print mb-3 text-xs text-ink-400">For a PDF, click “Print / PDF” and choose <b>Save as PDF</b> as the printer (A4, portrait).</p>
+      <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl bg-ink-100 p-1 text-sm">
+          {([['CI', 'Commercial Invoice & Packing List'], ['EWAY', 'E-way Bill Invoice']] as const).map(([k, label]) => (
+            <button key={k} className={`rounded-lg px-3 py-1.5 font-medium ${fmt === k ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`} onClick={() => setFmt(k)}>{label}</button>
+          ))}
+        </div>
+        <p className="text-xs text-ink-400">For a PDF, click “Print / PDF” and choose <b>Save as PDF</b> as the printer (A4, portrait).</p>
+      </div>
       <div className="card print-area overflow-x-auto bg-white p-4 print:overflow-visible">
-        <ExportInvoiceSheet inv={inv} />
+        {fmt === 'CI' ? <ExportInvoiceSheet inv={inv} /> : <EwayInvoiceSheet inv={inv} />}
       </div>
     </div>
   );
@@ -856,6 +890,182 @@ function MasterBar({ kind, title, list, onPick, onDelete, className = '' }: {
         </select>
         {chosen && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Remove from saved list" onClick={() => { onDelete(chosen); setSel(''); }}><X size={15} /></button>}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// E-way bill invoice ("COMMERCIAL INVOICE (Original)") – same data, domestic movement layout with bank details
+// ---------------------------------------------------------------------------------------------
+const EW_UNIT: Record<Basis, string> = { KG: 'KGS', BOX: 'CTNS', PCS: 'PCS' };
+const ewQty = (l: ExLine) => (l.basis === 'BOX' ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
+
+export function EwayInvoiceSheet({ inv }: { inv: Row }) {
+  const lines = useMemo(() => toLines(inv.lines), [inv.lines]);
+  const rate = rateOf(inv);
+  const t = totalsOf(lines, rate);
+  const cur = String(inv.currency ?? 'INR');
+  const sym = SYMBOL[cur] ?? cur;
+  const money = (n: number) => `${sym} ${amt(n)}`;
+  const fy = (() => { const [a, b] = finYear(String(inv.invoice_date ?? isoDate())).split('-'); return `20${a}-${b}`; })();
+  const multi = (s: unknown) => String(s ?? '').split('\n').filter((x) => x.trim()).map((x, i) => <div key={i}>{x}</div>);
+  const fill = Math.max(0, 16 - lines.length);
+  const L = ({ children }: { children: React.ReactNode }) => <div className="ew-label">{children}</div>;
+
+  return (
+    <div className="eway-sheet">
+      <style>{`
+        .eway-sheet { width: 190mm; margin: 0 auto; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; line-height: 1.3; }
+        .eway-sheet * { box-sizing: border-box; }
+        .eway-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .eway-sheet td, .eway-sheet th { border: 1px solid #000; padding: 2px 5px; vertical-align: top; }
+        .ew-title { text-align: center; font-weight: 700; font-size: 12.5pt; padding: 5px 0 !important; background: #eee; }
+        .ew-label { font-weight: 700; font-size: 7.5pt; text-transform: uppercase; }
+        .ew-stack { padding: 0 !important; }
+        .ew-stack > div { padding: 2px 5px 3px; }
+        .ew-stack > div + div { border-top: 1px solid #000; }
+        .ew-name { font-weight: 700; font-size: 9pt; }
+        .ew-b { font-weight: 700; }
+        .ew-goods th { background: #eee; font-size: 7.5pt; text-transform: uppercase; text-align: center; padding: 4px; }
+        .ew-goods td.c { text-align: center; }
+        .ew-goods td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .ew-goods tr.blank td { height: 4.5mm; border-top: none; border-bottom: none; }
+        .eway-sheet tr { page-break-inside: avoid; }
+        .ew-goods tr { page-break-inside: avoid; }
+        .ew-tot td { font-size: 10pt; }
+        .ew-bank td { border: none; padding: 1px 5px; }
+        .ew-nobt { border-top: none !important; }
+        @media print {
+          @page { size: A4 portrait; margin: 10mm; }
+          .eway-sheet { width: 100%; }
+          .ew-title, .ew-goods th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+      `}</style>
+
+      {/* Header */}
+      <table>
+        <colgroup><col style={{ width: '19%' }} /><col style={{ width: '19%' }} /><col style={{ width: '34%' }} /><col style={{ width: '28%' }} /></colgroup>
+        <tbody>
+          <tr><td colSpan={4} className="ew-title">COMMERCIAL INVOICE (Original)</td></tr>
+          <tr>
+            <td colSpan={2}>
+              <L>Invoice From</L>
+              <div className="ew-name">{inv.exporter_name}</div>
+              {multi(inv.exporter_address)}
+              {(inv.exporter_phone || inv.exporter_email) && (
+                <div style={{ fontSize: '7.5pt' }}>{[inv.exporter_phone && `Phone No: ${inv.exporter_phone}`, inv.exporter_email && `Email: ${inv.exporter_email}`].filter(Boolean).join(', ')}</div>
+              )}
+            </td>
+            <td className="ew-stack">
+              <div><L>Invoice Number</L><div className="ew-b">{inv.invoice_no}</div></div>
+              <div><L>Delivery Note</L><div>{inv.delivery_note || inv.invoice_no}</div></div>
+              <div><div className="ew-b">GST NO: {inv.gst_no}</div><div>IE CODE: {inv.ie_code}</div></div>
+            </td>
+            <td className="ew-stack">
+              <div><L>Invoice Date</L><div className="ew-b">{dmy(inv.invoice_date)}</div></div>
+              <div>
+                <div>Freight Term: <b>{inv.freight_term}</b></div>
+                <div>FSSAI: {inv.fssai_no}</div>
+                <div className="ew-b">LUT No: {inv.lut_no}</div>
+                <div>Date: {fy}</div>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td colSpan={2}>
+              <L>Consignee</L>
+              <div className="ew-name">{inv.consignee_name}</div>
+              {multi(inv.consignee_address)}
+              {inv.consignee_reg_no && <div>Co.Regn.no: {inv.consignee_reg_no}</div>}
+              {inv.consignee_phone && <div>HP: {inv.consignee_phone}</div>}
+            </td>
+            <td>
+              <L>Place of Dispatch:</L>
+              <div>{multi(inv.dispatch_from)}</div>
+              <div style={{ marginTop: 4 }}><L>Place of Delivery:</L></div>
+              <div>{multi(inv.deliver_to)}</div>
+            </td>
+            <td className="ew-stack">
+              <div><L>Country of Origin</L><div className="ew-b">{inv.country_origin}</div></div>
+              <div><L>Country of Final Destination</L><div className="ew-b">{inv.final_destination}</div></div>
+            </td>
+          </tr>
+          <tr>
+            <td><L>Pre-Carriage by</L><div>{inv.pre_carriage}</div></td>
+            <td><L>Vessel / Voyage No</L><div>{inv.vessel_voyage}</div></td>
+            <td><L>Terms of Delivery and Payments</L><div className="ew-b" style={{ textAlign: 'center' }}>{inv.terms}</div></td>
+            <td rowSpan={2} style={{ verticalAlign: 'middle' }}><span className="ew-label">Currency</span><span className="ew-b" style={{ marginLeft: 24 }}>{cur}</span>
+              {cur !== 'INR' && <div style={{ fontSize: '7.5pt' }}>1 {cur} = {Number(inv.exchange_rate)} INR</div>}
+            </td>
+          </tr>
+          <tr>
+            <td><L>Place of Loading</L><div className="ew-b">{inv.ew_loading}</div></td>
+            <td><L>Place of Discharge</L><div className="ew-b">{inv.ew_discharge}</div></td>
+            <td style={{ textAlign: 'center' }}><L>Final Destination</L><div>{inv.ew_destination}</div></td>
+          </tr>
+        </tbody>
+      </table>
+
+      {/* Goods */}
+      <table className="ew-goods">
+        <colgroup><col style={{ width: '7%' }} /><col style={{ width: '47%' }} /><col style={{ width: '10%' }} /><col style={{ width: '9%' }} /><col style={{ width: '12%' }} /><col style={{ width: '15%' }} /></colgroup>
+        <thead><tr><th className="ew-nobt">S.No</th><th className="ew-nobt">Description of Product</th><th className="ew-nobt">Qty</th><th className="ew-nobt">Unit</th><th className="ew-nobt">Unit Rate</th><th className="ew-nobt">Total</th></tr></thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={i}>
+              <td className="c">{i + 1}</td>
+              <td>{l.description}</td>
+              <td className="c">{qtyFmt(ewQty(l))}</td>
+              <td className="c">{EW_UNIT[l.basis]}</td>
+              <td className="n">{money(unitPrice(l, rate))}</td>
+              <td className="n">{money(lineAmount(l, rate))}</td>
+            </tr>
+          ))}
+          {Array.from({ length: fill }).map((_, i) => <tr key={`b${i}`} className="blank">{Array.from({ length: 6 }).map((__, j) => <td key={j} />)}</tr>)}
+          <tr className="ew-tot"><td colSpan={5} style={{ textAlign: 'right', fontSize: '11pt' }}>Total Invoice Amount</td><td className="n ew-b">{money(t.amount)}</td></tr>
+          <tr className="ew-tot"><td colSpan={5} style={{ textAlign: 'right', fontSize: '11pt' }}>Total no of box</td><td className="n ew-b">{qtyFmt(t.boxes)}</td></tr>
+          <tr><td colSpan={6} style={{ textAlign: 'right', fontStyle: 'italic', height: '5mm', verticalAlign: 'bottom' }}>E &amp; O.E</td></tr>
+        </tbody>
+      </table>
+
+      {/* Bank + declaration + signature */}
+      <table>
+        <colgroup><col style={{ width: '30%' }} /><col style={{ width: '70%' }} /></colgroup>
+        <tbody>
+          <tr>
+            <td className="ew-nobt" style={{ borderRight: 'none' }}>
+              <div>Form to Receive:</div>
+              <div>GSTIN: {inv.gst_no}</div>
+            </td>
+            <td className="ew-nobt" style={{ borderLeft: 'none', padding: '2px 0' }}>
+              <table className="ew-bank">
+                <colgroup><col style={{ width: '45%' }} /><col style={{ width: '55%' }} /></colgroup>
+                <tbody>
+                  <tr><td className="ew-b">Company&apos;s Bank Detail</td><td /></tr>
+                  <tr><td>Bank Name</td><td>: {inv.bank_name}</td></tr>
+                  <tr><td>Beneficiary Name</td><td>: {inv.bank_beneficiary || inv.exporter_name}</td></tr>
+                  <tr><td>A/C No.</td><td>: {inv.bank_account}</td></tr>
+                  <tr><td>Branch and IFSC Code</td><td>: {inv.bank_branch_ifsc}</td></tr>
+                </tbody>
+              </table>
+            </td>
+          </tr>
+          <tr><td colSpan={2} className="ew-nobt"><div>Declaration</div><div>{inv.declaration}</div></td></tr>
+          <tr>
+            <td className="ew-nobt" style={{ textAlign: 'center' }}>
+              <div>Total Number of Box: <b>{qtyFmt(t.boxes)}</b></div>
+              <div>Total GRS. Weight: <b>{wt(t.gross)} KGS</b></div>
+              <div>Total Net Weight: <b>{wt(t.net)} KGS</b></div>
+            </td>
+            <td className="ew-nobt" style={{ textAlign: 'right', height: '18mm' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: '16mm', justifyContent: 'space-between' }}>
+                <div>For {inv.signatory || inv.exporter_name}</div>
+                <div>Authorised Signatory</div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
