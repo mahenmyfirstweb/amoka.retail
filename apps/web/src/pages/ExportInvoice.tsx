@@ -3,7 +3,7 @@
  *  List -> New / Edit (header + goods grid, paste from Excel) -> View (A4 sheet in the exporter's format, Print / PDF / Excel).
  *  Box numbers (001 TO 024, 025 TO 035 …) and totals are calculated automatically.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
@@ -21,7 +21,7 @@ export interface ExLine {
   price: string; basis: Basis; pcs: string;
 }
 const blankLine = (): ExLine => ({ description: '', brand: '', boxes: '', net_kg: '', gross_kg: '', price: '', basis: 'KG', pcs: '' });
-const num = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
+export const num = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
 
 /** Quantity the unit price is multiplied by. */
 export const lineQty = (l: ExLine) => (l.basis === 'BOX' ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
@@ -54,7 +54,7 @@ export function totalsOf(lines: ExLine[], rate = 1) {
     amount: round2(lines.reduce((s, l) => s + lineAmount(l, rate), 0)),
   };
 }
-const rateOf = (h: Row | null | undefined) => (String(h?.currency ?? 'INR') === 'INR' ? 1 : Number(h?.exchange_rate) || 1);
+export const rateOf = (h: Row | null | undefined) => (String(h?.currency ?? 'INR') === 'INR' ? 1 : Number(h?.exchange_rate) || 1);
 
 /** Indian financial year of a yyyy-mm-dd date: 2026-12-02 -> "26-27". */
 export function finYear(date: string) {
@@ -89,10 +89,10 @@ const masterName = (kind: MasterKind, h: Row) =>
     : kind === 'CONSIGNEE' ? String(h.consignee_name ?? '').trim()
       : [h.port_of_loading, h.port_of_discharge].filter(Boolean).join(' → ') + (h.terms ? ` · ${h.terms}` : '');
 
-const SYMBOL: Record<string, string> = { INR: '₹', USD: '$', SGD: 'S$', EUR: '€', GBP: '£' };
-const amt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const wt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
-const dmy = (d: string | null | undefined) => (d ? d.split('-').reverse().join('/') : '');
+export const SYMBOL: Record<string, string> = { INR: '₹', USD: '$', SGD: 'S$', EUR: '€', GBP: '£' };
+export const amt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const wt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+export const dmy = (d: string | null | undefined) => (d ? d.split('-').reverse().join('/') : '');
 
 const HEADER_KEYS = [
   'invoice_no', 'invoice_date', 'exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'other_ref',
@@ -113,7 +113,7 @@ const DEFAULTS: Row = {
 };
 
 
-const toLines = (v: unknown): ExLine[] => (Array.isArray(v) ? v.map((x) => ({ ...blankLine(), ...Object.fromEntries(Object.entries(x as Row).map(([k, val]) => [k, k === 'basis' ? (val || 'KG') : String(val ?? '')])) }) as ExLine) : []);
+export const toLines = (v: unknown): ExLine[] => (Array.isArray(v) ? v.map((x) => ({ ...blankLine(), ...Object.fromEntries(Object.entries(x as Row).map(([k, val]) => [k, k === 'basis' ? (val || 'KG') : String(val ?? '')])) }) as ExLine) : []);
 
 // ---------------------------------------------------------------------------------------------
 // List
@@ -514,7 +514,6 @@ export function ExportInvoiceView() {
   const qc = useQueryClient();
   const toast = useToast();
   const [fmt, setFmt] = useState<'CI' | 'EWAY'>('CI');
-  const sheetRef = useRef<HTMLDivElement>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
@@ -542,12 +541,10 @@ export function ExportInvoiceView() {
     nav('/export-invoices');
   }
   async function pdf() {
-    const el = sheetRef.current?.querySelector<HTMLElement>('.export-sheet, .eway-sheet');
-    if (!el) return;
     setPdfBusy(true);
     try {
-      const base = String(inv!.invoice_no).replace(/[^\w-]+/g, '_');
-      await downloadSheetPdf(el, fmt === 'CI' ? `${base}_Invoice_PackingList.pdf` : `${base}_EwayBill_Invoice.pdf`);
+      const { downloadExportInvoicePdf } = await import('./exportInvoicePdf');
+      await downloadExportInvoicePdf(inv!, fmt);
     } catch (e) {
       toast('err', `Could not create the PDF: ${(e as Error).message}`);
     } finally {
@@ -587,7 +584,7 @@ export function ExportInvoiceView() {
         <p className="text-xs text-ink-400"><b>Download PDF</b> saves an A4 PDF file of the selected format — open it and print any time.</p>
       </div>
       <div className="card print-area overflow-x-auto bg-white p-4 print:overflow-visible">
-        <div ref={sheetRef}>{fmt === 'CI' ? <ExportInvoiceSheet inv={inv} /> : <EwayInvoiceSheet inv={inv} />}</div>
+        <div>{fmt === 'CI' ? <ExportInvoiceSheet inv={inv} /> : <EwayInvoiceSheet inv={inv} />}</div>
       </div>
     </div>
   );
@@ -920,8 +917,8 @@ function MasterBar({ kind, title, list, onPick, onDelete, className = '' }: {
 // ---------------------------------------------------------------------------------------------
 // E-way bill invoice ("COMMERCIAL INVOICE (Original)") – same data, domestic movement layout with bank details
 // ---------------------------------------------------------------------------------------------
-const EW_UNIT: Record<Basis, string> = { KG: 'KGS', BOX: 'CTNS', PCS: 'PCS' };
-const ewQty = (l: ExLine) => (l.basis === 'BOX' ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
+export const EW_UNIT: Record<Basis, string> = { KG: 'KGS', BOX: 'CTNS', PCS: 'PCS' };
+export const ewQty = (l: ExLine) => (l.basis === 'BOX' ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
 
 export function EwayInvoiceSheet({ inv }: { inv: Row }) {
   const lines = useMemo(() => toLines(inv.lines), [inv.lines]);
@@ -1096,53 +1093,6 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
   );
 }
 
-// ---------------------------------------------------------------------------------------------
-// Direct PDF download (A4, no print dialog). The sheet is drawn at high resolution and split
-// into pages only between rows, so no line is ever cut in half.
-// ---------------------------------------------------------------------------------------------
-export async function downloadSheetPdf(el: HTMLElement, fileName: string) {
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
-  await document.fonts?.ready;
-  const scale = 3;
-  const canvas = await html2canvas(el, { scale, backgroundColor: '#ffffff', useCORS: true, logging: false });
-  const margin = 10;                         // mm
-  const pageW = 210 - margin * 2;
-  const pageH = 297 - margin * 2;
-  const pxPerMm = canvas.width / pageW;
-  const pagePx = Math.floor(pageH * pxPerMm);
-
-  // Safe places to break: bottoms of table rows and of the sheet's blocks (in canvas pixels).
-  const top = el.getBoundingClientRect().top;
-  const k = canvas.height / el.getBoundingClientRect().height;
-  const breaks = [...el.querySelectorAll('tr, .ci-title, .ci-grid, .ci-sum, .ci-foot')]
-    .map((n) => Math.round((n.getBoundingClientRect().bottom - top) * k))
-    .filter((b) => b > 0)
-    .sort((a, b) => a - b);
-
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  let y = 0;
-  let first = true;
-  while (y < canvas.height - 2) {
-    let end = Math.min(y + pagePx, canvas.height);
-    if (end < canvas.height) {
-      const fit = breaks.filter((b) => b > y + pagePx * 0.3 && b <= y + pagePx);
-      if (fit.length) end = fit[fit.length - 1];
-    }
-    const h = end - y;
-    const slice = document.createElement('canvas');
-    slice.width = canvas.width;
-    slice.height = h;
-    const ctx = slice.getContext('2d')!;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, slice.width, h);
-    ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
-    if (!first) pdf.addPage();
-    pdf.addImage(slice.toDataURL('image/jpeg', 0.95), 'JPEG', margin, margin, pageW, h / pxPerMm, undefined, 'FAST');
-    first = false;
-    y = end;
-  }
-  pdf.save(fileName);
-}
 
 /** Logo picker: shows the current logo, upload a new one (stored small, as an image inside the record) or remove it. */
 function LogoField({ label, value, onChange, className = '' }: { label: string; value?: string | null; onChange: (v: string | null) => void; className?: string }) {
