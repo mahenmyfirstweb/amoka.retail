@@ -289,7 +289,7 @@ async function buildCommercial(inv: Row) {
   pdf.rect(M + W - SW, y, SW, footH);
   pen.use(LABEL, true, 90); pdf.text('PLACE:', M + PAD, y + footH - PAD - pen.lh(BODY) * 2, { baseline: 'top' });
   pdf.text('DATE:', M + PAD, y + footH - PAD - pen.lh(BODY), { baseline: 'top' });
-  pen.use(BODY); pdf.text(String(inv.port_of_loading ?? ''), M + PAD + 11, y + footH - PAD - pen.lh(BODY) * 2 - 0.3, { baseline: 'top' });
+  pen.use(BODY); pdf.text(String(inv.ew_loading || inv.port_of_loading || ''), M + PAD + 11, y + footH - PAD - pen.lh(BODY) * 2 - 0.3, { baseline: 'top' });
   pdf.text(dmy(inv.invoice_date), M + PAD + 11, y + footH - PAD - pen.lh(BODY) - 0.3, { baseline: 'top' });
   pen.use(BODY, true); pdf.text(`For ${inv.signatory || inv.exporter_name || ''}`, M + W - PAD, y + PAD, { baseline: 'top', align: 'right' });
   pdf.line(M + W - SW + 4, y + footH - 7, M + W - 4, y + footH - 7);

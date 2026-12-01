@@ -435,7 +435,7 @@ export function ExportInvoiceEdit() {
           </div>
           {area('dispatch_from', 'Place of dispatch (address)', 3, 'md:col-span-2')}
           {area('deliver_to', 'Place of delivery (address)', 3, 'md:col-span-2')}
-          {text('ew_loading', 'Place of loading')}
+          {text('ew_loading', 'Place of loading (also the signing place)')}
           {text('ew_discharge', 'Place of discharge')}
           {text('ew_destination', 'Final destination')}
           {text('freight_term', 'Freight term')}
@@ -790,7 +790,7 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
       {/* Place / date + signature */}
       <div className="ci-foot">
         <div style={{ padding: '4px 5px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-          <div><span className="ci-label">Place: </span>{inv.port_of_loading}</div>
+          <div><span className="ci-label">Place: </span>{inv.ew_loading || inv.port_of_loading}</div>
           <div><span className="ci-label">Date: </span>{dmy(inv.invoice_date)}</div>
         </div>
         <div style={{ padding: '4px 5px', display: 'flex', flexDirection: 'column', minHeight: '22mm' }}>
