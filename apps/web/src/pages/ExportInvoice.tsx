@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardPaste, Copy, FileSpreadsheet, Lock, Pencil, Plus, Printer, Save, Trash2, Unlock } from 'lucide-react';
+import { ClipboardPaste, Copy, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import { type Row } from '../lib/data';
 import { dateFmt, isoDate, qtyFmt, round2 } from '../lib/format';
@@ -25,7 +25,9 @@ const num = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) ||
 
 /** Quantity the unit price is multiplied by. */
 export const lineQty = (l: ExLine) => (l.basis === 'BOX' ? num(l.boxes) : l.basis === 'PCS' ? num(l.pcs) : num(l.net_kg));
-export const lineAmount = (l: ExLine) => round2(lineQty(l) * num(l.price));
+/** Unit price in the invoice currency. Prices are typed in INR; rate = INR for 1 unit of the invoice currency. */
+export const unitPrice = (l: ExLine, rate = 1) => (rate === 1 ? num(l.price) : round2(num(l.price) / rate));
+export const lineAmount = (l: ExLine, rate = 1) => round2(lineQty(l) * unitPrice(l, rate));
 const BASIS_LABEL: Record<Basis, string> = { KG: 'per kg (net weight)', BOX: 'per box / carton', PCS: 'per piece' };
 
 /** "001 TO 024" style box numbers, running on from the first box number. */
@@ -44,14 +46,48 @@ export function boxRanges(lines: ExLine[], first: number) {
   return { labels, all: total ? (total === 1 ? pad(first) : `${pad(first)} TO ${pad(first + total - 1)}`) : '', total };
 }
 
-export function totalsOf(lines: ExLine[]) {
+export function totalsOf(lines: ExLine[], rate = 1) {
   return {
     boxes: lines.reduce((s, l) => s + num(l.boxes), 0),
     net: round2(lines.reduce((s, l) => s + num(l.net_kg), 0)),
     gross: round2(lines.reduce((s, l) => s + num(l.gross_kg), 0)),
-    amount: round2(lines.reduce((s, l) => s + lineAmount(l), 0)),
+    amount: round2(lines.reduce((s, l) => s + lineAmount(l, rate), 0)),
   };
 }
+const rateOf = (h: Row | null | undefined) => (String(h?.currency ?? 'INR') === 'INR' ? 1 : Number(h?.exchange_rate) || 1);
+
+/** Indian financial year of a yyyy-mm-dd date: 2026-12-02 -> "26-27". */
+export function finYear(date: string) {
+  const [y, m] = date.split('-').map(Number);
+  const s = m >= 4 ? y : y - 1;
+  return `${String(s % 100).padStart(2, '0')}-${String((s + 1) % 100).padStart(2, '0')}`;
+}
+const prefixFor = (h: Row) =>
+  String(h.invoice_prefix || `${String(h.exporter_name ?? 'EXP').trim().split(/\s+/)[0].replace(/[^A-Za-z0-9]/g, '').slice(0, 8)}INV`).toUpperCase();
+
+/** Running number: PREFIX + financial year + "/" + next number, e.g. STARINV26-27/29. */
+async function nextInvoiceNo(prefix: string, date: string) {
+  const base = `${prefix}${finYear(date)}/`;
+  const { data } = await supabase.from('export_invoices').select('invoice_no').ilike('invoice_no', `${base}%`).limit(5000);
+  let max = 0;
+  for (const r of data ?? []) {
+    const n = Number(String(r.invoice_no).slice(base.length));
+    if (Number.isFinite(n)) max = Math.max(max, n);
+  }
+  return `${base}${max + 1}`;
+}
+
+// Fields kept in the saved lists (masters).
+const MASTER_KEYS = {
+  EXPORTER: ['exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'invoice_prefix', 'signatory'],
+  CONSIGNEE: ['consignee_name', 'consignee_address', 'consignee_phone', 'buyer'],
+  SHIPMENT: ['pre_carriage', 'place_of_receipt', 'port_of_loading', 'port_of_discharge', 'final_destination', 'country_origin', 'terms', 'marks', 'declaration'],
+} as const;
+type MasterKind = keyof typeof MASTER_KEYS;
+const masterName = (kind: MasterKind, h: Row) =>
+  kind === 'EXPORTER' ? String(h.exporter_name ?? '').trim()
+    : kind === 'CONSIGNEE' ? String(h.consignee_name ?? '').trim()
+      : [h.port_of_loading, h.port_of_discharge].filter(Boolean).join(' → ') + (h.terms ? ` · ${h.terms}` : '');
 
 const SYMBOL: Record<string, string> = { INR: '₹', USD: '$', SGD: 'S$', EUR: '€', GBP: '£' };
 const amt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -62,6 +98,7 @@ const HEADER_KEYS = [
   'invoice_no', 'invoice_date', 'exporter_name', 'exporter_address', 'gst_no', 'fssai_no', 'ie_code', 'lut_no', 'other_ref',
   'consignee_name', 'consignee_address', 'consignee_phone', 'buyer', 'country_origin', 'pre_carriage', 'place_of_receipt',
   'port_of_loading', 'port_of_discharge', 'final_destination', 'terms', 'currency', 'marks', 'first_box', 'declaration', 'signatory',
+  'exchange_rate', 'invoice_prefix',
 ] as const;
 // Kept from the last invoice when a new one is started (everything except number, date and goods).
 const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'other_ref', 'first_box'].includes(k));
@@ -73,8 +110,6 @@ const DEFAULTS: Row = {
   declaration: 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.',
 };
 
-/** STARINV26-27/28 -> STARINV26-27/29 */
-const nextInvoiceNo = (prev?: string | null) => (prev ? prev.replace(/(\d+)(\D*)$/, (_, d: string, tail: string) => String(Number(d) + 1).padStart(d.length, '0') + tail) : '');
 
 const toLines = (v: unknown): ExLine[] => (Array.isArray(v) ? v.map((x) => ({ ...blankLine(), ...Object.fromEntries(Object.entries(x as Row).map(([k, val]) => [k, k === 'basis' ? (val || 'KG') : String(val ?? '')])) }) as ExLine) : []);
 
@@ -161,11 +196,10 @@ export function ExportInvoiceEdit() {
       const src = copyId
         ? (await supabase.from('export_invoices').select('*').eq('id', Number(copyId)).maybeSingle()).data
         : (await supabase.from('export_invoices').select('*').order('id', { ascending: false }).limit(1).maybeSingle()).data;
-      const last = (await supabase.from('export_invoices').select('invoice_no').order('id', { ascending: false }).limit(1).maybeSingle()).data;
       const start: Row = { ...DEFAULTS };
       if (src) for (const k of CARRY_KEYS) if (src[k] !== null && src[k] !== undefined && src[k] !== '') start[k] = src[k];
-      start.invoice_no = nextInvoiceNo(last?.invoice_no);
       start.invoice_date = isoDate();
+      start.invoice_no = await nextInvoiceNo(prefixFor(start), start.invoice_date);
       setH(start);
       setLines(copyId && src ? [...toLines(src.lines), ...Array.from({ length: 3 }, blankLine)] : Array.from({ length: 10 }, blankLine));
     })();
@@ -174,7 +208,56 @@ export function ExportInvoiceEdit() {
   const set = (k: string, v: unknown) => setH((p) => ({ ...p, [k]: v }));
   const setCell = (i: number, k: keyof ExLine, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
   const filled = lines.filter((l) => l.description.trim());
-  const t = totalsOf(filled);
+  const rate = rateOf(h);
+  const t = totalsOf(filled, rate);
+
+  // Saved exporters / consignees / shipment details.
+  const masters = useQuery({
+    queryKey: ['export-masters'],
+    queryFn: async () => ((await supabase.from('export_masters').select('*').order('name')).data ?? []) as Row[],
+  });
+  const pickMaster = (m: Row) => setH((p) => ({ ...p, ...(m.data as Row) }));
+  async function deleteMaster(m: Row) {
+    if (!confirm(`Remove "${m.name}" from the saved list?`)) return;
+    await supabase.from('export_masters').delete().eq('id', m.id);
+    masters.refetch();
+  }
+
+  // New invoice: running number follows the exporter prefix and the invoice date (until typed by hand).
+  const [numTyped, setNumTyped] = useState(false);
+  const prefix = h ? prefixFor(h) : '';
+  useEffect(() => {
+    if (id || numTyped || !h?.invoice_date) return;
+    let live = true;
+    nextInvoiceNo(prefix, String(h.invoice_date)).then((n) => live && setH((p) => ({ ...p, invoice_no: n })));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefix, h?.invoice_date, id, numTyped]);
+
+  // Currency: remember the last rate used for that currency, otherwise fetch today's rate.
+  const [rateBusy, setRateBusy] = useState(false);
+  async function fetchRate(cur: string) {
+    setRateBusy(true);
+    try {
+      const res = await fetch(`https://api.frankfurter.dev/v1/latest?from=${cur}&to=INR`);
+      const j = await res.json();
+      const r = Number(j?.rates?.INR);
+      if (!r) throw new Error();
+      set('exchange_rate', String(r));
+      toast('ok', `Today's rate: 1 ${cur} = ${r} INR`);
+    } catch {
+      toast('err', 'Could not get today’s rate — please type it');
+    } finally {
+      setRateBusy(false);
+    }
+  }
+  async function changeCurrency(cur: string) {
+    set('currency', cur);
+    if (cur === 'INR') return set('exchange_rate', 1);
+    const { data } = await supabase.from('export_invoices').select('exchange_rate').eq('currency', cur).order('id', { ascending: false }).limit(1).maybeSingle();
+    if (data?.exchange_rate && Number(data.exchange_rate) !== 1) set('exchange_rate', String(Number(data.exchange_rate)));
+    else fetchRate(cur);
+  }
   const ranges = boxRanges(lines, Number(h?.first_box ?? 1));
 
   function onPaste(e: React.ClipboardEvent<HTMLInputElement>, row: number, col: number) {
@@ -211,6 +294,9 @@ export function ExportInvoiceEdit() {
     for (const k of HEADER_KEYS) rec[k] = typeof h[k] === 'string' ? (h[k] as string).trim() || null : h[k] ?? null;
     rec.invoice_no = String(h.invoice_no).trim().toUpperCase();
     rec.currency = rec.currency || 'INR';
+    rec.exchange_rate = rec.currency === 'INR' ? 1 : Number(h.exchange_rate) || 0;
+    if (rec.exchange_rate <= 0) { setSaving(false); return setError(`Enter the exchange rate (1 ${rec.currency} = ? INR)`); }
+    rec.invoice_prefix = prefixFor(h);
     rec.first_box = Number(h.first_box) || 1;
     rec.lines = filled.map((l) => ({
       description: l.description.trim(), brand: l.brand.trim(), boxes: num(l.boxes), net_kg: num(l.net_kg), gross_kg: num(l.gross_kg),
@@ -228,6 +314,15 @@ export function ExportInvoiceEdit() {
     }
     qc.invalidateQueries({ queryKey: ['export-invoices'] });
     qc.invalidateQueries({ queryKey: ['export-invoice'] });
+    // Remember exporter / consignee / shipment details for next time.
+    const saved = (Object.keys(MASTER_KEYS) as MasterKind[])
+      .map((kind) => ({ kind, name: masterName(kind, rec), data: Object.fromEntries(MASTER_KEYS[kind].map((k) => [k, rec[k] ?? null])), updated_at: rec.updated_at }))
+      .filter((m) => m.name);
+    if (saved.length) {
+      const { error: me } = await supabase.from('export_masters').upsert(saved, { onConflict: 'kind,name' });
+      if (me) toast('err', `Invoice saved, but the saved lists were not updated: ${errorMessage(me)}`);
+      else masters.refetch();
+    }
     toast('ok', 'Invoice saved');
     if (view) nav(`/export-invoices/${res.data.id}`);
     else if (!id) nav(`/export-invoices/${res.data.id}/edit`, { replace: true });
@@ -243,6 +338,7 @@ export function ExportInvoiceEdit() {
     <Field label={label} className={extra}><textarea className="input" rows={rows} value={(h[k] as string) ?? ''} onChange={(e) => set(k, e.target.value)} /></Field>
   );
   const sym = SYMBOL[String(h.currency ?? 'INR')] ?? '';
+  const foreign = String(h.currency ?? 'INR') !== 'INR';
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -257,29 +353,43 @@ export function ExportInvoiceEdit() {
       <div className="space-y-4">
         <ErrorBox error={error} />
 
-        <div className="card grid gap-4 p-5 md:grid-cols-4">
-          {text('invoice_no', 'Invoice no *')}
+        <div className="card grid gap-4 p-5 md:grid-cols-5">
+          <Field label="Invoice no *" hint={id ? undefined : numTyped ? 'Typed by hand' : 'Running number (automatic)'}>
+            <input className="input" value={(h.invoice_no as string) ?? ''} onChange={(e) => { setNumTyped(true); set('invoice_no', e.target.value); }} />
+          </Field>
           <Field label="Invoice date *"><input type="date" className="input" value={(h.invoice_date as string) ?? ''} onChange={(e) => set('invoice_date', e.target.value)} /></Field>
           {text('other_ref', 'Other reference(s)')}
           <Field label="Currency">
-            <select className="input" value={(h.currency as string) ?? 'INR'} onChange={(e) => set('currency', e.target.value)}>
+            <select className="input" value={(h.currency as string) ?? 'INR'} onChange={(e) => changeCurrency(e.target.value)}>
               {Object.keys(SYMBOL).map((c) => <option key={c}>{c}</option>)}
             </select>
           </Field>
+          {foreign ? (
+            <Field label={`Rate: 1 ${h.currency} = ? INR`} hint={rate > 1 ? `INR prices ÷ ${rate}` : undefined}>
+              <div className="flex gap-1">
+                <input className="input num" inputMode="decimal" value={String(h.exchange_rate ?? '')} onChange={(e) => set('exchange_rate', e.target.value.replace(/[^0-9.]/g, ''))} />
+                <button className="btn-secondary btn-sm shrink-0" disabled={rateBusy} title="Get today's rate" onClick={() => fetchRate(String(h.currency))}><RefreshCw size={14} className={rateBusy ? 'animate-spin' : ''} /></button>
+              </div>
+            </Field>
+          ) : <div className="hidden md:block" />}
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="card grid gap-4 p-5 md:grid-cols-2">
-            <div className="text-sm font-semibold text-ink-900 md:col-span-2">Exporter</div>
+            <MasterBar kind="EXPORTER" title="Exporter" list={masters.data} onPick={pickMaster} onDelete={deleteMaster} className="md:col-span-2" />
             {text('exporter_name', 'Exporter name', 'md:col-span-2')}
             {area('exporter_address', 'Address', 3, 'md:col-span-2')}
             {text('gst_no', 'GST no')}
             {text('fssai_no', 'FSSAI no')}
             {text('ie_code', 'IE code')}
             {text('lut_no', 'LUT no')}
+            <Field label="Invoice no prefix" hint={`Numbers: ${prefix}${finYear(String(h.invoice_date ?? isoDate()))}/1, /2 …`}>
+              <input className="input" value={(h.invoice_prefix as string) ?? ''} placeholder={prefix} onChange={(e) => set('invoice_prefix', e.target.value.toUpperCase().replace(/\s/g, ''))} />
+            </Field>
+            {text('signatory', 'Signed for (name under signature)')}
           </div>
           <div className="card grid gap-4 p-5 md:grid-cols-2">
-            <div className="text-sm font-semibold text-ink-900 md:col-span-2">Consignee</div>
+            <MasterBar kind="CONSIGNEE" title="Consignee" list={masters.data} onPick={pickMaster} onDelete={deleteMaster} className="md:col-span-2" />
             {text('consignee_name', 'Consignee name', 'md:col-span-2')}
             {area('consignee_address', 'Address', 3, 'md:col-span-2')}
             {text('consignee_phone', 'Phone')}
@@ -288,7 +398,7 @@ export function ExportInvoiceEdit() {
         </div>
 
         <div className="card grid gap-4 p-5 md:grid-cols-4">
-          <div className="text-sm font-semibold text-ink-900 md:col-span-4">Shipment</div>
+          <MasterBar kind="SHIPMENT" title="Shipment" list={masters.data} onPick={pickMaster} onDelete={deleteMaster} className="md:col-span-4" />
           {text('pre_carriage', 'Pre-carriage by')}
           {text('place_of_receipt', 'Place of receipt')}
           {text('port_of_loading', 'Port of loading')}
@@ -300,7 +410,6 @@ export function ExportInvoiceEdit() {
           <Field label="First box number" hint={ranges.all ? `Packages: ${ranges.all}` : undefined}>
             <input className="input" inputMode="numeric" value={String(h.first_box ?? 1)} onChange={(e) => set('first_box', e.target.value.replace(/[^0-9]/g, ''))} />
           </Field>
-          {text('signatory', 'Signed for (name under signature)', 'md:col-span-2')}
           {area('declaration', 'Declaration', 2, 'md:col-span-2')}
         </div>
 
@@ -317,8 +426,10 @@ export function ExportInvoiceEdit() {
               <thead>
                 <tr>
                   <th className="w-8">#</th><th className="w-32">Box no</th>
-                  {GRID.map((c) => <th key={c.key} className={c.numeric ? 'num' : ''}>{c.label}</th>)}
-                  <th>Price is</th><th className="num">Total ({sym || h.currency})</th><th className="w-8" />
+                  {GRID.map((c) => <th key={c.key} className={c.numeric ? 'num' : ''}>{c.key === 'price' ? 'Unit price (INR)' : c.label}</th>)}
+                  <th>Price is</th>
+                  {foreign && <th className="num">Price in {h.currency}</th>}
+                  <th className="num">Total ({h.currency})</th><th className="w-8" />
                 </tr>
               </thead>
               <tbody>
@@ -340,7 +451,8 @@ export function ExportInvoiceEdit() {
                         {l.basis === 'PCS' && <input className="input num w-20 py-1.5" placeholder="pcs" inputMode="numeric" value={l.pcs} onChange={(e) => setCell(i, 'pcs', e.target.value)} />}
                       </div>
                     </td>
-                    <td className="num whitespace-nowrap font-medium">{l.description.trim() || lineAmount(l) ? amt(lineAmount(l)) : ''}</td>
+                    {foreign && <td className="num whitespace-nowrap text-ink-600">{num(l.price) ? `${sym} ${amt(unitPrice(l, rate))}` : ''}</td>}
+                    <td className="num whitespace-nowrap font-medium">{l.description.trim() || lineAmount(l, rate) ? amt(lineAmount(l, rate)) : ''}</td>
                     <td><button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankLine()]))}><Trash2 size={15} /></button></td>
                   </tr>
                 ))}
@@ -351,7 +463,7 @@ export function ExportInvoiceEdit() {
                   <td className="num">{qtyFmt(t.boxes)}</td>
                   <td className="num">{wt(t.net)}</td>
                   <td className="num">{wt(t.gross)}</td>
-                  <td colSpan={2} />
+                  <td colSpan={foreign ? 3 : 2} />
                   <td className="num whitespace-nowrap">{h.currency} {amt(t.amount)}</td>
                   <td />
                 </tr>
@@ -431,7 +543,7 @@ export function ExportInvoiceView() {
 /** The document itself, laid out like the exporter's Excel format. */
 export function ExportInvoiceSheet({ inv }: { inv: Row }) {
   const lines = useMemo(() => toLines(inv.lines), [inv.lines]);
-  const t = totalsOf(lines);
+  const t = totalsOf(lines, rateOf(inv));
   const r = boxRanges(lines, Number(inv.first_box ?? 1));
   const cur = String(inv.currency ?? 'INR');
   const sym = SYMBOL[cur] ?? '';
@@ -500,7 +612,7 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
               <div className={`${big} mt-2`}>NO. OF PACKAGES</div><div className="text-[13px]">{r.all}</div>
             </td>
             <td colSpan={2} className={`${B} align-top px-1.5 py-1 text-[13px]`}>Final destination<div className="font-bold">{inv.final_destination}</div></td>
-            <td colSpan={5} className={`${B} align-top px-1.5 py-1 text-[11px] font-semibold`}>CURRENCY IN {cur}</td>
+            <td colSpan={5} className={`${B} align-top px-1.5 py-1 text-[11px] font-semibold`}>CURRENCY IN {cur}{cur !== 'INR' && <div className="pt-1 font-normal">Exchange rate: 1 {cur} = {Number(inv.exchange_rate)} INR</div>}</td>
           </tr>
 
           {/* Goods */}
@@ -525,9 +637,9 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
               <td className={`${B} px-1 text-center`}>{qtyFmt(num(l.net_kg))}</td>
               <td className={`${B} px-1 text-center`}>{qtyFmt(num(l.gross_kg))}</td>
               <td className={`${B} whitespace-nowrap px-1 text-right`}>
-                {sym} {amt(num(l.price))}{l.basis !== 'KG' && <div className="text-[9px] text-gray-600">{l.basis === 'BOX' ? 'per box' : `per pc × ${qtyFmt(num(l.pcs))}`}</div>}
+                {sym} {amt(unitPrice(l, rateOf(inv)))}{l.basis !== 'KG' && <div className="text-[9px] text-gray-600">{l.basis === 'BOX' ? 'per box' : `per pc × ${qtyFmt(num(l.pcs))}`}</div>}
               </td>
-              <td className={`${B} whitespace-nowrap px-1 text-right font-bold`}>{sym} {amt(lineAmount(l))}</td>
+              <td className={`${B} whitespace-nowrap px-1 text-right font-bold`}>{sym} {amt(lineAmount(l, rateOf(inv)))}</td>
             </tr>
           ))}
           {Array.from({ length: Math.max(0, 3 - lines.length) + 2 }).map((_, i) => (
@@ -563,7 +675,7 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
 async function downloadExcel(inv: Row) {
   const ExcelJS = (await import('exceljs')).default;
   const lines = toLines(inv.lines);
-  const t = totalsOf(lines);
+  const t = totalsOf(lines, rateOf(inv));
   const r = boxRanges(lines, Number(inv.first_box ?? 1));
   const cur = String(inv.currency ?? 'INR');
   const wb = new ExcelJS.Workbook();
@@ -613,8 +725,8 @@ async function downloadExcel(inv: Row) {
   lines.forEach((l, i) => {
     const qtyCol = l.basis === 'BOX' ? 'E' : l.basis === 'KG' ? 'F' : null;
     const vals: (string | number | { formula: string; result: number })[] = [
-      i + 1, r.labels[i], l.description + (l.basis === 'PCS' ? ` (${num(l.pcs)} PCS)` : ''), l.brand, num(l.boxes), num(l.net_kg), num(l.gross_kg), num(l.price),
-      qtyCol ? { formula: `${qtyCol}${row}*H${row}`, result: lineAmount(l) } : { formula: `${num(l.pcs)}*H${row}`, result: lineAmount(l) },
+      i + 1, r.labels[i], l.description + (l.basis === 'PCS' ? ` (${num(l.pcs)} PCS)` : ''), l.brand, num(l.boxes), num(l.net_kg), num(l.gross_kg), unitPrice(l, rateOf(inv)),
+      qtyCol ? { formula: `${qtyCol}${row}*H${row}`, result: lineAmount(l, rateOf(inv)) } : { formula: `${num(l.pcs)}*H${row}`, result: lineAmount(l, rateOf(inv)) },
     ];
     vals.forEach((v, ci) => {
       const c = ws.getCell(row, ci + 1);
@@ -647,4 +759,26 @@ async function downloadExcel(inv: Row) {
   a.download = `${String(inv.invoice_no).replace(/[^\w-]+/g, '_')}.xlsx`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Saved-list picker shown at the top of the Exporter / Consignee / Shipment boxes. */
+function MasterBar({ kind, title, list, onPick, onDelete, className = '' }: {
+  kind: MasterKind; title: string; list?: Row[]; onPick: (m: Row) => void; onDelete: (m: Row) => void; className?: string;
+}) {
+  const items = (list ?? []).filter((m) => m.kind === kind);
+  const [sel, setSel] = useState<number | ''>('');
+  const chosen = items.find((m) => m.id === sel);
+  return (
+    <div className={`flex flex-wrap items-center justify-between gap-2 ${className}`}>
+      <div className="text-sm font-semibold text-ink-900">{title}</div>
+      <div className="flex items-center gap-1">
+        <select className="input w-64 py-1.5 text-sm" value={sel}
+          onChange={(e) => { const m = items.find((x) => x.id === Number(e.target.value)); setSel(m ? m.id : ''); if (m) onPick(m); }}>
+          <option value="">{items.length ? `Choose saved ${title.toLowerCase()}…` : `No saved ${title.toLowerCase()} yet`}</option>
+          {items.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+        {chosen && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Remove from saved list" onClick={() => { onDelete(chosen); setSel(''); }}><X size={15} /></button>}
+      </div>
+    </div>
+  );
 }
