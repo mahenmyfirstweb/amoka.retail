@@ -94,6 +94,14 @@
   body {
     background: white !important;
   }
+  /* The app shell scrolls inside a fixed-height box on screen; let long documents flow onto more pages. */
+  html, body, #root, .h-screen, main {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  main {
+    padding: 0 !important;
+  }
   .print-area {
     box-shadow: none !important;
     border: none !important;

@@ -533,138 +533,215 @@ export function ExportInvoiceView() {
         </div>
       </div>
       <p className="no-print mb-3 text-xs text-ink-400">For a PDF, click “Print / PDF” and choose <b>Save as PDF</b> as the printer (A4, portrait).</p>
-      <div className="card print-area overflow-x-auto bg-white p-4">
+      <div className="card print-area overflow-x-auto bg-white p-4 print:overflow-visible">
         <ExportInvoiceSheet inv={inv} />
       </div>
     </div>
   );
 }
 
-/** The document itself, laid out like the exporter's Excel format. */
+// ---------------------------------------------------------------------------------------------
+// Amount in words (Indian system for INR: lakh / crore)
+// ---------------------------------------------------------------------------------------------
+const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen',
+  'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+function upTo999(n: number): string {
+  const h = Math.floor(n / 100), r = n % 100;
+  const tail = r < 20 ? ONES[r] : `${TENS[Math.floor(r / 10)]}${r % 10 ? ` ${ONES[r % 10]}` : ''}`;
+  return [h ? `${ONES[h]} Hundred` : '', tail].filter(Boolean).join(' ');
+}
+function intWords(n: number, indian: boolean): string {
+  if (n === 0) return 'Zero';
+  const parts: string[] = [];
+  const units: [number, string][] = indian
+    ? [[1e7, 'Crore'], [1e5, 'Lakh'], [1e3, 'Thousand']]
+    : [[1e9, 'Billion'], [1e6, 'Million'], [1e3, 'Thousand']];
+  for (const [size, name] of units) {
+    if (n >= size) {
+      const q = Math.floor(n / size);
+      parts.push(`${indian && size === 1e7 ? intWords(q, true) : upTo999(q)} ${name}`);
+      n %= size;
+    }
+  }
+  if (n) parts.push(upTo999(n));
+  return parts.join(' ');
+}
+const MONEY_NAMES: Record<string, [string, string]> = {
+  INR: ['Indian Rupees', 'Paise'], SGD: ['Singapore Dollars', 'Cents'], USD: ['US Dollars', 'Cents'], EUR: ['Euros', 'Cents'], GBP: ['Pounds Sterling', 'Pence'],
+};
+export function amountInWords(amount: number, cur: string) {
+  const [main, sub] = MONEY_NAMES[cur] ?? [cur, 'Cents'];
+  const whole = Math.floor(Math.round(amount * 100) / 100);
+  const cents = Math.round((amount - whole) * 100);
+  const indian = cur === 'INR';
+  return `${main} ${intWords(whole, indian)}${cents ? ` and ${sub} ${intWords(cents, indian)}` : ''} Only`;
+}
+
+/** The document itself: A4 portrait commercial invoice & packing list. */
 export function ExportInvoiceSheet({ inv }: { inv: Row }) {
   const lines = useMemo(() => toLines(inv.lines), [inv.lines]);
-  const t = totalsOf(lines, rateOf(inv));
+  const rate = rateOf(inv);
+  const t = totalsOf(lines, rate);
   const r = boxRanges(lines, Number(inv.first_box ?? 1));
   const cur = String(inv.currency ?? 'INR');
-  const sym = SYMBOL[cur] ?? '';
-  const B = 'border border-black';
-  const lab = 'text-[10px] font-semibold uppercase leading-tight';
-  const big = 'text-[13px] font-semibold';
-  const multi = (s: unknown) => String(s ?? '').split('\n').map((x, i) => <div key={i}>{x}</div>);
+  const multi = (s: unknown) => String(s ?? '').split('\n').filter((x) => x.trim()).map((x, i) => <div key={i}>{x}</div>);
+  // Label + value box used across the header.
+  const F = ({ label, children, className = '' }: { label: string; children?: React.ReactNode; className?: string }) => (
+    <div className={`ci-box ${className}`}>
+      <div className="ci-label">{label}</div>
+      <div className="ci-value">{children || ' '}</div>
+    </div>
+  );
+  const fill = Math.max(0, 6 - lines.length); // keep the goods table a sensible height on short invoices
 
   return (
-    <div className="export-sheet min-w-[900px] text-[12px] leading-snug text-black">
-      <style>{`@media print { @page { size: A4 portrait; margin: 8mm; } .export-sheet { min-width: 0 !important; font-size: 10px; } }`}</style>
-      <table className="w-full border-collapse">
-        <colgroup>
-          <col style={{ width: '4%' }} /><col style={{ width: '10%' }} /><col style={{ width: '30%' }} /><col style={{ width: '14%' }} />
-          <col style={{ width: '8%' }} /><col style={{ width: '8%' }} /><col style={{ width: '8%' }} /><col style={{ width: '8%' }} /><col style={{ width: '10%' }} />
-        </colgroup>
-        <tbody>
-          <tr><td colSpan={9} className={`${B} py-1 text-center text-[15px] font-bold tracking-wide`}>COMMERCIAL INVOICE &amp; PACKING LIST</td></tr>
+    <div className="export-sheet">
+      <style>{`
+        .export-sheet { width: 190mm; margin: 0 auto; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; line-height: 1.25; }
+        .export-sheet * { box-sizing: border-box; }
+        .ci-title { border: 1px solid #000; text-align: center; font-weight: 700; font-size: 13pt; letter-spacing: .5px; padding: 5px 0; background: #eee; }
+        .ci-grid { display: grid; grid-template-columns: 52% 48%; border-left: 1px solid #000; border-right: 1px solid #000; }
+        .ci-col { display: grid; align-content: stretch; }
+        .ci-col + .ci-col { border-left: 1px solid #000; }
+        .ci-row { display: grid; border-bottom: 1px solid #000; }
+        .ci-row.two { grid-template-columns: 1fr 1fr; }
+        .ci-row.two > .ci-box + .ci-box { border-left: 1px solid #000; }
+        .ci-box { padding: 2px 5px 3px; min-height: 8mm; }
+        .ci-label { font-size: 7pt; font-weight: 700; text-transform: uppercase; color: #333; letter-spacing: .2px; }
+        .ci-value { font-size: 8.5pt; }
+        .ci-party .ci-value > div:first-child { font-weight: 700; font-size: 10pt; }
+        .ci-strong { font-weight: 700; }
+        table.ci-goods { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .ci-goods th, .ci-goods td { border: 1px solid #000; padding: 2px 4px; vertical-align: top; }
+        .ci-goods th { background: #eee; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; text-align: center; vertical-align: middle; line-height: 1.2; }
+        .ci-goods td.c { text-align: center; }
+        .ci-goods td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .ci-goods tr.blank td { height: 6mm; border-top: none; border-bottom: none; }
+        .ci-goods tr.ci-total td { font-weight: 700; background: #eee; border-top: 1.5px solid #000; }
+        .ci-goods tr { page-break-inside: avoid; }
+        .ci-sub { font-size: 7pt; color: #444; }
+        .ci-sum { display: grid; grid-template-columns: 1fr 62mm; border: 1px solid #000; border-top: none; page-break-inside: avoid; }
+        .ci-sum > div + div { border-left: 1px solid #000; }
+        .ci-kv { display: grid; grid-template-columns: 30mm 1fr; padding: 2px 5px; }
+        .ci-kv b { font-weight: 700; }
+        .ci-foot { display: grid; grid-template-columns: 1fr 62mm; border: 1px solid #000; border-top: none; page-break-inside: avoid; }
+        .ci-foot > div + div { border-left: 1px solid #000; }
+        @media print {
+          @page { size: A4 portrait; margin: 10mm; }
+          .export-sheet { width: 100%; }
+          .export-sheet .ci-title, .export-sheet th, .export-sheet .ci-total td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+      `}</style>
 
-          {/* Exporter | invoice no & date */}
-          <tr>
-            <td colSpan={4} rowSpan={3} className={`${B} align-top px-1.5 py-1`}>
-              <div className={big}>EXPORTER</div>
+      <div className="ci-title">COMMERCIAL INVOICE &amp; PACKING LIST</div>
+
+      {/* Exporter / consignee / shipment (left)  —  invoice details (right) */}
+      <div className="ci-grid">
+        <div className="ci-col">
+          <div className="ci-row">
+            <F label="Exporter" className="ci-party">
               <div>{inv.exporter_name}</div>
               {multi(inv.exporter_address)}
-            </td>
-            <td colSpan={3} className={`${B} align-top px-1.5 py-1`}><div className={lab}>Invoice no &amp; date</div><div className="text-[13px]">{inv.invoice_no}</div></td>
-            <td colSpan={2} className={`${B} align-top px-1.5 py-1`}><div className={lab}>Date</div><div className="text-[13px]">{dmy(inv.invoice_date)}</div></td>
-          </tr>
-          <tr>
-            <td colSpan={3} className={`${B} px-1.5 py-1 ${lab}`}>GST NO: {inv.gst_no}</td>
-            <td colSpan={2} className={`${B} px-1.5 py-1 ${lab}`}>FSSAI NO: <span className="font-normal">{inv.fssai_no}</span></td>
-          </tr>
-          <tr>
-            <td colSpan={3} className={`${B} px-1.5 py-1 text-[10px]`}><div>Other reference(s) {inv.other_ref}</div><div className="font-semibold">IE CODE: {inv.ie_code}</div></td>
-            <td colSpan={2} className={`${B} px-1.5 py-1 text-[10px] font-semibold`}>LUT NO: {inv.lut_no}</td>
-          </tr>
+            </F>
+          </div>
+          <div className="ci-row">
+            <F label="Consignee" className="ci-party">
+              <div>{inv.consignee_name}</div>
+              {multi(inv.consignee_address)}
+              {inv.consignee_phone && <div>Ph: {inv.consignee_phone}</div>}
+            </F>
+          </div>
+          <div className="ci-row two"><F label="Pre-carriage by">{inv.pre_carriage}</F><F label="Place of receipt">{inv.place_of_receipt}</F></div>
+          <div className="ci-row two"><F label="Port of loading"><span className="ci-strong">{inv.port_of_loading}</span></F><F label="Port of discharge"><span className="ci-strong">{inv.port_of_discharge}</span></F></div>
+          <div className="ci-row two"><F label="Final destination"><span className="ci-strong">{inv.final_destination}</span></F><F label="Country of origin of goods"><span className="ci-strong">{inv.country_origin}</span></F></div>
+        </div>
+        <div className="ci-col">
+          <div className="ci-row two"><F label="Invoice no."><span className="ci-strong" style={{ fontSize: '10pt' }}>{inv.invoice_no}</span></F><F label="Invoice date"><span className="ci-strong" style={{ fontSize: '10pt' }}>{dmy(inv.invoice_date)}</span></F></div>
+          <div className="ci-row two"><F label="GST no.">{inv.gst_no}</F><F label="FSSAI no.">{inv.fssai_no}</F></div>
+          <div className="ci-row two"><F label="IE code">{inv.ie_code}</F><F label="LUT no.">{inv.lut_no}</F></div>
+          <div className="ci-row"><F label="Other reference(s)">{inv.other_ref}</F></div>
+          <div className="ci-row"><F label="Buyer (if other than consignee)">{inv.buyer}</F></div>
+          <div className="ci-row"><F label="Terms of delivery and payment">{inv.terms}</F></div>
+          <div className="ci-row two">
+            <F label="Currency"><span className="ci-strong">{cur}</span>{cur !== 'INR' && <div className="ci-sub">1 {cur} = {Number(inv.exchange_rate)} INR</div>}</F>
+            <F label="Marks & Nos">{inv.marks}</F>
+          </div>
+          <div className="ci-row"><F label="No. & kind of packages"><span className="ci-strong">{qtyFmt(t.boxes)} packages</span> ({r.all})</F></div>
+        </div>
+      </div>
 
-          {/* Consignee | buyer, origin */}
+      {/* Goods */}
+      <table className="ci-goods">
+        <colgroup>
+          <col style={{ width: '4.5%' }} /><col style={{ width: '11%' }} /><col style={{ width: '28.5%' }} /><col style={{ width: '10%' }} />
+          <col style={{ width: '6.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '9.5%' }} /><col style={{ width: '13%' }} />
+        </colgroup>
+        <thead>
           <tr>
-            <td colSpan={4} rowSpan={2} className={`${B} align-top px-1.5 py-1`}>
-              <div className={big}>CONSIGNEE</div>
-              <div className="text-[13px]">{inv.consignee_name}</div>
-              <div className="text-[13px]">{multi(inv.consignee_address)}</div>
-              {inv.consignee_phone && <div className="text-[13px] underline">PH: {inv.consignee_phone}</div>}
-            </td>
-            <td colSpan={5} className={`${B} align-top px-1.5 py-1 text-[11px]`}>Buyer (if other than consignee)<div>{inv.buyer}</div></td>
+            <th>S.No</th><th>Box No.</th><th>Description of goods</th><th>Brand</th><th>Box / Ctn / Bag</th>
+            <th>Net wt (kg)</th><th>Gross wt (kg)</th><th>Unit price ({cur})</th><th>Amount ({cur})</th>
           </tr>
-          <tr>
-            <td colSpan={5} className={`${B} align-top px-1.5 py-1 text-[11px]`}>Country of origin<div className="pt-2 font-semibold">{inv.country_origin}</div></td>
-          </tr>
-
-          {/* Shipment */}
-          <tr>
-            <td colSpan={2} className={`${B} align-top px-1.5 py-1 text-[13px]`}>Pre-carriage by:<div>{inv.pre_carriage}</div></td>
-            <td colSpan={2} className={`${B} align-top px-1.5 py-1 text-[13px]`}>Place of receipt<div>{inv.place_of_receipt}</div></td>
-            <td colSpan={5} rowSpan={2} className={`${B} align-top px-1.5 py-1 text-[11px]`}>Terms of delivery and payment<div className="pt-3">{inv.terms}</div></td>
-          </tr>
-          <tr>
-            <td colSpan={2} className={`${B} align-top px-1.5 py-1 text-[13px]`}>Port of discharge<div className="font-bold">{inv.port_of_discharge}</div></td>
-            <td colSpan={2} className={`${B} align-top px-1.5 py-1 text-[13px]`}>Port of loading<div className="font-bold">{inv.port_of_loading}</div></td>
-          </tr>
-          <tr>
-            <td colSpan={2} className={`${B} align-top px-1.5 py-1`}>
-              <div className={big}>MARKS &amp; NO&apos;S</div><div>{inv.marks}</div>
-              <div className={`${big} mt-2`}>NO. OF PACKAGES</div><div className="text-[13px]">{r.all}</div>
-            </td>
-            <td colSpan={2} className={`${B} align-top px-1.5 py-1 text-[13px]`}>Final destination<div className="font-bold">{inv.final_destination}</div></td>
-            <td colSpan={5} className={`${B} align-top px-1.5 py-1 text-[11px] font-semibold`}>CURRENCY IN {cur}{cur !== 'INR' && <div className="pt-1 font-normal">Exchange rate: 1 {cur} = {Number(inv.exchange_rate)} INR</div>}</td>
-          </tr>
-
-          {/* Goods */}
-          <tr className="text-center text-[11px] font-semibold">
-            <td className={`${B} px-1 py-1`}>S.No</td>
-            <td className={`${B} px-1 py-1`}>Box No</td>
-            <td className={`${B} px-1 py-1`}>Descriptions of Goods</td>
-            <td className={`${B} px-1 py-1`}>BRAND</td>
-            <td className={`${B} px-1 py-1`}>Total No. of BOX/CTN/BAG</td>
-            <td className={`${B} px-1 py-1`}>Net Weight Kg</td>
-            <td className={`${B} px-1 py-1`}>Gross Weight Kg</td>
-            <td className={`${B} px-1 py-1`}>Unit Price In {cur}</td>
-            <td className={`${B} px-1 py-1`}>TOTAL PRICE IN {cur}</td>
-          </tr>
+        </thead>
+        <tbody>
           {lines.map((l, i) => (
-            <tr key={i} className="align-bottom">
-              <td className={`${B} px-1 text-center`}>{i + 1}</td>
-              <td className={`${B} whitespace-nowrap px-1 text-center`}>{r.labels[i]}</td>
-              <td className={`${B} px-1`}>{l.description}</td>
-              <td className={`${B} px-1 text-center`}>{l.brand}</td>
-              <td className={`${B} px-1 text-center`}>{qtyFmt(num(l.boxes))}</td>
-              <td className={`${B} px-1 text-center`}>{qtyFmt(num(l.net_kg))}</td>
-              <td className={`${B} px-1 text-center`}>{qtyFmt(num(l.gross_kg))}</td>
-              <td className={`${B} whitespace-nowrap px-1 text-right`}>
-                {sym} {amt(unitPrice(l, rateOf(inv)))}{l.basis !== 'KG' && <div className="text-[9px] text-gray-600">{l.basis === 'BOX' ? 'per box' : `per pc × ${qtyFmt(num(l.pcs))}`}</div>}
+            <tr key={i}>
+              <td className="c">{i + 1}</td>
+              <td className="c">{r.labels[i]}</td>
+              <td>{l.description}</td>
+              <td className="c">{l.brand}</td>
+              <td className="n">{qtyFmt(num(l.boxes))}</td>
+              <td className="n">{wt(num(l.net_kg))}</td>
+              <td className="n">{wt(num(l.gross_kg))}</td>
+              <td className="n">
+                {amt(unitPrice(l, rate))}
+                <span className="ci-sub"> {l.basis === 'KG' ? '/kg' : l.basis === 'BOX' ? '/box' : '/pc'}</span>{l.basis === 'PCS' && <div className="ci-sub">× {qtyFmt(num(l.pcs))} pcs</div>}
               </td>
-              <td className={`${B} whitespace-nowrap px-1 text-right font-bold`}>{sym} {amt(lineAmount(l, rateOf(inv)))}</td>
+              <td className="n">{amt(lineAmount(l, rate))}</td>
             </tr>
           ))}
-          {Array.from({ length: Math.max(0, 3 - lines.length) + 2 }).map((_, i) => (
-            <tr key={`e${i}`} className="h-5">{Array.from({ length: 9 }).map((__, j) => <td key={j} className={B} />)}</tr>
+          {Array.from({ length: fill }).map((_, i) => (
+            <tr key={`b${i}`} className="blank">{Array.from({ length: 9 }).map((__, j) => <td key={j} />)}</tr>
           ))}
-
-          {/* Totals */}
-          <tr>
-            <td colSpan={7} className={B} />
-            <td className={`${B} px-1 text-right text-[11px] font-semibold`}>TOTAL AMOUNT</td>
-            <td className={`${B} whitespace-nowrap px-1 text-right text-[14px] font-bold`}>{cur} {amt(t.amount)}</td>
-          </tr>
-          <tr><td colSpan={2} className={`${B} px-1 text-[10px]`}>NET WEIGHT:</td><td className={`${B} px-1 text-[14px] font-semibold`}>{wt(t.net)}</td><td colSpan={6} className={B} /></tr>
-          <tr><td colSpan={2} className={`${B} px-1 text-[10px]`}>GROSS WEIGHT:</td><td className={`${B} px-1 text-[14px] font-semibold`}>{wt(t.gross)}</td><td colSpan={6} className={B} /></tr>
-          <tr>
-            <td colSpan={2} className={`${B} px-1 text-[10px]`}>TOTAL PKGS: CTNS</td><td className={`${B} px-1 text-[14px] font-semibold`}>{qtyFmt(t.boxes)}</td>
-            <td colSpan={4} className={B} /><td colSpan={2} className={`${B} px-1 text-center text-[11px] font-semibold`}>Signature &amp; Date</td>
-          </tr>
-          <tr className="h-12"><td colSpan={7} className={B} /><td colSpan={2} className={B} /></tr>
-          <tr>
-            <td colSpan={7} className={`${B} align-top px-1 text-[10px]`}><div>Declaration:</div><div>{inv.declaration}</div></td>
-            <td colSpan={2} className={`${B} px-1 text-center text-[11px]`}>{inv.signatory || inv.exporter_name}</td>
+          <tr className="ci-total">
+            <td colSpan={4} style={{ textAlign: 'right' }}>TOTAL</td>
+            <td className="n">{qtyFmt(t.boxes)}</td>
+            <td className="n">{wt(t.net)}</td>
+            <td className="n">{wt(t.gross)}</td>
+            <td />
+            <td className="n">{amt(t.amount)}</td>
           </tr>
         </tbody>
       </table>
+
+      {/* Totals summary */}
+      <div className="ci-sum">
+        <div style={{ padding: '4px 5px' }}>
+          <div className="ci-label">Amount chargeable (in words)</div>
+          <div className="ci-strong" style={{ marginTop: 2 }}>{amountInWords(t.amount, cur)}</div>
+          <div className="ci-label" style={{ marginTop: 6 }}>Declaration</div>
+          <div>{inv.declaration}</div>
+        </div>
+        <div style={{ padding: '3px 0' }}>
+          <div className="ci-kv"><span>Total packages</span><b>{qtyFmt(t.boxes)} CTNS</b></div>
+          <div className="ci-kv"><span>Net weight</span><b>{wt(t.net)} KG</b></div>
+          <div className="ci-kv"><span>Gross weight</span><b>{wt(t.gross)} KG</b></div>
+          <div className="ci-kv" style={{ borderTop: '1px solid #000', marginTop: 2, paddingTop: 4 }}><span className="ci-strong">Total amount</span><b style={{ fontSize: '10.5pt' }}>{cur} {amt(t.amount)}</b></div>
+        </div>
+      </div>
+
+      {/* Place / date + signature */}
+      <div className="ci-foot">
+        <div style={{ padding: '4px 5px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+          <div><span className="ci-label">Place: </span>{inv.port_of_loading}</div>
+          <div><span className="ci-label">Date: </span>{dmy(inv.invoice_date)}</div>
+        </div>
+        <div style={{ padding: '4px 5px', display: 'flex', flexDirection: 'column', minHeight: '22mm' }}>
+          <div className="ci-strong" style={{ textAlign: 'right' }}>For {inv.signatory || inv.exporter_name}</div>
+          <div style={{ flex: 1 }} />
+          <div style={{ borderTop: '1px solid #000', paddingTop: 2, textAlign: 'center' }}>Authorised Signatory</div>
+        </div>
+      </div>
     </div>
   );
 }
