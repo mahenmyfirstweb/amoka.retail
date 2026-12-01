@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard';
 import MasterPage from './pages/MasterPage';
 import Products, { PriceChanges, ProductStock, StockMovements } from './pages/Products';
 import ProductBulk from './pages/ProductBulk';
+import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages/ExportInvoice';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
 import DocView from './pages/docs/DocView';
@@ -87,6 +88,10 @@ createRoot(document.getElementById('root')!).render(
                 <Route element={<Layout />}>
                   <Route index element={<HomeOrIntake />} />
                   <Route path="intake" element={<IntakeList />} />
+                  <Route path="export-invoices" element={<ExportInvoiceList />} />
+                  <Route path="export-invoices/new" element={<ExportInvoiceEdit />} />
+                  <Route path="export-invoices/:id" element={<ExportInvoiceView />} />
+                  <Route path="export-invoices/:id/edit" element={<ExportInvoiceEdit />} />
                   <Route path="intake/new" element={<IntakeEdit />} />
                   <Route path="intake/:id" element={<IntakeView />} />
                   <Route path="intake/:id/edit" element={<IntakeEdit />} />

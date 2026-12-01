@@ -110,6 +110,7 @@ export const MENU: Group[] = [
     icon: <Boxes size={17} />,
     items: [
       { to: '/intake', label: 'Stock Intake (Export)', need: 'stock_intake' },
+      { to: '/export-invoices', label: 'Commercial Invoice & Packing List', need: 'export_invoice' },
       { to: '/stock/ADJUST', label: 'Stock Adjustment', need: 'stock' },
       { to: '/stock/STOCKTAKE', label: 'Stock Take', need: 'stock' },
       { to: '/stock/movements', label: 'Stock Movements', need: 'stock' },

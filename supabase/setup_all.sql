@@ -571,6 +571,7 @@ create table if not exists opening_balances (
   created_at   timestamptz not null default now()
 );
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  02 - BUSINESS FUNCTIONS
 -- All stock / money changes happen inside these functions (one DB transaction each).
@@ -1589,6 +1590,7 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute function handle_new_user();
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  03 - SECURITY (Row Level Security + permissions)
 -- Rules:
@@ -1747,6 +1749,7 @@ revoke execute on function create_sales_doc(jsonb, boolean, bigint) from authent
 revoke all on all tables in schema public from anon;
 revoke execute on all functions in schema public from anon;
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  04 - STARTER DATA
 -- Safe to run more than once. Sample products/customers/suppliers are marked "(sample)" - edit or deactivate them.
@@ -1870,6 +1873,7 @@ on conflict do nothing;
 -- 2. Every later user starts as an inactive SALESMAN; activate them and set the role in Web Portal -> Users.
 -- =====================================================================
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  05 - Stock request approve / reject
 -- Run once in Supabase SQL Editor (after 01-04).
@@ -1885,6 +1889,7 @@ begin
   if not found then raise exception 'Request not found or already completed'; end if;
   return v;
 end $$;
+
 
 -- =====================================================================
 -- amoka.retail ERP & POS  |  06 - Profiles for existing logins + function privileges
@@ -1920,6 +1925,7 @@ alter default privileges in schema public revoke execute on functions from publi
 -- Check: you should see your login with role ADMIN and is_active = true
 select u.email, p.username, p.role, p.is_active from auth.users u join profiles p on p.id = u.id order by u.created_at;
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  07 - Users can always read their own profile; make the owner ADMIN
 -- Run once in Supabase SQL Editor.
@@ -1947,6 +1953,7 @@ where u.id = p.id and lower(u.email) = 'mahenmyfirstweb@gmail.com';
 select u.email, p.username, p.full_name, p.role, p.is_active
 from auth.users u left join profiles p on p.id = u.id
 order by u.created_at;
+
 
 -- =====================================================================
 -- amoka.retail ERP & POS  |  08 - Table privileges for signed-in users
@@ -1982,6 +1989,7 @@ union all select 'my_permissions callable', has_function_privilege('authenticate
 union all select 'owner is active ADMIN', exists (select 1 from profiles p join auth.users u on u.id = p.id
                                                   where lower(u.email) = 'mahenmyfirstweb@gmail.com' and p.role = 'ADMIN' and p.is_active);
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  09 - Product photo storage (Supabase Storage)
 -- Creates a public bucket "product-images". Anyone can view photos (needed for the catalog);
@@ -2009,6 +2017,7 @@ create policy "product images: staff update" on storage.objects
 drop policy if exists "product images: staff delete" on storage.objects;
 create policy "product images: staff delete" on storage.objects
   for delete to authenticated using (bucket_id = 'product-images' and public.can('products'));
+
 
 -- =====================================================================
 -- amoka.retail ERP & POS  |  10 - Sales returns (expired/damaged), customer outstanding, reports
@@ -2202,6 +2211,7 @@ grant execute on function void_sales_doc(bigint, text) to authenticated;
 
 notify pgrst, 'reload schema';
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  11 - Prices include GST; GST not shown on documents
 -- Run once in Supabase SQL Editor.
@@ -2262,6 +2272,7 @@ end $$;
 
 notify pgrst, 'reload schema';
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  12 - Document numbers like IN26-03867 / RE26-02390 / SR26-00206,
 --                                  company registration no. on printouts
@@ -2310,6 +2321,7 @@ revoke execute on function next_doc_no(text) from public, anon, authenticated;
 
 notify pgrst, 'reload schema';
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  13 - "Bill to Bill" paymode, selected by default
 -- The FIRST paymode (lowest sort order) is the default in the salesman app and on receipts.
@@ -2322,6 +2334,7 @@ values ('BTB', 'Bill to Bill', false, 0)
 on conflict (code) do update set sort_order = 0, is_active = true;
 
 notify pgrst, 'reload schema';
+
 
 -- =====================================================================
 -- amoka.retail ERP & POS  |  14 - Credit control on invoices
@@ -2501,6 +2514,7 @@ end $$;
 
 notify pgrst, 'reload schema';
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  15 - Salesman expense claims with receipt photos
 --  Salesman: submit claims (date, category, amount, receipt photo); edit/delete while SUBMITTED.
@@ -2626,6 +2640,7 @@ create policy "expense receipts: delete own" on storage.objects for delete to au
 
 notify pgrst, 'reload schema';
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  16 - Vehicles and diesel / fuel top-ups with proof
 -- Run once in Supabase SQL Editor (after file 15).
@@ -2723,6 +2738,7 @@ grant execute on function report_fuel(date, date) to authenticated;
 
 notify pgrst, 'reload schema';
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  17 - Fuel amount optional: average $/L only from top-ups with an amount
 -- Run once in Supabase SQL Editor (after file 16).
@@ -2751,6 +2767,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 notify pgrst, 'reload schema';
+
 
 -- =====================================================================
 -- amoka.retail ERP & POS  |  18 - Fuel: km driven between top-ups (from odometer readings)
@@ -2792,6 +2809,7 @@ revoke execute on function report_fuel_logs(date, date) from public, anon;
 grant execute on function report_fuel_logs(date, date) to authenticated;
 
 notify pgrst, 'reload schema';
+
 
 -- =====================================================================
 -- amoka.retail ERP & POS  |  19 - Export stock intake (exporter team -> Singapore warehouse)
@@ -2988,6 +3006,7 @@ end $$;
 
 notify pgrst, 'reload schema';
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  20 - Salesman / vehicle live location (while the salesman app is open)
 -- Run once in Supabase SQL Editor.
@@ -3043,6 +3062,7 @@ grant execute on function latest_locations() to authenticated;
 
 notify pgrst, 'reload schema';
 
+
 -- =====================================================================
 -- amoka.retail ERP & POS  |  21 - Stock intake: carton size (pcs per carton) per line
 -- Run once in Supabase SQL Editor (after file 19).
@@ -3078,6 +3098,7 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
 
 -- =====================================================================
 -- amoka.retail ERP & POS  |  22 - Stock intake "Receive from" (origin, e.g. Madurai / Singapore)
@@ -3160,3 +3181,71 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+
+-- =====================================================================
+-- amoka.retail ERP & POS  |  23 - Export Commercial Invoice & Packing List
+--  Prepared by the exporter team (EXPORTER role) in the web portal; admin / manager can see and edit.
+--  One row per invoice; goods lines are kept in a jsonb array:
+--   [{description, brand, boxes, net_kg, gross_kg, price, basis: 'KG'|'BOX'|'PCS', pcs}]
+-- Run once in Supabase SQL Editor.
+-- =====================================================================
+
+create table if not exists export_invoices (
+  id                 bigint generated always as identity primary key,
+  invoice_no         text not null unique,
+  invoice_date       date not null default current_date,
+  status             text not null default 'DRAFT' check (status in ('DRAFT','FINAL')),
+  -- exporter
+  exporter_name      text,
+  exporter_address   text,
+  gst_no             text,
+  fssai_no           text,
+  ie_code            text,
+  lut_no             text,
+  other_ref          text,
+  -- consignee / buyer
+  consignee_name     text,
+  consignee_address  text,
+  consignee_phone    text,
+  buyer              text,
+  -- shipment
+  country_origin     text default 'INDIA',
+  pre_carriage       text,
+  place_of_receipt   text,
+  port_of_loading    text,
+  port_of_discharge  text,
+  final_destination  text,
+  terms              text,
+  currency           text not null default 'INR',
+  marks              text,
+  first_box          int not null default 1 check (first_box >= 0),
+  declaration        text,
+  signatory          text,
+  -- goods + totals (totals are kept for the list screen)
+  lines              jsonb not null default '[]'::jsonb,
+  total_boxes        numeric(14,3) not null default 0,
+  net_weight         numeric(14,3) not null default 0,
+  gross_weight       numeric(14,3) not null default 0,
+  total_amount       numeric(16,2) not null default 0,
+  created_by         uuid references profiles(id) default auth.uid(),
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create index if not exists export_invoices_date_idx on export_invoices (invoice_date desc);
+
+insert into role_permissions (area, role) values
+  ('export_invoice', 'EXPORTER'), ('export_invoice', 'ADMIN'), ('export_invoice', 'MANAGER')
+on conflict do nothing;
+
+alter table export_invoices enable row level security;
+drop policy if exists "export_invoice_read" on export_invoices;
+drop policy if exists "export_invoice_insert" on export_invoices;
+drop policy if exists "export_invoice_update" on export_invoices;
+drop policy if exists "export_invoice_delete" on export_invoices;
+create policy "export_invoice_read" on export_invoices for select to authenticated using (can('export_invoice'));
+create policy "export_invoice_insert" on export_invoices for insert to authenticated with check (can('export_invoice'));
+create policy "export_invoice_update" on export_invoices for update to authenticated using (can('export_invoice')) with check (can('export_invoice'));
+create policy "export_invoice_delete" on export_invoices for delete to authenticated using (can('export_invoice') and status = 'DRAFT');
+grant select, insert, update, delete on export_invoices to authenticated;
+
