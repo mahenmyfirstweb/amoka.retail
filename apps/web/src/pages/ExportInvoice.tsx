@@ -3,10 +3,10 @@
  *  List -> New / Edit (header + goods grid, paste from Excel) -> View (A4 sheet in the exporter's format, Print / PDF / Excel).
  *  Box numbers (001 TO 024, 025 TO 035 …) and totals are calculated automatically.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardPaste, Copy, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
+import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import { type Row } from '../lib/data';
 import { dateFmt, isoDate, qtyFmt, round2 } from '../lib/format';
@@ -511,6 +511,8 @@ export function ExportInvoiceView() {
   const qc = useQueryClient();
   const toast = useToast();
   const [fmt, setFmt] = useState<'CI' | 'EWAY'>('CI');
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
     queryFn: async () => {
@@ -536,6 +538,19 @@ export function ExportInvoiceView() {
     qc.invalidateQueries({ queryKey: ['export-invoices'] });
     nav('/export-invoices');
   }
+  async function pdf() {
+    const el = sheetRef.current?.querySelector<HTMLElement>('.export-sheet, .eway-sheet');
+    if (!el) return;
+    setPdfBusy(true);
+    try {
+      const base = String(inv!.invoice_no).replace(/[^\w-]+/g, '_');
+      await downloadSheetPdf(el, fmt === 'CI' ? `${base}_Invoice_PackingList.pdf` : `${base}_EwayBill_Invoice.pdf`);
+    } catch (e) {
+      toast('err', `Could not create the PDF: ${(e as Error).message}`);
+    } finally {
+      setPdfBusy(false);
+    }
+  }
   async function excel() {
     try { await downloadExcel(inv!); } catch (e) { toast('err', (e as Error).message); }
   }
@@ -556,7 +571,8 @@ export function ExportInvoiceView() {
             : <button className="btn-secondary" onClick={() => setStatus('FINAL')}><Lock size={15} /> Mark final</button>}
           {!final && <button className="btn-ghost text-rose-600" onClick={remove}><Trash2 size={15} /></button>}
           {fmt === 'CI' && <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>}
-          <button className="btn-gold" onClick={() => window.print()}><Printer size={15} /> Print / PDF</button>
+          <button className="btn-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>
+          <button className="btn-gold" disabled={pdfBusy} onClick={pdf}><Download size={15} /> {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</button>
         </div>
       </div>
       <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -565,10 +581,10 @@ export function ExportInvoiceView() {
             <button key={k} className={`rounded-lg px-3 py-1.5 font-medium ${fmt === k ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`} onClick={() => setFmt(k)}>{label}</button>
           ))}
         </div>
-        <p className="text-xs text-ink-400">For a PDF, click “Print / PDF” and choose <b>Save as PDF</b> as the printer (A4, portrait).</p>
+        <p className="text-xs text-ink-400"><b>Download PDF</b> saves an A4 PDF file of the selected format — open it and print any time.</p>
       </div>
       <div className="card print-area overflow-x-auto bg-white p-4 print:overflow-visible">
-        {fmt === 'CI' ? <ExportInvoiceSheet inv={inv} /> : <EwayInvoiceSheet inv={inv} />}
+        <div ref={sheetRef}>{fmt === 'CI' ? <ExportInvoiceSheet inv={inv} /> : <EwayInvoiceSheet inv={inv} />}</div>
       </div>
     </div>
   );
@@ -632,9 +648,9 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
   return (
     <div className="export-sheet">
       <style>{`
-        .export-sheet { width: 190mm; margin: 0 auto; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; line-height: 1.25; }
+        .export-sheet { width: 190mm; margin: 0 auto; color: #000; background: #fff; font-family: 'Inter', Arial, sans-serif; font-size: 8.3pt; line-height: 1.3; font-weight: 400; -webkit-font-smoothing: antialiased; }
         .export-sheet * { box-sizing: border-box; }
-        .ci-title { border: 1px solid #000; text-align: center; font-weight: 700; font-size: 13pt; letter-spacing: .5px; padding: 5px 0; background: #eee; }
+        .ci-title { border: 1px solid #000; text-align: center; font-weight: 700; font-size: 12.5pt; letter-spacing: 1px; padding: 6px 0; background: #f0f0f0; }
         .ci-grid { display: grid; grid-template-columns: 52% 48%; border-left: 1px solid #000; border-right: 1px solid #000; }
         .ci-col { display: grid; align-content: stretch; }
         .ci-col + .ci-col { border-left: 1px solid #000; }
@@ -642,23 +658,23 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
         .ci-row.two { grid-template-columns: 1fr 1fr; }
         .ci-row.two > .ci-box + .ci-box { border-left: 1px solid #000; }
         .ci-box { padding: 2px 5px 3px; min-height: 8mm; }
-        .ci-label { font-size: 7pt; font-weight: 700; text-transform: uppercase; color: #333; letter-spacing: .2px; }
-        .ci-value { font-size: 8.5pt; }
-        .ci-party .ci-value > div:first-child { font-weight: 700; font-size: 10pt; }
-        .ci-strong { font-weight: 700; }
+        .ci-label { font-size: 6.6pt; font-weight: 600; text-transform: uppercase; color: #555; letter-spacing: .5px; margin-bottom: 1px; }
+        .ci-value { font-size: 8.3pt; font-weight: 400; }
+        .ci-party .ci-value > div:first-child { font-weight: 600; font-size: 9.5pt; }
+        .ci-strong { font-weight: 600; }
         table.ci-goods { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .ci-goods th, .ci-goods td { border: 1px solid #000; padding: 2px 4px; vertical-align: top; }
-        .ci-goods th { background: #eee; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; text-align: center; vertical-align: middle; line-height: 1.2; }
+        .ci-goods th { background: #f0f0f0; font-size: 6.8pt; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; text-align: center; vertical-align: middle; line-height: 1.2; }
         .ci-goods td.c { text-align: center; }
         .ci-goods td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .ci-goods tr.blank td { height: 6mm; border-top: none; border-bottom: none; }
-        .ci-goods tr.ci-total td { font-weight: 700; background: #eee; border-top: 1.5px solid #000; }
+        .ci-goods tr.ci-total td { font-weight: 600; background: #f0f0f0; border-top: 1.5px solid #000; }
         .ci-goods tr { page-break-inside: avoid; }
         .ci-sub { font-size: 7pt; color: #444; }
         .ci-sum { display: grid; grid-template-columns: 1fr 62mm; border: 1px solid #000; border-top: none; page-break-inside: avoid; }
         .ci-sum > div + div { border-left: 1px solid #000; }
         .ci-kv { display: grid; grid-template-columns: 30mm 1fr; padding: 2px 5px; }
-        .ci-kv b { font-weight: 700; }
+        .ci-kv b { font-weight: 600; }
         .ci-foot { display: grid; grid-template-columns: 1fr 62mm; border: 1px solid #000; border-top: none; page-break-inside: avoid; }
         .ci-foot > div + div { border-left: 1px solid #000; }
         @media print {
@@ -915,18 +931,18 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
   return (
     <div className="eway-sheet">
       <style>{`
-        .eway-sheet { width: 190mm; margin: 0 auto; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; line-height: 1.3; }
+        .eway-sheet { width: 190mm; margin: 0 auto; color: #000; background: #fff; font-family: 'Inter', Arial, sans-serif; font-size: 8.3pt; line-height: 1.3; font-weight: 400; -webkit-font-smoothing: antialiased; }
         .eway-sheet * { box-sizing: border-box; }
         .eway-sheet table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .eway-sheet td, .eway-sheet th { border: 1px solid #000; padding: 2px 5px; vertical-align: top; }
-        .ew-title { text-align: center; font-weight: 700; font-size: 12.5pt; padding: 5px 0 !important; background: #eee; }
-        .ew-label { font-weight: 700; font-size: 7.5pt; text-transform: uppercase; }
+        .ew-title { text-align: center; font-weight: 700; font-size: 12.5pt; letter-spacing: 1px; padding: 6px 0 !important; background: #f0f0f0; }
+        .ew-label { font-weight: 600; font-size: 6.6pt; text-transform: uppercase; color: #555; letter-spacing: .5px; }
         .ew-stack { padding: 0 !important; }
         .ew-stack > div { padding: 2px 5px 3px; }
         .ew-stack > div + div { border-top: 1px solid #000; }
-        .ew-name { font-weight: 700; font-size: 9pt; }
-        .ew-b { font-weight: 700; }
-        .ew-goods th { background: #eee; font-size: 7.5pt; text-transform: uppercase; text-align: center; padding: 4px; }
+        .ew-name { font-weight: 600; font-size: 9.5pt; }
+        .ew-b { font-weight: 600; }
+        .ew-goods th { background: #f0f0f0; font-size: 6.8pt; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; text-align: center; padding: 4px; }
         .ew-goods td.c { text-align: center; }
         .ew-goods td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
         .ew-goods tr.blank td { height: 4.5mm; border-top: none; border-bottom: none; }
@@ -1068,4 +1084,52 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
       </table>
     </div>
   );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Direct PDF download (A4, no print dialog). The sheet is drawn at high resolution and split
+// into pages only between rows, so no line is ever cut in half.
+// ---------------------------------------------------------------------------------------------
+export async function downloadSheetPdf(el: HTMLElement, fileName: string) {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+  await document.fonts?.ready;
+  const scale = 3;
+  const canvas = await html2canvas(el, { scale, backgroundColor: '#ffffff', useCORS: true, logging: false });
+  const margin = 10;                         // mm
+  const pageW = 210 - margin * 2;
+  const pageH = 297 - margin * 2;
+  const pxPerMm = canvas.width / pageW;
+  const pagePx = Math.floor(pageH * pxPerMm);
+
+  // Safe places to break: bottoms of table rows and of the sheet's blocks (in canvas pixels).
+  const top = el.getBoundingClientRect().top;
+  const k = canvas.height / el.getBoundingClientRect().height;
+  const breaks = [...el.querySelectorAll('tr, .ci-title, .ci-grid, .ci-sum, .ci-foot')]
+    .map((n) => Math.round((n.getBoundingClientRect().bottom - top) * k))
+    .filter((b) => b > 0)
+    .sort((a, b) => a - b);
+
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+  let y = 0;
+  let first = true;
+  while (y < canvas.height - 2) {
+    let end = Math.min(y + pagePx, canvas.height);
+    if (end < canvas.height) {
+      const fit = breaks.filter((b) => b > y + pagePx * 0.3 && b <= y + pagePx);
+      if (fit.length) end = fit[fit.length - 1];
+    }
+    const h = end - y;
+    const slice = document.createElement('canvas');
+    slice.width = canvas.width;
+    slice.height = h;
+    const ctx = slice.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, slice.width, h);
+    ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+    if (!first) pdf.addPage();
+    pdf.addImage(slice.toDataURL('image/jpeg', 0.95), 'JPEG', margin, margin, pageW, h / pxPerMm, undefined, 'FAST');
+    first = false;
+    y = end;
+  }
+  pdf.save(fileName);
 }
