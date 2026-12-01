@@ -10,6 +10,7 @@ import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Pager, useTo
 import { PartyPicker, ProductPicker } from '../components/Pickers';
 import { CompanyHeader } from './docs/DocView';
 import { SettlementReport } from './Pos';
+import { nextProductCodes } from './ProductBulk';
 
 const PAGE = 50;
 const VOUCHER_LABEL: Record<string, string> = { PAYMENT: 'Payment Voucher', RECEIPT: 'Receipt Voucher', EXPENSE: 'Expense Voucher' };
@@ -446,7 +447,7 @@ export function PriceList({ kind }: { kind: 'customer' | 'supplier' }) {
 // Data import (CSV)
 // =====================================================================
 const IMPORTS: Record<string, { label: string; table: string; columns: string[]; numeric: string[] }> = {
-  products: { label: 'Products', table: 'products', columns: ['code', 'barcode', 'name', 'cost_price', 'sell_price', 'wholesale_price', 'min_stock'], numeric: ['cost_price', 'sell_price', 'wholesale_price', 'min_stock'] },
+  products: { label: 'Products', table: 'products', columns: ['code', 'barcode', 'name', 'category', 'sub_category', 'brand', 'uom', 'pcs_per_carton', 'cost_price', 'sell_price', 'wholesale_price', 'min_stock'], numeric: ['pcs_per_carton', 'cost_price', 'sell_price', 'wholesale_price', 'min_stock'] },
   customers: { label: 'Customers', table: 'customers', columns: ['code', 'name', 'contact_person', 'phone', 'email', 'address', 'terms_days', 'credit_limit'], numeric: ['terms_days', 'credit_limit'] },
   suppliers: { label: 'Suppliers', table: 'suppliers', columns: ['code', 'name', 'contact_person', 'phone', 'email', 'address', 'terms_days'], numeric: ['terms_days'] },
 };
@@ -473,6 +474,69 @@ function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((x) => x.trim()));
 }
 
+/** Unique short code for a new lookup row, e.g. "Soft Drinks" -> "SOF", "SOF2"… */
+function makeCode(name: string, taken: Set<string>) {
+  const base = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || 'X';
+  let code = base;
+  for (let n = 2; taken.has(code); n++) code = `${base}${n}`;
+  taken.add(code);
+  return code;
+}
+
+/**
+ * Products CSV: turn category / sub_category / brand / uom names (or codes) into ids,
+ * creating any that do not exist yet, and number products that have no code.
+ */
+async function resolveProductRows(rows: Row[]): Promise<Row[]> {
+  const load = async (t: string) => ((await supabase.from(t).select('id, code, name, parent_id').limit(10000)).data ?? []) as Row[];
+  const loadSimple = async (t: string) => ((await supabase.from(t).select('id, code, name').limit(10000)).data ?? []) as Row[];
+  const [cats, brands, uoms] = await Promise.all([load('categories'), loadSimple('brands'), loadSimple('uoms')]);
+  const norm = (s: unknown) => String(s ?? '').trim().toLowerCase();
+  const find = (list: Row[], v: string, parent?: number | null) =>
+    list.find((x) => (parent === undefined || (x.parent_id ?? null) === parent) && (norm(x.name) === norm(v) || norm(x.code) === norm(v)));
+
+  async function ensure(table: string, list: Row[], name: string, parent?: number | null): Promise<Row> {
+    const hit = find(list, name, parent);
+    if (hit) return hit;
+    const taken = new Set(list.map((x) => String(x.code).toUpperCase()));
+    const rec: Row = { code: makeCode(name, taken), name: name.trim() };
+    if (parent !== undefined) rec.parent_id = parent;
+    const { data, error } = await supabase.from(table).insert(rec).select(parent !== undefined ? 'id, code, name, parent_id' : 'id, code, name').single();
+    if (error) throw new Error(`Could not create ${table.replace(/s$/, '')} "${name}": ${errorMessage(error)}`);
+    list.push(data as unknown as Row);
+    return data as unknown as Row;
+  }
+
+  const out: Row[] = [];
+  const needCode = new Map<string, Row[]>(); // prefix -> rows without code
+  for (const r of rows) {
+    const o: Row = { ...r };
+    const catName = String(r.category ?? '').trim();
+    const subName = String(r.sub_category ?? '').trim();
+    let prefix = 'P';
+    if ('category' in r) o.category_id = null;
+    if (catName) {
+      const main = await ensure('categories', cats, catName, null);
+      prefix = main.code;
+      o.category_id = main.id;
+      if (subName) o.category_id = (await ensure('categories', cats, subName, main.id)).id;
+    }
+    if ('brand' in r) o.brand_id = null;
+    if (r.brand) o.brand_id = (await ensure('brands', brands, String(r.brand))).id;
+    if ('uom' in r) o.uom_id = null;
+    if (r.uom) o.uom_id = (await ensure('uoms', uoms, String(r.uom))).id;
+    delete o.category; delete o.sub_category; delete o.brand; delete o.uom;
+    if ('pcs_per_carton' in o) o.pcs_per_carton = Number(o.pcs_per_carton) || 1;
+    if (!o.code) needCode.set(prefix, [...(needCode.get(prefix) ?? []), o]);
+    out.push(o);
+  }
+  for (const [prefix, list] of needCode) {
+    const codes = await nextProductCodes(prefix, list.length);
+    list.forEach((o, i) => { o.code = codes[i]; });
+  }
+  return out;
+}
+
 export function DataImport() {
   const toast = useToast();
   const [kind, setKind] = useState('products');
@@ -489,14 +553,19 @@ export function DataImport() {
         keys.forEach((k, i) => { if (cfg.columns.includes(k)) o[k] = cfg.numeric.includes(k) ? Number(r[i] || 0) : (r[i]?.trim() || null); });
         if (o.code) o.code = String(o.code).toUpperCase();
         return o;
-      }).filter((o) => o.code && o.name));
+      }).filter((o) => o.name && (o.code || kind === 'products')));
     });
   }
   async function run() {
     setBusy(true);
     let done = 0;
-    for (let i = 0; i < rows.length; i += 200) {
-      const { error } = await supabase.from(cfg.table).upsert(rows.slice(i, i + 200), { onConflict: 'code' });
+    let data = rows;
+    if (kind === 'products') {
+      try { data = await resolveProductRows(rows); }
+      catch (e) { toast('err', (e as Error).message); setBusy(false); return; }
+    }
+    for (let i = 0; i < data.length; i += 200) {
+      const { error } = await supabase.from(cfg.table).upsert(data.slice(i, i + 200), { onConflict: 'code' });
       if (error) { toast('err', `Row ${i + 1}+: ${errorMessage(error)}`); break; }
       done += Math.min(200, rows.length - i);
     }
@@ -514,7 +583,12 @@ export function DataImport() {
         <label className="btn-primary cursor-pointer"><Upload size={15} /> Choose CSV<input type="file" accept=".csv" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} /></label>
         {rows.length > 0 && <button className="btn-gold" onClick={run} disabled={busy}>{busy ? 'Importing…' : `Import ${rows.length} rows`}</button>}
       </div>
-      <p className="mb-3 text-xs text-ink-400">Columns: {cfg.columns.join(', ')}. Only <b>code</b> and <b>name</b> are required.</p>
+      <p className="mb-3 text-xs text-ink-400">
+        Columns: {cfg.columns.join(', ')}.{' '}
+        {kind === 'products'
+          ? <>Only <b>name</b> is required. Leave <b>code</b> empty to auto-number by category (e.g. BEV-0001). Category, sub category, brand and UOM can be names or codes — missing ones are created automatically.</>
+          : <>Only <b>code</b> and <b>name</b> are required.</>}
+      </p>
       {rows.length > 0 && (
         <div className="card overflow-x-auto">
           <table className="table"><thead><tr>{cfg.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>

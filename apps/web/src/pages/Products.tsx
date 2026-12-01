@@ -1,5 +1,6 @@
 import { ExportButtons } from '../components/ExportButtons';
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Pencil, Plus } from 'lucide-react';
 import { like, useLookup, useSave, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -109,6 +110,7 @@ function ProductDetail({ product }: { product: Row }) {
 
 export default function Products() {
   const { can } = useAuth();
+  const nav = useNavigate();
   const toast = useToast();
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -155,9 +157,12 @@ export default function Products() {
         subtitle={`${list.data?.count ?? 0} products`}
         actions={
           can('products') && (
+            <div className="flex gap-2">
+            <button className="btn-secondary" onClick={() => nav('/products/bulk')}><Plus size={16} /> Add by category</button>
             <button className="btn-primary" onClick={() => setEditing({ is_active: true, taxable: true, track_stock: true, pcs_per_carton: 1 })}>
               <Plus size={16} /> New Product
             </button>
+            </div>
           )
         }
       />

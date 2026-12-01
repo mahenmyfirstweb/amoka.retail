@@ -10,6 +10,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import MasterPage from './pages/MasterPage';
 import Products, { PriceChanges, ProductStock, StockMovements } from './pages/Products';
+import ProductBulk from './pages/ProductBulk';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
 import DocView from './pages/docs/DocView';
@@ -97,6 +98,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="roles" element={<Roles />} />
 
                   <Route path="products" element={<Products />} />
+                  <Route path="products/bulk" element={<ProductBulk />} />
                   <Route path="products/stock" element={<ProductStock />} />
                   <Route path="products/price-changes" element={<PriceChanges />} />
                   <Route path="prices/customer" element={<PriceList kind="customer" />} />
