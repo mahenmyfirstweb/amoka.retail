@@ -142,6 +142,7 @@ export const MENU: Group[] = [
     icon: <Wrench size={17} />,
     items: [
       { to: '/import', label: 'Data Import', need: 'masters' },
+      { to: '/settings/ewaybill', label: 'e-Way Bills (GST)', need: 'settings' },
       { to: '/opening-balances', label: 'Opening Balance', need: 'opening_balance' },
       { to: '/deleted', label: 'Deleted Invoices', need: 'void_docs' },
       { to: '/pos/sessions', label: 'POS Settlements', need: 'pos' },

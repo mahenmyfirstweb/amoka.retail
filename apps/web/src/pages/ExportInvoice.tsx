@@ -6,11 +6,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardPaste, Copy, Download, FileJson, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
+import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import { type Row } from '../lib/data';
 import { dateFmt, isoDate, qtyFmt, round2 } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, PageHeader, useToast } from '../components/ui';
+import { EwbPanel } from './EwayBill';
 
 // ---------------------------------------------------------------------------------------------
 // Data + calculations
@@ -556,13 +557,6 @@ export function ExportInvoiceView() {
   const toast = useToast();
   const [fmt, setFmt] = useState<'CI' | 'EWAY'>('CI');
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [ewbErrors, setEwbErrors] = useState<string[]>([]);
-  async function ewbJson() {
-    const { downloadEwayBillJson } = await import('./ewayBillJson');
-    const errs = downloadEwayBillJson(inv!);
-    setEwbErrors(errs);
-    if (!errs.length) toast('ok', 'E-way bill JSON downloaded — upload it at ewaybillgst.gov.in → Generate Bulk');
-  }
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
     queryFn: async () => {
@@ -620,16 +614,9 @@ export function ExportInvoiceView() {
           {!final && <button className="btn-ghost text-rose-600" onClick={remove}><Trash2 size={15} /></button>}
           {fmt === 'CI' && <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>}
           <button className="btn-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>
-          <button className="btn-secondary" onClick={ewbJson} title="File for ewaybillgst.gov.in → Generate Bulk"><FileJson size={15} /> E-way bill JSON</button>
           <button className="btn-gold" disabled={pdfBusy} onClick={pdf}><Download size={15} /> {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</button>
         </div>
       </div>
-      {ewbErrors.length > 0 && (
-        <div className="no-print mb-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-800 ring-1 ring-rose-200">
-          <div className="mb-1 font-semibold">Before the e-way bill file can be made, please complete (Edit → GST e-way bill / goods lines):</div>
-          <ul className="list-disc space-y-0.5 pl-5">{ewbErrors.map((e) => <li key={e}>{e}</li>)}</ul>
-        </div>
-      )}
       <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl bg-ink-100 p-1 text-sm">
           {([['CI', 'Commercial Invoice & Packing List'], ['EWAY', 'E-way Bill Invoice']] as const).map(([k, label]) => (
@@ -638,6 +625,7 @@ export function ExportInvoiceView() {
         </div>
         <p className="text-xs text-ink-400"><b>Download PDF</b> saves an A4 PDF file of the selected format — open it and print any time.</p>
       </div>
+      {fmt === 'EWAY' && <EwbPanel inv={inv} />}
       <div className="card print-area overflow-x-auto bg-white p-4 print:overflow-visible">
         <div>{fmt === 'CI' ? <ExportInvoiceSheet inv={inv} /> : <EwayInvoiceSheet inv={inv} />}</div>
       </div>

@@ -12,6 +12,7 @@ import MasterPage from './pages/MasterPage';
 import Products, { PriceChanges, ProductStock, StockMovements } from './pages/Products';
 import ProductBulk from './pages/ProductBulk';
 import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages/ExportInvoice';
+import { EwbSettings } from './pages/EwayBill';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
 import DocView from './pages/docs/DocView';
@@ -146,6 +147,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="vouchers/view/:id" element={<VoucherView />} />
 
                   <Route path="import" element={<DataImport />} />
+                  <Route path="settings/ewaybill" element={<EwbSettings />} />
                   <Route path="opening-balances" element={<OpeningBalances />} />
                   <Route path="pos/sessions" element={<PosSessions />} />
 
