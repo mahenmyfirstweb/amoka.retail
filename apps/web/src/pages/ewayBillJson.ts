@@ -61,7 +61,7 @@ export function buildEwayBillJson(inv: Row): { json: object | null; errors: stri
   if (mode !== 1 && !inv.trans_doc_no) errors.push('Enter the transport document no (needed for rail / air / ship)');
 
   lines.forEach((l, i) => {
-    if (!/^\d{4,8}$/.test(l.hsn ?? '')) errors.push(`Line ${i + 1} (${l.description}): enter the HSN code (4–8 digits)`);
+    if (!/^(\d{4}|\d{6}|\d{8})$/.test(l.hsn ?? '')) errors.push(`Line ${i + 1} (${l.description}): HSN code must be 4, 6 or 8 digits (now: ${l.hsn || 'empty'})`);
     if (qtyOf(l) <= 0) errors.push(`Line ${i + 1} (${l.description}): quantity is 0`);
   });
 
