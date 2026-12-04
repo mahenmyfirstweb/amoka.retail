@@ -14,6 +14,7 @@ import ProductBulk from './pages/ProductBulk';
 import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages/ExportInvoice';
 import { EwbSettings } from './pages/EwayBill';
 import { EwayInvoiceEdit, EwayInvoiceList, EwayInvoiceView } from './pages/EwayInvoice';
+import { IndiaLedger, IndiaPurchaseList, IndiaPurchaseNew, IndiaReleaseList, IndiaReleaseNew, IndiaStockBalance } from './pages/IndiaStock';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
 import DocView from './pages/docs/DocView';
@@ -97,6 +98,12 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="eway-invoices" element={<EwayInvoiceList />} />
                   <Route path="eway-invoices/:id" element={<EwayInvoiceView />} />
                   <Route path="eway-invoices/:id/edit" element={<EwayInvoiceEdit />} />
+                  <Route path="india/stock" element={<IndiaStockBalance />} />
+                  <Route path="india/purchases" element={<IndiaPurchaseList />} />
+                  <Route path="india/purchases/new" element={<IndiaPurchaseNew />} />
+                  <Route path="india/releases" element={<IndiaReleaseList />} />
+                  <Route path="india/releases/new" element={<IndiaReleaseNew />} />
+                  <Route path="india/ledger" element={<IndiaLedger />} />
                   <Route path="intake/new" element={<IntakeEdit />} />
                   <Route path="intake/:id" element={<IntakeView />} />
                   <Route path="intake/:id/edit" element={<IntakeEdit />} />

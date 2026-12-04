@@ -19,6 +19,7 @@ import {
   ShoppingCart,
   Truck,
   Wallet,
+  Warehouse,
   Wrench,
   X,
 } from 'lucide-react';
@@ -122,6 +123,17 @@ export const MENU: Group[] = [
     items: [
       { to: '/export-invoices', label: 'Commercial Invoice & Packing List', need: 'export_invoice' },
       { to: '/eway-invoices', label: 'E-way Bill Invoice', need: 'export_invoice' },
+    ],
+  },
+  {
+    label: 'India Warehouse',
+    icon: <Warehouse size={17} />,
+    items: [
+      { to: '/india/stock', label: 'Stock Balance', need: 'india_stock' },
+      { to: '/india/purchases', label: 'Purchase Intake', need: 'india_stock' },
+      { to: '/india/releases', label: 'Release for Packing', need: 'india_stock' },
+      { to: '/india/ledger', label: 'Stock Ledger', need: 'india_stock' },
+      { to: '/m/india_items', label: 'Items', need: 'india_stock' },
     ],
   },
   {
@@ -251,7 +263,7 @@ export function Layout() {
             <MonitorSmartphone size={17} /> Web POS
           </NavLink>
         )}
-        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || g.label === 'Stock Update' || g.label === 'Invoice')).map((g) => (
+        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || ['Stock Update', 'Invoice', 'India Warehouse'].includes(g.label))).map((g) => (
           <NavGroup key={g.label} g={g} onNavigate={() => setMobileOpen(false)} />
         ))}
       </nav>

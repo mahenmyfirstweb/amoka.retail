@@ -102,6 +102,14 @@ export const MASTERS: Record<string, MasterDef> = {
     columns: [...simpleCols, { key: 'parent', label: 'Parent', render: (r) => r.parent?.name ?? <span className="text-ink-300">Main</span> }],
   },
   brands: simple('Brands', 'Brand', 'products'),
+  india_items: {
+    title: 'India Items',
+    singular: 'Item',
+    area: 'india_stock',
+    search: ['code', 'name', 'hsn'],
+    columns: [...simpleCols, { key: 'unit', label: 'Unit' }, { key: 'hsn', label: 'HSN' }, { key: 'gst_rate', label: 'GST %', num: true }, { key: 'min_stock', label: 'Min stock', num: true }],
+    fields: [code, name, { key: 'unit', label: 'Unit', type: 'enum', options: ['KG', 'PCS', 'CTN', 'BAG', 'BOX', 'LTR', 'NOS', 'PKT'], required: true }, { key: 'hsn', label: 'HSN code' }, { key: 'gst_rate', label: 'GST %', type: 'number' }, { key: 'min_stock', label: 'Minimum stock (alert)', type: 'number' }, active],
+  },
   uoms: simple('Units of Measure', 'UOM', 'products'),
   accounts: {
     ...simple('Chart of Accounts', 'Account', 'vouchers', [
