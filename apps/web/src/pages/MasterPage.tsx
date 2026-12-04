@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { money } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Pager, SearchInput, useToast } from '../components/ui';
 import { supabase } from '../lib/supabase';
+import { STATES } from './gst/gstLib';
 import { useQuery } from '@tanstack/react-query';
 
 type FieldType = 'text' | 'number' | 'int' | 'bool' | 'textarea' | 'lookup' | 'currency' | 'salesman' | 'enum';
@@ -102,6 +103,24 @@ export const MASTERS: Record<string, MasterDef> = {
     columns: [...simpleCols, { key: 'parent', label: 'Parent', render: (r) => r.parent?.name ?? <span className="text-ink-300">Main</span> }],
   },
   brands: simple('Brands', 'Brand', 'products'),
+  india_suppliers: {
+    title: 'Suppliers (India)', singular: 'Supplier', area: 'india_accounts', search: ['code', 'name', 'gstin'],
+    columns: [...simpleCols, { key: 'gstin', label: 'GSTIN' }, { key: 'state', label: 'State' }, { key: 'phone', label: 'Phone' }],
+    fields: [code, name, { key: 'gstin', label: 'GSTIN (needed for ITC)', upper: true }, { key: 'state', label: 'State', type: 'enum', options: STATES, required: true },
+      { key: 'address', label: 'Address', type: 'textarea', span: 2 }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, active],
+  },
+  india_customers: {
+    title: 'Customers (India)', singular: 'Customer', area: 'india_accounts', search: ['code', 'name', 'gstin'],
+    columns: [...simpleCols, { key: 'gstin', label: 'GSTIN' }, { key: 'state', label: 'State' }, { key: 'phone', label: 'Phone' }],
+    fields: [code, name, { key: 'gstin', label: 'GSTIN (empty = unregistered)', upper: true }, { key: 'state', label: 'State (place of supply)', type: 'enum', options: STATES, required: true },
+      { key: 'address', label: 'Address', type: 'textarea', span: 2 }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, active],
+  },
+  india_bank_accounts: {
+    title: 'Bank Accounts (India)', singular: 'Bank / cash account', area: 'india_accounts', search: ['name', 'account_no'],
+    columns: [{ key: 'name', label: 'Name' }, { key: 'kind', label: 'Type' }, { key: 'account_no', label: 'Account no' }, { key: 'opening_balance', label: 'Opening balance', num: true }],
+    fields: [{ key: 'name', label: 'Name (e.g. Axis Bank CA)', required: true }, { key: 'kind', label: 'Type', type: 'enum', options: ['BANK', 'CASH'], required: true },
+      { key: 'account_no', label: 'Account no' }, { key: 'ifsc', label: 'IFSC' }, { key: 'opening_balance', label: 'Opening balance ₹', type: 'number' }, active],
+  },
   india_items: {
     title: 'India Items',
     singular: 'Item',

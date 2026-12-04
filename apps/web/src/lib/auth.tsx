@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
-export type Role = 'ADMIN' | 'ACCOUNTS' | 'MANAGER' | 'CASHIER' | 'SALESMAN' | 'STOREKEEPER' | 'EXPORTER';
+export type Role = 'ADMIN' | 'ACCOUNTS' | 'MANAGER' | 'CASHIER' | 'SALESMAN' | 'STOREKEEPER' | 'EXPORTER' | 'FINANCE' | 'OPERATIONS';
 
 export interface Profile {
   id: string;

@@ -104,11 +104,11 @@ const HEADER_KEYS = [
   'port_of_loading', 'port_of_discharge', 'final_destination', 'terms', 'currency', 'marks', 'first_box', 'declaration', 'signatory',
   'exchange_rate', 'invoice_prefix', 'exporter_phone', 'exporter_email', 'consignee_reg_no', 'delivery_note', 'dispatch_from', 'deliver_to',
   'vessel_voyage', 'freight_term', 'ew_loading', 'ew_discharge', 'ew_destination', 'bank_name', 'bank_beneficiary', 'bank_account', 'bank_branch_ifsc',
-  'exporter_logo', 'consignee_logo', 'from_pincode', 'to_pincode', 'trans_distance', 'trans_type', 'trans_mode', 'vehicle_no', 'vehicle_type',
+  'exporter_logo', 'consignee_logo', 'export_type', 'shipping_bill_no', 'shipping_bill_date', 'port_code', 'fob_inr', 'from_pincode', 'to_pincode', 'trans_distance', 'trans_type', 'trans_mode', 'vehicle_no', 'vehicle_type',
   'transporter_name', 'transporter_id', 'trans_doc_no', 'trans_doc_date', 'ewb_no', 'ewb_date', 'ewb_valid_upto',
 ] as const;
 // Kept from the last invoice when a new one is started (everything except number, date and goods).
-const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'other_ref', 'first_box', 'delivery_note', 'trans_doc_no', 'trans_doc_date', 'ewb_no', 'ewb_date', 'ewb_valid_upto'].includes(k));
+const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'other_ref', 'first_box', 'delivery_note', 'trans_doc_no', 'trans_doc_date', 'ewb_no', 'ewb_date', 'ewb_valid_upto', 'shipping_bill_no', 'shipping_bill_date', 'fob_inr'].includes(k));
 
 const DEFAULTS: Row = {
   country_origin: 'INDIA', pre_carriage: 'BY SEA', place_of_receipt: 'NA', port_of_loading: 'CHENNAI (INMAA)',
@@ -461,6 +461,22 @@ export function ExportInvoiceEdit() {
             <input className="input" inputMode="numeric" value={String(h.first_box ?? 1)} onChange={(e) => set('first_box', e.target.value.replace(/[^0-9]/g, ''))} />
           </Field>
           {area('declaration', 'Declaration', 2, 'md:col-span-2')}
+        </div>
+
+        <div className="card grid gap-4 p-5 md:grid-cols-5">
+          <div className="md:col-span-5">
+            <div className="text-sm font-semibold text-ink-900">Shipping bill (for GST — GSTR-1 table 6A & export refund)</div>
+            <div className="text-xs text-ink-400">Add when the shipping bill is issued by customs. Leave empty until then.</div>
+          </div>
+          <Field label="Export type">
+            <select className="input" value={(h.export_type as string) ?? 'WOPAY'} onChange={(e) => set('export_type', e.target.value)}>
+              <option value="WOPAY">Under LUT — without IGST</option><option value="WPAY">With payment of IGST</option>
+            </select>
+          </Field>
+          {text('shipping_bill_no', 'Shipping bill no')}
+          <Field label="Shipping bill date"><input type="date" className="input" value={(h.shipping_bill_date as string) ?? ''} onChange={(e) => set('shipping_bill_date', e.target.value || null)} /></Field>
+          <Field label="Port code" hint="e.g. INMAA1 (Chennai sea)"><input className="input uppercase" value={(h.port_code as string) ?? ''} onChange={(e) => set('port_code', e.target.value.toUpperCase())} /></Field>
+          <Field label="FOB value ₹ (optional)" hint="Empty = invoice value"><input className="input" inputMode="decimal" value={(h.fob_inr as string) ?? ''} onChange={(e) => set('fob_inr', e.target.value.replace(/[^0-9.]/g, '') || null)} /></Field>
         </div>
 
 

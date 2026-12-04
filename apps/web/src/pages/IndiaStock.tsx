@@ -141,8 +141,10 @@ export function IndiaPurchaseNew() {
   const qc = useQueryClient();
   const toast = useToast();
   const { data: items = [] } = useItems();
-  const [h, setH] = useState({ purchase_date: isoDate(), supplier: '', bill_no: '', notes: '' });
+  const [h, setH] = useState({ purchase_date: isoDate(), bill_date: isoDate(), supplier: '', bill_no: '', notes: '' });
   const [lines, setLines] = useState<PLine[]>(() => Array.from({ length: 5 }, blankP));
+  const suppliers = useQuery({ queryKey: ['india-suppliers'], queryFn: async () => ((await supabase.from('india_suppliers').select('id, name, gstin, state').eq('is_active', true).order('name')).data ?? []) as Row[] });
+  const supplier = (suppliers.data ?? []).find((x) => String(x.name).toLowerCase() === h.supplier.trim().toLowerCase());
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -176,7 +178,7 @@ export function IndiaPurchaseNew() {
     setSaving(true);
     try {
       const r = await rpc<Row>('india_save_purchase', {
-        p: { ...h, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), rate: l.valueTyped ? '' : l.rate === '' ? '' : n(l.rate), value: l.valueTyped ? n(l.value) : '', cgst_rate: n(l.cgst), sgst_rate: n(l.sgst), igst_rate: n(l.igst) })) },
+        p: { ...h, supplier_id: supplier?.id ?? null, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), rate: l.valueTyped ? '' : l.rate === '' ? '' : n(l.rate), value: l.valueTyped ? n(l.value) : '', cgst_rate: n(l.cgst), sgst_rate: n(l.sgst), igst_rate: n(l.igst) })) },
       });
       invalidateAll(qc);
       for (const k of ['india-items', 'india-items-cat']) qc.invalidateQueries({ queryKey: [k] });
@@ -196,10 +198,14 @@ export function IndiaPurchaseNew() {
       <div className="space-y-4">
         <ErrorBox error={error} />
         <div className="card grid gap-4 p-5 md:grid-cols-4">
-          <Field label="Date of purchase *"><input type="date" className="input" value={h.purchase_date} onChange={(e) => setH({ ...h, purchase_date: e.target.value })} /></Field>
-          <Field label="Supplier"><input className="input" value={h.supplier} onChange={(e) => setH({ ...h, supplier: e.target.value })} /></Field>
-          <Field label="Bill / invoice no"><input className="input" value={h.bill_no} onChange={(e) => setH({ ...h, bill_no: e.target.value })} /></Field>
-          <Field label="Notes"><input className="input" value={h.notes} onChange={(e) => setH({ ...h, notes: e.target.value })} /></Field>
+          <Field label="Goods received date *"><input type="date" className="input" value={h.purchase_date} onChange={(e) => setH({ ...h, purchase_date: e.target.value })} /></Field>
+          <Field label="Supplier" hint={supplier ? (supplier.gstin ? `GSTIN ${supplier.gstin} · ${supplier.state}` : 'No GSTIN — no ITC') : h.supplier ? 'Not in the supplier list — add it in Master → Suppliers (India) for GST' : undefined}>
+            <input className="input" list="india-sup" value={h.supplier} onChange={(e) => setH({ ...h, supplier: e.target.value })} />
+            <datalist id="india-sup">{(suppliers.data ?? []).map((x) => <option key={x.id} value={x.name}>{x.gstin ?? ''}</option>)}</datalist>
+          </Field>
+          <Field label="Supplier bill no"><input className="input" value={h.bill_no} onChange={(e) => setH({ ...h, bill_no: e.target.value })} /></Field>
+          <Field label="Supplier bill date" hint="Used for GST (purchase register / ITC)"><input type="date" className="input" value={h.bill_date} onChange={(e) => setH({ ...h, bill_date: e.target.value })} /></Field>
+          <Field label="Notes" className="md:col-span-4"><input className="input" value={h.notes} onChange={(e) => setH({ ...h, notes: e.target.value })} /></Field>
         </div>
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 text-sm">

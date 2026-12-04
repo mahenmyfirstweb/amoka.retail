@@ -17,6 +17,9 @@ import { EwayInvoiceEdit, EwayInvoiceList, EwayInvoiceView } from './pages/EwayI
 import { IndiaLedger, IndiaPurchaseList, IndiaPurchaseNew, IndiaReleaseList, IndiaReleaseNew, IndiaStockBalance } from './pages/IndiaStock';
 import { IndiaHome, IndiaItemsPage, OldStockPage } from './pages/IndiaItems';
 import { PackingRegister } from './pages/PackingRegister';
+import { GstDashboard, GstSettingsPage, Gstr1Page, Gstr2bPage, Gstr3bPage, PurchaseRegister, RefundPage, SalesRegister } from './pages/gst/GstReturns';
+import { IndiaSaleNew, IndiaSalesList } from './pages/gst/IndiaSales';
+import { BankBookPage, ExpensesPage, LedgersPage, PaymentsPage, ProfitLossPage } from './pages/gst/Money';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
 import DocView from './pages/docs/DocView';
@@ -60,7 +63,8 @@ const queryClient = new QueryClient({
 /** Exporters land on the India warehouse home (low stock alerts); everyone else on the dashboard. */
 function HomeOrIntake() {
   const { profile } = useAuth();
-  return profile?.role === 'EXPORTER' ? <IndiaHome /> : <Dashboard />;
+  if (profile?.role === 'FINANCE') return <GstDashboard />;
+  return profile?.role === 'EXPORTER' || profile?.role === 'OPERATIONS' ? <IndiaHome /> : <Dashboard />;
 }
 
 function RequireAuth() {
@@ -111,6 +115,21 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="india/home" element={<IndiaHome />} />
                   <Route path="india/old-stock" element={<OldStockPage />} />
                   <Route path="india/:kind/:dir" element={<PackingRegister />} />
+                  <Route path="gst" element={<GstDashboard />} />
+                  <Route path="gst/sales" element={<IndiaSalesList />} />
+                  <Route path="gst/sales/new" element={<IndiaSaleNew />} />
+                  <Route path="gst/expenses" element={<ExpensesPage />} />
+                  <Route path="gst/payments" element={<PaymentsPage />} />
+                  <Route path="gst/bank-book" element={<BankBookPage />} />
+                  <Route path="gst/ledgers" element={<LedgersPage />} />
+                  <Route path="gst/sales-register" element={<SalesRegister />} />
+                  <Route path="gst/purchase-register" element={<PurchaseRegister />} />
+                  <Route path="gst/gstr1" element={<Gstr1Page />} />
+                  <Route path="gst/gstr3b" element={<Gstr3bPage />} />
+                  <Route path="gst/gstr2b" element={<Gstr2bPage />} />
+                  <Route path="gst/refund" element={<RefundPage />} />
+                  <Route path="gst/pl" element={<ProfitLossPage />} />
+                  <Route path="gst/settings" element={<GstSettingsPage />} />
                   <Route path="intake/new" element={<IntakeEdit />} />
                   <Route path="intake/:id" element={<IntakeView />} />
                   <Route path="intake/:id/edit" element={<IntakeEdit />} />

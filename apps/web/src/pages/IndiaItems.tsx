@@ -117,10 +117,11 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
   }
 
   const packing = category !== 'GOODS';
+  const area = packing ? 'india_packing' : 'india_stock';
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title={master ? (category === 'GOODS' ? 'Products' : meta.title) : category === 'GOODS' ? meta.title : `${meta.one} Stock`} subtitle={master ? `${items.data?.length ?? 0} set up — add the name, size and image once; use them in inward / outward` : lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
-        actions={master ? (can('india_stock') ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
+        actions={master ? (can(area) ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
           {packing ? <>
             <button className="btn-primary" onClick={() => nav(`/india/${meta.path}/inward`)}><ArrowDownToLine size={15} /> {meta.one} inward</button>
             <button className="btn-gold" onClick={() => nav(`/india/${meta.path}/outward`)}><ArrowUpFromLine size={15} /> {meta.one} outward</button>
@@ -128,7 +129,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
             <button className="btn-secondary" title="Several items on one bill" onClick={() => nav('/india/purchases/new')}><ArrowDownToLine size={15} /> Inward (many items)</button>
             <button className="btn-secondary" title="Several items at once" onClick={() => nav('/india/releases/new')}><ArrowUpFromLine size={15} /> Outward (many items)</button>
           </>}
-          {can('india_stock') && <button className="btn-secondary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> {packing ? `Add ${meta.one.toLowerCase()} details` : `New ${meta.one.toLowerCase()}`}</button>}
+          {can(area) && <button className="btn-secondary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> {packing ? `Add ${meta.one.toLowerCase()} details` : `New ${meta.one.toLowerCase()}`}</button>}
         </>} />
       <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
         <div className="relative w-72"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300" /><input className="input pl-9" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
@@ -154,7 +155,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
                   <td className="num">{Number(r.min_stock) ? qty(r.min_stock) : '—'}</td>
                   <td>{r.hsn}</td>
                   <td>{r.is_active ? <Badge color="green">Active</Badge> : <Badge color="gray">Inactive</Badge>}</td>
-                  <td className="text-right">{can('india_stock') && <button className="btn-secondary btn-sm" onClick={() => setEdit({ ...r })}><Pencil size={13} /> Edit</button>}</td>
+                  <td className="text-right">{can(area) && <button className="btn-secondary btn-sm" onClick={() => setEdit({ ...r })}><Pencil size={13} /> Edit</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -191,7 +192,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
                 <div className="mt-1 flex justify-between text-[11px] text-ink-400">
                   <span>Last inward: {dateFmt(s?.last_purchase) || '—'}</span><span>Last outward: {dateFmt(s?.last_release) || '—'}</span>
                 </div>
-                {can('india_stock') && (
+                {can(area) && (
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button className="btn-primary justify-center" onClick={() => setMove({ item: r, dir: 'IN', available: Number(s?.available ?? 0) })}><ArrowDownToLine size={15} /> Inward</button>
                     <button className="btn-gold justify-center" disabled={!Number(s?.available)} onClick={() => setMove({ item: r, dir: 'OUT', available: Number(s?.available ?? 0) })}><ArrowUpFromLine size={15} /> Outward</button>
@@ -221,12 +222,12 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
                     <td>{dateFmt(s?.last_purchase)}</td>
                     <td>{dateFmt(s?.last_release)}</td>
                     <td className="whitespace-nowrap text-right">
-                      {can('india_stock') && <>
+                      {can(area) && <>
                         <button className="btn-secondary btn-sm" onClick={() => setMove({ item: r, dir: 'IN', available: Number(s?.available ?? 0) })}><ArrowDownToLine size={13} /> In</button>
                         <button className="btn-secondary btn-sm ml-1" disabled={!Number(s?.available)} onClick={() => setMove({ item: r, dir: 'OUT', available: Number(s?.available ?? 0) })}><ArrowUpFromLine size={13} /> Out</button>
                       </>}
                       <button className="btn-ghost ml-1 p-1.5" title="History" onClick={() => setHistory(r)}><History size={14} /></button>
-                      {can('india_stock') && <button className="btn-ghost p-1.5" title="Edit" onClick={() => setEdit({ ...r })}><Pencil size={14} /></button>}
+                      {can(area) && <button className="btn-ghost p-1.5" title="Edit" onClick={() => setEdit({ ...r })}><Pencil size={14} /></button>}
                     </td>
                   </tr>
                 );
@@ -288,7 +289,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
 // ---------------------------------------------------------------------------------------------
 export function LowStockAlert() {
   const { can } = useAuth();
-  const allowed = can('india_stock');
+  const allowed = can('india_stock') || can('india_packing');
   const { data = [] } = useQuery({
     queryKey: ['india-balance', isoDate()],
     enabled: allowed,
@@ -378,18 +379,20 @@ export function ExportShipmentStatus() {
 
 /** Home page for exporter / warehouse staff. */
 export function IndiaHome() {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
+  const stockOk = can('india_stock'), packOk = can('india_packing');
+  const cats = (['GOODS', 'STICKER', 'COVER'] as Category[]).filter((c) => (c === 'GOODS' ? stockOk : packOk));
   const bal = useBalanceToday();
   const rows = bal.data ?? [];
   const sum = (c: Category) => rows.filter((r) => (r.category ?? 'GOODS') === c);
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <PageHeader title={`Welcome${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`} subtitle={`India warehouse · ${dateFmt(new Date())}`} />
+      <PageHeader title={`Welcome${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`} subtitle={dateFmt(new Date())} />
       <LowStockAlert />
       <ExportShipmentStatus />
       <OldStockSummary />
-      <div className="grid gap-4 md:grid-cols-3">
-        {(['GOODS', 'STICKER', 'COVER'] as Category[]).map((c) => {
+      {cats.length > 0 && <div className="grid gap-4 md:grid-cols-3">
+        {cats.map((c) => {
           const list = sum(c);
           const low = list.filter((r) => r.is_low).length;
           return (
@@ -400,12 +403,15 @@ export function IndiaHome() {
             </Link>
           );
         })}
-      </div>
+      </div>}
       <div className="flex flex-wrap gap-2">
-        <Link className="btn-primary" to="/india/purchases/new"><ArrowDownToLine size={15} /> Inward (purchase)</Link>
-        <Link className="btn-secondary" to="/india/releases/new"><ArrowUpFromLine size={15} /> Outward (release)</Link>
-        <Link className="btn-secondary" to="/india/stock">Stock balance</Link>
-        <Link className="btn-secondary" to="/export-invoices">Commercial invoices</Link>
+        {stockOk && <Link className="btn-primary" to="/india/purchases/new"><ArrowDownToLine size={15} /> Inward (purchase)</Link>}
+        {stockOk && <Link className="btn-secondary" to="/india/releases/new"><ArrowUpFromLine size={15} /> Outward (release)</Link>}
+        {stockOk && <Link className="btn-secondary" to="/india/stock">Stock balance</Link>}
+        {packOk && <Link className="btn-secondary" to="/india/stickers/inward">Sticker inward</Link>}
+        {packOk && <Link className="btn-secondary" to="/india/covers/inward">Cover inward</Link>}
+        {can('export_invoice') && <Link className="btn-secondary" to="/export-invoices">Commercial invoices</Link>}
+        {can('stock_intake') && <Link className="btn-secondary" to="/intake">Stock intake (export)</Link>}
       </div>
     </div>
   );
@@ -423,7 +429,7 @@ function useOldStock(minDays: number) {
   const { can } = useAuth();
   return useQuery({
     queryKey: ['india-old-stock', minDays],
-    enabled: can('india_stock'),
+    enabled: can('india_stock') || can('india_packing'),
     queryFn: async () => {
       const cutoff = isoDate(new Date(Date.now() - minDays * 86400_000));
       const { data, error } = await supabase.from('india_batches')
@@ -442,7 +448,7 @@ export function OldStockSummary() {
   const { can } = useAuth();
   const days = getAgeDays();
   const { data = [] } = useOldStock(days);
-  if (!can('india_stock') || !data.length) return null;
+  if (!(can('india_stock') || can('india_packing')) || !data.length) return null;
   return (
     <div className="card p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

@@ -478,3 +478,6 @@ export async function printExportInvoicePdf(inv: Row, kind: Kind) {
 export async function exportInvoicePdfBytes(inv: Row, kind: Kind) {
   return (await build(inv, kind)).output('arraybuffer');
 }
+
+/** Embedded Noto Sans (₹) for other PDFs. */
+export const loadNotoFont = useNoto;

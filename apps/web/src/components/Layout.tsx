@@ -15,6 +15,7 @@ import {
   Receipt,
   Repeat,
   Settings2,
+  IndianRupee,
   Tag,
   ShieldCheck,
   ShoppingCart,
@@ -58,8 +59,11 @@ export const MENU: Group[] = [
       { to: '/m/bins', label: 'Bin' },
       { to: '/m/vehicles', label: 'Vehicles' },
       { to: '/india/master/goods', label: 'Products', need: 'india_stock' },
-      { to: '/india/master/stickers', label: 'Stickers', need: 'india_stock' },
-      { to: '/india/master/covers', label: 'Packing Covers', need: 'india_stock' },
+      { to: '/india/master/stickers', label: 'Stickers', need: 'india_packing' },
+      { to: '/india/master/covers', label: 'Packing Covers', need: 'india_packing' },
+      { to: '/m/india_suppliers', label: 'Suppliers (India)', need: 'india_accounts' },
+      { to: '/m/india_customers', label: 'Customers (India)', need: 'india_accounts' },
+      { to: '/m/india_bank_accounts', label: 'Bank Accounts (India)', need: 'india_accounts' },
     ],
   },
   {
@@ -144,12 +148,32 @@ export const MENU: Group[] = [
     label: 'Sticker & Cover Stock',
     icon: <Tag size={17} />,
     items: [
-      { to: '/india/items/stickers', label: 'Sticker Stock', need: 'india_stock' },
-      { to: '/india/stickers/inward', label: 'Sticker Inward', need: 'india_stock' },
-      { to: '/india/stickers/outward', label: 'Sticker Outward', need: 'india_stock' },
-      { to: '/india/items/covers', label: 'Packing Cover Stock', need: 'india_stock' },
-      { to: '/india/covers/inward', label: 'Packing Cover Inward', need: 'india_stock' },
-      { to: '/india/covers/outward', label: 'Packing Cover Outward', need: 'india_stock' },
+      { to: '/india/items/stickers', label: 'Sticker Stock', need: 'india_packing' },
+      { to: '/india/stickers/inward', label: 'Sticker Inward', need: 'india_packing' },
+      { to: '/india/stickers/outward', label: 'Sticker Outward', need: 'india_packing' },
+      { to: '/india/items/covers', label: 'Packing Cover Stock', need: 'india_packing' },
+      { to: '/india/covers/inward', label: 'Packing Cover Inward', need: 'india_packing' },
+      { to: '/india/covers/outward', label: 'Packing Cover Outward', need: 'india_packing' },
+    ],
+  },
+  {
+    label: 'India Accounts (GST)',
+    icon: <IndianRupee size={17} />,
+    items: [
+      { to: '/gst', label: 'GST Dashboard', need: 'india_accounts' },
+      { to: '/gst/sales', label: 'Sales Invoices (India)', need: 'india_accounts' },
+      { to: '/gst/expenses', label: 'Expenses', need: 'india_accounts' },
+      { to: '/gst/payments', label: 'Payments & Receipts', need: 'india_accounts' },
+      { to: '/gst/bank-book', label: 'Bank / Cash Book', need: 'india_accounts' },
+      { to: '/gst/ledgers', label: 'Ledgers', need: 'india_accounts' },
+      { to: '/gst/sales-register', label: 'Sales Register', need: 'india_accounts' },
+      { to: '/gst/purchase-register', label: 'Purchase Register', need: 'india_accounts' },
+      { to: '/gst/gstr1', label: 'GSTR-1', need: 'india_accounts' },
+      { to: '/gst/gstr3b', label: 'GSTR-3B', need: 'india_accounts' },
+      { to: '/gst/gstr2b', label: 'GSTR-2B Reconciliation', need: 'india_accounts' },
+      { to: '/gst/refund', label: 'Export Refund (RFD-01)', need: 'india_accounts' },
+      { to: '/gst/pl', label: 'Profit & Loss', need: 'india_accounts' },
+      { to: '/gst/settings', label: 'GST Settings', need: 'india_accounts' },
     ],
   },
   {
@@ -207,8 +231,9 @@ function NavGroup({ g, onNavigate }: { g: Group; onNavigate: () => void }) {
   const { can } = useAuth();
   const loc = useLocation();
   const { profile } = useAuth();
-  const exporter = profile?.role === 'EXPORTER';
-  const items = g.items.filter((i) => (!i.need || can(i.need)) && (!exporter || g.label !== 'Master' || i.need === 'india_stock'));
+  // Exporter / Finance / Operations only see menu items they have an explicit permission for.
+  const restricted = ['EXPORTER', 'FINANCE', 'OPERATIONS'].includes(profile?.role ?? '');
+  const items = g.items.filter((i) => (i.need ? can(i.need) : !restricted));
   const active = items.some((i) => loc.pathname.startsWith(i.to));
   const [open, setOpen] = useState(active);
   if (!items.length) return null;
@@ -248,7 +273,7 @@ function NavGroup({ g, onNavigate }: { g: Group; onNavigate: () => void }) {
 
 export function Layout() {
   const { profile, can, signOut, locationId, setLocationId } = useAuth();
-  const exporter = profile?.role === 'EXPORTER';
+  const exporter = ['EXPORTER', 'FINANCE', 'OPERATIONS'].includes(profile?.role ?? '');
   const { data: locations } = useLookup('locations');
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -281,7 +306,7 @@ export function Layout() {
             <MonitorSmartphone size={17} /> Web POS
           </NavLink>
         )}
-        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || ['Master', 'Stock Update', 'Invoice', 'Product Stock', 'Sticker & Cover Stock'].includes(g.label))).map((g) => (
+        {MENU.filter((g) => !g.need || can(g.need)).map((g) => (
           <NavGroup key={g.label} g={g} onNavigate={() => setMobileOpen(false)} />
         ))}
       </nav>
