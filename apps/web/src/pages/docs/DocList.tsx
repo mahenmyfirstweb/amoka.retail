@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { dateFmt, money } from '../../lib/format';
 import { Empty, ErrorBox, Loading, PageHeader, Pager, SearchInput, StatusBadge } from '../../components/ui';
 import { kindDef, type DocKind } from './config';
+import { useActiveCompany } from '../../lib/company';
 
 const PAGE = 50;
 
@@ -21,12 +22,14 @@ export default function DocList({ kind, voidOnly }: { kind: DocKind; voidOnly?: 
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
+  const { companyId } = useActiveCompany();
 
   const list = useTable(t ? def.table : null, {
     select: `*, party:${def.partyTable}(code, name), location:locations(name)`,
-    key: [type, search, status, from, to, page, voidOnly],
+    key: [type, search, status, from, to, page, voidOnly, companyId],
     build: (q) => {
       q = q.eq('type', type);
+      if (companyId) q = q.eq('company_id', companyId);
       if (voidOnly) q = q.eq('status', 'VOID');
       else if (status === 'UNPAID') q = q.neq('status', 'VOID');
       else if (status) q = q.eq('status', status);

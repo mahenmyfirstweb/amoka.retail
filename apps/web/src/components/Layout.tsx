@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useLookup } from '../lib/data';
+import { useActiveCompany } from '../lib/company';
 
 export type Region = 'IN' | 'SG';
 interface Item {
@@ -316,6 +317,13 @@ export function Layout() {
   const inHome = can('india_stock') || can('india_packing') || can('export_invoice') ? '/india/home' : can('india_accounts') ? '/gst' : '/india/home';
   const homeOf = (r: Region) => (r === 'IN' && !exporter ? inHome : '/');
   const switchTo = (r: Region) => { setRegion(r); nav(homeOf(r)); };
+  // Singapore: Amoka / Star Lucents Pte Ltd — the working location decides the company
+  const { company: sgCompany, companies, locations: compLocations } = useActiveCompany();
+  const switchCompany = (c: { id: number; default_location_id?: number | null }) => {
+    if (c.default_location_id) setLocationId(c.default_location_id);
+    setRegion('SG');
+    nav('/');
+  };
   const { data: locations } = useLookup('locations');
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -328,9 +336,9 @@ export function Layout() {
         <GoldRule className="mt-4 w-full" />
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
-        {regions.length > 1 && (
+        {(regions.length > 1 || companies.length > 1) && (
           <div className="mb-2 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-300/90">
-            {region === 'IN' ? '🇮🇳 India' : '🇸🇬 Singapore'}
+            {region === 'IN' ? '🇮🇳 Star Lucents · India' : `🇸🇬 ${sgCompany?.name ?? 'Singapore'}`}
           </div>
         )}
         <NavLink
@@ -392,14 +400,23 @@ export function Layout() {
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="flex-1" />
-          {regions.length > 1 && (
-            <div className="inline-flex rounded-xl bg-ink-100 p-1 text-sm" role="tablist" aria-label="Country">
-              {(['IN', 'SG'] as Region[]).map((r) => (
-                <button key={r} role="tab" aria-selected={region === r} onClick={() => switchTo(r)}
-                  className={`rounded-lg px-3 py-1.5 font-medium transition ${region === r ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}>
-                  {r === 'IN' ? '🇮🇳 India' : '🇸🇬 Singapore'}
+          {(regions.length > 1 || companies.length > 1) && (
+            <div className="inline-flex rounded-xl bg-ink-100 p-1 text-sm" role="tablist" aria-label="Company">
+              {regions.includes('IN') && (
+                <button role="tab" aria-selected={region === 'IN'} onClick={() => switchTo('IN')}
+                  className={`rounded-lg px-3 py-1.5 font-medium transition ${region === 'IN' ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}>
+                  🇮🇳 Star Lucents
                 </button>
-              ))}
+              )}
+              {regions.includes('SG') && companies.map((c) => {
+                const on = region === 'SG' && sgCompany?.id === c.id;
+                return (
+                  <button key={c.id} role="tab" aria-selected={on} onClick={() => switchCompany(c as { id: number; default_location_id?: number | null })}
+                    className={`rounded-lg px-3 py-1.5 font-medium transition ${on ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}>
+                    🇸🇬 {String(c.name).replace(/s*PTE.?s*LTD.?$/i, '').replace(/(w)(w*)/g, (_m: string, a: string, b: string) => a + b.toLowerCase())}{c.is_default ? '' : ' Pte Ltd'}
+                  </button>
+                );
+              })}
             </div>
           )}
           {region === 'SG' && <Receipt size={15} className="text-ink-300" />}
@@ -410,7 +427,7 @@ export function Layout() {
             title="Working location"
           >
             {!locationId && <option value="">Select location</option>}
-            {locations?.map((l) => (
+            {(compLocations.length ? compLocations.filter((l) => !sgCompany || l.company_id === sgCompany.id) : locations ?? []).map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
               </option>

@@ -7,7 +7,7 @@ import { useStore } from '../lib/store';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { dateTimeFmt, longDate, money } from '../lib/format';
 import { bluetoothSupported, connectPrinter, forgetPrinter, paperWidth, printReceipt, printerName, setPaperWidth } from '../lib/printer';
-import { Sheet, TopBar, useToast } from '../ui';
+import { Sheet, TopBar, useToast, CompanyPicker } from '../ui';
 
 export function Home() {
   const { profile, customer, pending, online, products, customers, lastSync, settings } = useStore();
@@ -39,6 +39,7 @@ export function Home() {
         <div className="flex items-start justify-between gap-3"><div className="min-w-0 pt-1 text-[11px] font-medium uppercase tracking-[0.25em] text-gold-300">{longDate()}</div><div className="shrink-0"><BrandLogo className="h-14 min-w-[80px]" light /></div></div>
         <h1 className="mt-2 font-display text-3xl">Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'},<br />{profile?.full_name?.split(' ')[0]}</h1>
         <div className="mt-1 text-sm text-ink-400">{profile?.location?.name ?? 'No location set'}</div>
+        <div className="mt-3"><CompanyPicker dark /></div>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <Stat label="Today's sales" value={money(stats?.sales ?? 0)} />
           <Stat label="Collected today" value={money(stats?.collected ?? 0)} />

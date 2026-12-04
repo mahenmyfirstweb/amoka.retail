@@ -93,7 +93,7 @@ export function OrderView() {
   const nav = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
-  const { settings, profile, permissions } = useStore();
+  const { settings, profile, permissions , settingsFor } = useStore();
   const [busy, setBusy] = useState(false);
   const [creditBlock, setCreditBlock] = useState<string | null>(null);
 
@@ -121,7 +121,7 @@ export function OrderView() {
 
   const receiptData = useMemo(() => {
     if (!d) return null;
-    const data = invoiceDataFromDoc(d, settings, custBal);
+    const data = invoiceDataFromDoc(d, settingsFor(d.company_id), custBal);
     data.salesman = data.salesman ?? profile?.full_name;
     data.username = data.username ?? profile?.username;
     return data;

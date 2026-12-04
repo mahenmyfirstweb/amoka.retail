@@ -6,7 +6,7 @@ import { ShoppingCart, Trash2 } from 'lucide-react';
 import { newClientRef, useStore, type Row } from '../lib/store';
 import { rpc } from '../lib/supabase';
 import { computeTotals, price } from '../lib/format';
-import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar, isCreditBlock, useToast } from '../ui';
+import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar, isCreditBlock, useToast, CompanyPicker } from '../ui';
 
 export default function Cart() {
   const s = useStore();
@@ -91,6 +91,7 @@ export default function Cart() {
     <div className="pb-6">
       <TopBar title="Cart" right={cart.length > 0 && <button className="rounded-full p-2 active:bg-white/10" onClick={() => confirm('Remove all items?') && clearCart()}><Trash2 size={19} /></button>} />
       <CustomerBar />
+      <div className="px-4 pt-3"><CompanyPicker /></div>
       {!cart.length ? (
         <Empty icon={<ShoppingCart size={44} />} title="Cart is empty">
           <button className="btn-primary mt-4" onClick={() => nav('/catalog')}>Open catalog</button>

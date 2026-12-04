@@ -12,6 +12,7 @@ import { useAuth } from '../../lib/auth';
 import { dateFmt, dateTimeFmt, money, qtyFmt } from '../../lib/format';
 import { Badge, ErrorBox, Field, Loading, Modal, StatusBadge, useToast } from '../../components/ui';
 import { kindDef, type DocKind } from './config';
+import { companySettings, useCompanies } from '../../lib/company';
 
 export function CompanyHeader({ settings, title, compact }: { settings?: Row; title: string; compact?: boolean }) {
   return (
@@ -43,7 +44,8 @@ export default function DocView({ kind }: { kind: DocKind }) {
   const nav = useNavigate();
   const toast = useToast();
   const { can } = useAuth();
-  const { data: settings } = useSettings();
+  const { data: baseSettings } = useSettings();
+  const { data: companies } = useCompanies();
   const [voidOpen, setVoidOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,6 +74,8 @@ export default function DocView({ kind }: { kind: DocKind }) {
 
   // Customer's total outstanding (all invoices - returns - receipts), shown on invoice / return printouts.
   const showBalance = kind === 'sales' && !!doc?.customer_id && ['INVOICE', 'RETURN'].includes(doc?.type);
+  // Header of the company that owns this document (Amoka or Star Lucents Pte Ltd)
+  const settings = companySettings(baseSettings, (companies ?? []).find((c) => c.id === doc?.company_id)) ?? undefined;
   const { data: credit } = useQuery({
     queryKey: ['credit-status', doc?.customer_id, doc?.updated_at],
     enabled: kind === 'sales' && !!doc?.customer_id,

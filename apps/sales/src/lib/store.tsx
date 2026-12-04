@@ -9,6 +9,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js';
 import { supabase, rpc } from './supabase';
 import { round2 } from './format';
+import { companySettings } from '../../../../packages/shared/company';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
@@ -44,6 +45,12 @@ interface Store {
   signOut: () => Promise<void>;
 
   settings: Row | null;
+  /** Group companies (Amoka, Star Lucents Pte Ltd) and the one the salesman is selling for. */
+  companies: Row[];
+  company: Row | null;
+  setCompanyId: (id: number) => void;
+  /** Print settings for a document of another company (reprints). */
+  settingsFor: (companyId?: number | null) => Row | null;
   products: Row[];
   categories: Row[];
   customers: Row[];
@@ -91,12 +98,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<Set<string>>(new Set(LS.get<string[]>('perms', [])));
   const [online, setOnline] = useState(navigator.onLine);
 
-  const [settings, setSettings] = useState<Row | null>(LS.get('settings', null));
+  const [baseSettings, setSettings] = useState<Row | null>(LS.get('settings', null));
+  const [companies, setCompanies] = useState<Row[]>(LS.get('companies', []));
+  const [companyId, setCompanyIdState] = useState<number | null>(LS.get('companyId', null));
   const [products, setProducts] = useState<Row[]>(LS.get('products', []));
   const [categories, setCategories] = useState<Row[]>(LS.get('categories', []));
   const [customers, setCustomers] = useState<Row[]>(LS.get('customers', []));
   const [paymodes, setPaymodes] = useState<Row[]>(LS.get('paymodes', []));
   const [lastSync, setLastSync] = useState<string | null>(LS.get('lastSync', null));
+  const company = companies.find((c) => c.id === companyId) ?? companies.find((c) => c.is_default) ?? null;
+  const settings = useMemo(() => companySettings(baseSettings, company), [baseSettings, company]);
+  const setCompanyId = useCallback((id: number) => { setCompanyIdState(id); LS.set('companyId', id); }, []);
+  const settingsFor = useCallback((cid?: number | null) => (cid ? companySettings(baseSettings, companies.find((c) => c.id === cid)) : settings), [baseSettings, companies, settings]);
   const [syncing, setSyncing] = useState(false);
 
   const [customer, setCustomerState] = useState<Row | null>(LS.get('customer', null));
@@ -172,7 +185,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!force && fresh) return;
     setSyncing(true);
     try {
-      const [s, prod, cats, cust, pm] = await Promise.all([
+      const [s, prod, cats, cust, pm, comp] = await Promise.all([
         supabase.from('settings').select('*').eq('id', 1).single(),
         supabase
           .from('products')
@@ -188,10 +201,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           .order('name')
           .limit(10000),
         supabase.from('paymodes').select('*').eq('is_active', true).order('sort_order'),
+        supabase.from('companies').select('*').eq('is_active', true).order('id'),
       ]);
       const err = s.error ?? prod.error ?? cats.error ?? cust.error ?? pm.error;
       if (err) throw err;
       setSettings(s.data); LS.set('settings', s.data);
+      if (!comp.error) { setCompanies(comp.data ?? []); LS.set('companies', comp.data ?? []); }
       setProducts(prod.data ?? []); LS.set('products', prod.data ?? []);
       setCategories(cats.data ?? []); LS.set('categories', cats.data ?? []);
       setCustomers(cust.data ?? []); LS.set('customers', cust.data ?? []);
@@ -288,9 +303,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, online]);
 
+  // Selling for a non-default company: stock, orders and receipts use that company's warehouse.
+  const workProfile = useMemo(() => (profile && company && !company.is_default && company.default_location_id ? { ...profile, location_id: company.default_location_id } : profile), [profile, company]);
   const value = useMemo<Store>(
     () => ({
-      ready, session, profile, permissions, online,
+      ready, session, profile: workProfile, permissions, online,
       signIn: async (email, password) => {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Invalid email or password' : error.message);
@@ -304,12 +321,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setProfile(null);
         setPermissions(new Set());
       },
-      settings, products, categories, customers, paymodes, lastSync, syncing, refreshData, refreshStock,
+      settings, companies, company, setCompanyId, settingsFor, products, categories, customers, paymodes, lastSync, syncing, refreshData, refreshStock,
       customer, setCustomer, priceFor,
       cart, addToCart, setQty, updateLine, clearCart, cartQty,
       pending, queueOrder, syncPending,
     }),
-    [ready, session, profile, permissions, online, settings, products, categories, customers, paymodes, lastSync, syncing, refreshData, refreshStock,
+    [ready, session, workProfile, permissions, online, settings, companies, company, setCompanyId, settingsFor, products, categories, customers, paymodes, lastSync, syncing, refreshData, refreshStock,
       customer, setCustomer, priceFor, cart, addToCart, setQty, updateLine, clearCart, cartQty, pending, queueOrder, syncPending],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

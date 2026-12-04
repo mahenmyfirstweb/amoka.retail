@@ -16,6 +16,8 @@ import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, useToast } f
 import { ProductPicker } from '../components/Pickers';
 import { CompanyHeader } from './docs/DocView';
 import { PcsInput, QtyCells, QtyHead, QtyInputs, joinQty, perCarton, splitQty } from '../components/CartonQty';
+import { ContainerInvoiceButton } from './ContainerInvoice';
+import { useCompanies } from '../lib/company';
 
 const STATUS_COLOR: Record<string, 'gray' | 'gold' | 'green' | 'red'> = { DRAFT: 'gray', SUBMITTED: 'gold', APPROVED: 'green', REJECTED: 'red' };
 const REASONS = ['Customs sample', 'Damaged', 'Short shipped', 'Expired', 'Other'];
@@ -210,6 +212,9 @@ export function IntakeView() {
   const { can, locationId } = useAuth();
   const { data: settings } = useSettings();
   const { data: locations } = useLookup('locations');
+  const { data: companies } = useCompanies();
+  // Containers arrive into the importing company's warehouse (Star Lucents Pte Ltd)
+  const importLoc = (companies ?? []).find((c) => !c.is_default)?.default_location_id as number | undefined;
   const [rejectOpen, setRejectOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -230,7 +235,7 @@ export function IntakeView() {
 
   useEffect(() => {
     if (!doc) return;
-    setH((x) => ({ ...x, origin: doc.origin ?? '', location_id: doc.location_id ?? locationId ?? locations?.[0]?.id ?? 0, container_no: doc.container_no ?? '', lot_no: doc.lot_no ?? '', arrival_date: doc.arrival_date ?? isoDate() }));
+    setH((x) => ({ ...x, origin: doc.origin ?? '', location_id: doc.location_id ?? importLoc ?? locationId ?? locations?.[0]?.id ?? 0, container_no: doc.container_no ?? '', lot_no: doc.lot_no ?? '', arrival_date: doc.arrival_date ?? isoDate() }));
     setLines((doc.lines as Row[]).sort((a, b) => a.line_no - b.line_no || a.id - b.id).map((l) => {
       const pcs = Number(l.pcs_per_carton) > 0 ? Number(l.pcs_per_carton) : perCarton(l.product);
       const r = splitQty(Number(l.received_qty ?? l.qty), pcs);
@@ -241,7 +246,7 @@ export function IntakeView() {
         extra: Number(l.qty) === 0 && l.remarks === 'Added at approval', added: l.added_qty,
       };
     }));
-  }, [doc, locationId, locations]);
+  }, [doc, locationId, locations, importLoc]);
 
   if (isLoading || !doc) return <Loading />;
   const approving = doc.status === 'SUBMITTED' && can('stock_intake_approve');
@@ -310,6 +315,7 @@ export function IntakeView() {
             </>
           )}
           {approving && <button className="btn-ghost text-rose-600" onClick={() => setRejectOpen(true)}><XCircle size={15} /> Reject</button>}
+          {can('sales_invoice') && can('purchase') && <ContainerInvoiceButton intake={doc} />}
           <button className="btn-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>
         </div>
       </div>

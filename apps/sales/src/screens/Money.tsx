@@ -476,13 +476,14 @@ export function PickShop() {
 export function ReceiptsList() {
   const nav = useNavigate();
   const toast = useToast();
-  const { online, settings, profile } = useStore();
+  const { online, settings, profile , settingsFor }= useStore();
   const [menu, setMenu] = useState<number | null>(null);
   const [previewData, setPreviewData] = useState<PaymentReceiptData | null>(null);
   async function act(id: number, action: 'print' | 'pdf' | 'whatsapp') {
     setMenu(null);
     try {
-      const data = await loadPaymentReceipt(supabase, id, settings, profile?.full_name);
+      const { data: rc } = await supabase.from('receipts').select('company_id').eq('id', id).maybeSingle();
+      const data = await loadPaymentReceipt(supabase, id, settingsFor(rc?.company_id), profile?.full_name);
       if (action === 'print') setPreviewData(data);
       else if (action === 'pdf') await downloadReceiptPdf(data);
       else if ((await whatsappReceipt(data)) === 'fallback') toast('ok', 'PDF downloaded — attach it in WhatsApp');

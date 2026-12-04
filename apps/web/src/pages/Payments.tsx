@@ -11,6 +11,7 @@ import { dateFmt, isoDate, money, round2 } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, PageHeader, Pager, SearchInput, useToast } from '../components/ui';
 import { PartyPicker } from '../components/Pickers';
 import { CompanyHeader } from './docs/DocView';
+import { companySettings, useActiveCompany, useCompanies } from '../lib/company';
 
 type Kind = 'receipt' | 'payment';
 const CFG = {
@@ -34,10 +35,12 @@ export function PaymentList({ kind }: { kind: Kind }) {
   const nav = useNavigate();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const { companyId } = useActiveCompany();
   const list = useTable(c.table, {
     select: `*, party:${c.partyTable}(name), paymode:paymodes(name)`,
-    key: [search, page],
+    key: [search, page, companyId],
     build: (q) => {
+      if (companyId) q = q.eq('company_id', companyId);
       if (search) q = q.ilike(c.no, like(search));
       return q.order('id', { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
     },
@@ -258,7 +261,8 @@ export function PaymentView({ kind }: { kind: Kind }) {
   const { id } = useParams();
   const toast = useToast();
   const { can } = useAuth();
-  const { data: settings } = useSettings();
+  const { data: baseSettings } = useSettings();
+  const { data: companies } = useCompanies();
   const [previewData, setPreviewData] = useState<PaymentReceiptData | null>(null);
   const { data: r, isLoading, refetch } = useQuery({
     queryKey: ['payment', kind, id],
@@ -272,6 +276,8 @@ export function PaymentView({ kind }: { kind: Kind }) {
       return data as Row;
     },
   });
+  // Header of the company that owns this receipt / payment
+  const settings = companySettings(baseSettings, (companies ?? []).find((x) => x.id === r?.company_id)) ?? undefined;
   if (isLoading || !r) return <Loading />;
 
   /** 80mm print / PDF / WhatsApp for customer receipts. */
