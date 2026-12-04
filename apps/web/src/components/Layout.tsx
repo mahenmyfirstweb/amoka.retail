@@ -130,7 +130,7 @@ export const MENU: Group[] = [
     ],
   },
   {
-    label: 'India Warehouse',
+    label: 'Product Stock',
     icon: <Warehouse size={17} />,
     items: [
       { to: '/india/stock', label: 'Stock Balance', need: 'india_stock' },
@@ -141,7 +141,7 @@ export const MENU: Group[] = [
     ],
   },
   {
-    label: 'Stickers & Covers',
+    label: 'Sticker & Cover Stock',
     icon: <Tag size={17} />,
     items: [
       { to: '/india/items/stickers', label: 'Sticker Stock', need: 'india_stock' },
@@ -281,7 +281,7 @@ export function Layout() {
             <MonitorSmartphone size={17} /> Web POS
           </NavLink>
         )}
-        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || ['Master', 'Stock Update', 'Invoice', 'India Warehouse', 'Stickers & Covers'].includes(g.label))).map((g) => (
+        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || ['Master', 'Stock Update', 'Invoice', 'Product Stock', 'Sticker & Cover Stock'].includes(g.label))).map((g) => (
           <NavGroup key={g.label} g={g} onNavigate={() => setMobileOpen(false)} />
         ))}
       </nav>
