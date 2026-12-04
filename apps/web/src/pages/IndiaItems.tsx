@@ -412,6 +412,7 @@ export function IndiaHome() {
         {packOk && <Link className="btn-secondary" to="/india/covers/inward">Cover inward</Link>}
         {can('export_invoice') && <Link className="btn-secondary" to="/export-invoices">Commercial invoices</Link>}
         {can('stock_intake') && <Link className="btn-secondary" to="/intake">Stock intake (export)</Link>}
+        {can('india_accounts') && <Link className="btn-secondary" to="/gst">GST dashboard</Link>}
       </div>
     </div>
   );

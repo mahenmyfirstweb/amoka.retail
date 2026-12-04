@@ -1,6 +1,6 @@
 import { BrandLogo, GoldRule } from './Brand';
-import { useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import {
   BarChart3,
   Boxes,
@@ -28,21 +28,32 @@ import {
 import { useAuth } from '../lib/auth';
 import { useLookup } from '../lib/data';
 
+export type Region = 'IN' | 'SG';
 interface Item {
   to: string;
   label: string;
   need?: string;
+  region?: Region | 'ALL';   // overrides the group's region
 }
 interface Group {
   label: string;
   icon: ReactNode;
   items: Item[];
   need?: string;
+  region: Region | 'ALL';
 }
+
+const IN_PATHS = ['/india', '/gst', '/export-invoices', '/eway-invoices', '/settings/ewaybill', '/m/india_'];
+/** Which side a page belongs to (null = both). */
+export const regionOfPath = (p: string): Region | null => (IN_PATHS.some((x) => p.startsWith(x)) ? 'IN' : p === '/' || p.startsWith('/intake') || p.startsWith('/users') || p.startsWith('/roles') || p.startsWith('/account') ? null : 'SG');
+const itemRegion = (g: Group, i: Item) => i.region ?? g.region;
+const REGION_KEY = 'amoka.region';
+const readRegion = (): Region => { try { return localStorage.getItem(REGION_KEY) === 'IN' ? 'IN' : 'SG'; } catch { return 'SG'; } };
 
 export const MENU: Group[] = [
   {
     label: 'Master',
+    region: 'SG',
     icon: <Database size={17} />,
     items: [
       { to: '/settings', label: 'Company', need: 'settings' },
@@ -58,16 +69,17 @@ export const MENU: Group[] = [
       { to: '/m/areas', label: 'Area' },
       { to: '/m/bins', label: 'Bin' },
       { to: '/m/vehicles', label: 'Vehicles' },
-      { to: '/india/master/goods', label: 'Products', need: 'india_stock' },
-      { to: '/india/master/stickers', label: 'Stickers', need: 'india_packing' },
-      { to: '/india/master/covers', label: 'Packing Covers', need: 'india_packing' },
-      { to: '/m/india_suppliers', label: 'Suppliers (India)', need: 'india_accounts' },
-      { to: '/m/india_customers', label: 'Customers (India)', need: 'india_accounts' },
-      { to: '/m/india_bank_accounts', label: 'Bank Accounts (India)', need: 'india_accounts' },
+      { to: '/india/master/goods', label: 'Products', need: 'india_stock', region: 'IN' },
+      { to: '/india/master/stickers', label: 'Stickers', need: 'india_packing', region: 'IN' },
+      { to: '/india/master/covers', label: 'Packing Covers', need: 'india_packing', region: 'IN' },
+      { to: '/m/india_suppliers', label: 'Suppliers (India)', need: 'india_accounts', region: 'IN' },
+      { to: '/m/india_customers', label: 'Customers (India)', need: 'india_accounts', region: 'IN' },
+      { to: '/m/india_bank_accounts', label: 'Bank Accounts (India)', need: 'india_accounts', region: 'IN' },
     ],
   },
   {
     label: 'Products',
+    region: 'SG',
     icon: <Package size={17} />,
     items: [
       { to: '/m/categories', label: 'Category & Sub Category' },
@@ -82,6 +94,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Purchase',
+    region: 'SG',
     icon: <Truck size={17} />,
     need: 'purchase',
     items: [
@@ -95,6 +108,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Sales',
+    region: 'SG',
     icon: <ShoppingCart size={17} />,
     items: [
       { to: '/sales/QUOTE', label: 'Sales Quote' },
@@ -109,6 +123,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Transfers',
+    region: 'SG',
     icon: <Repeat size={17} />,
     items: [
       { to: '/stock/requests', label: 'Stock Request' },
@@ -117,9 +132,10 @@ export const MENU: Group[] = [
   },
   {
     label: 'Stock Update',
+    region: 'SG',
     icon: <Boxes size={17} />,
     items: [
-      { to: '/intake', label: 'Stock Intake (Export)', need: 'stock_intake' },
+      { to: '/intake', label: 'Stock Intake (Export)', need: 'stock_intake', region: 'ALL' },
       { to: '/stock/ADJUST', label: 'Stock Adjustment', need: 'stock' },
       { to: '/stock/STOCKTAKE', label: 'Stock Take', need: 'stock' },
       { to: '/stock/movements', label: 'Stock Movements', need: 'stock' },
@@ -127,6 +143,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Invoice',
+    region: 'IN',
     icon: <FileText size={17} />,
     items: [
       { to: '/export-invoices', label: 'Commercial Invoice & Packing List', need: 'export_invoice' },
@@ -135,6 +152,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Product Stock',
+    region: 'IN',
     icon: <Warehouse size={17} />,
     items: [
       { to: '/india/stock', label: 'Stock Balance', need: 'india_stock' },
@@ -146,6 +164,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Sticker & Cover Stock',
+    region: 'IN',
     icon: <Tag size={17} />,
     items: [
       { to: '/india/items/stickers', label: 'Sticker Stock', need: 'india_packing' },
@@ -158,6 +177,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'India Accounts (GST)',
+    region: 'IN',
     icon: <IndianRupee size={17} />,
     items: [
       { to: '/gst', label: 'GST Dashboard', need: 'india_accounts' },
@@ -178,6 +198,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Accounts',
+    region: 'SG',
     icon: <Wallet size={17} />,
     need: 'vouchers',
     items: [
@@ -190,6 +211,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Security',
+    region: 'ALL',
     icon: <ShieldCheck size={17} />,
     need: 'users',
     items: [
@@ -199,10 +221,11 @@ export const MENU: Group[] = [
   },
   {
     label: 'Utility',
+    region: 'SG',
     icon: <Wrench size={17} />,
     items: [
       { to: '/import', label: 'Data Import', need: 'masters' },
-      { to: '/settings/ewaybill', label: 'e-Way Bills (GST)', need: 'settings' },
+      { to: '/settings/ewaybill', label: 'e-Way Bills (GST)', need: 'settings', region: 'IN' },
       { to: '/opening-balances', label: 'Opening Balance', need: 'opening_balance' },
       { to: '/deleted', label: 'Deleted Invoices', need: 'void_docs' },
       { to: '/pos/sessions', label: 'POS Settlements', need: 'pos' },
@@ -210,6 +233,7 @@ export const MENU: Group[] = [
   },
   {
     label: 'Reports',
+    region: 'SG',
     icon: <BarChart3 size={17} />,
     need: 'reports',
     items: [
@@ -227,13 +251,13 @@ export const MENU: Group[] = [
   },
 ];
 
-function NavGroup({ g, onNavigate }: { g: Group; onNavigate: () => void }) {
+function NavGroup({ g, onNavigate, region }: { g: Group; onNavigate: () => void; region: Region }) {
   const { can } = useAuth();
   const loc = useLocation();
   const { profile } = useAuth();
   // Exporter / Finance / Operations only see menu items they have an explicit permission for.
   const restricted = ['EXPORTER', 'FINANCE', 'OPERATIONS'].includes(profile?.role ?? '');
-  const items = g.items.filter((i) => (i.need ? can(i.need) : !restricted));
+  const items = g.items.filter((i) => (i.need ? can(i.need) : !restricted) && [region, 'ALL'].includes(itemRegion(g, i)));
   const active = items.some((i) => loc.pathname.startsWith(i.to));
   const [open, setOpen] = useState(active);
   if (!items.length) return null;
@@ -274,6 +298,24 @@ function NavGroup({ g, onNavigate }: { g: Group; onNavigate: () => void }) {
 export function Layout() {
   const { profile, can, signOut, locationId, setLocationId } = useAuth();
   const exporter = ['EXPORTER', 'FINANCE', 'OPERATIONS'].includes(profile?.role ?? '');
+  const nav = useNavigate();
+  const loc = useLocation();
+  // India / Singapore: which sides does this user have menus for?
+  const visible = (g: Group, i: Item) => (!g.need || can(g.need)) && (i.need ? can(i.need) : !exporter);
+  const has = (r: Region) => MENU.some((g) => g.items.some((i) => visible(g, i) && itemRegion(g, i) === r));
+  const regions = (['SG', 'IN'] as Region[]).filter(has);
+  const [regionState, setRegionState] = useState<Region>(readRegion);
+  const region: Region = regions.includes(regionState) ? regionState : regions[0] ?? 'SG';
+  const setRegion = (r: Region) => { setRegionState(r); try { localStorage.setItem(REGION_KEY, r); } catch { /* ignore */ } };
+  // Opening a page of the other country switches the menu with it
+  useEffect(() => {
+    const r = regionOfPath(loc.pathname);
+    if (r && r !== regionState && regions.includes(r)) setRegion(r);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.pathname]);
+  const inHome = can('india_stock') || can('india_packing') || can('export_invoice') ? '/india/home' : can('india_accounts') ? '/gst' : '/india/home';
+  const homeOf = (r: Region) => (r === 'IN' && !exporter ? inHome : '/');
+  const switchTo = (r: Region) => { setRegion(r); nav(homeOf(r)); };
   const { data: locations } = useLookup('locations');
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -286,8 +328,13 @@ export function Layout() {
         <GoldRule className="mt-4 w-full" />
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
+        {regions.length > 1 && (
+          <div className="mb-2 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-300/90">
+            {region === 'IN' ? '🇮🇳 India' : '🇸🇬 Singapore'}
+          </div>
+        )}
         <NavLink
-          to="/"
+          to={homeOf(region)}
           end
           onClick={() => setMobileOpen(false)}
           className={({ isActive }) =>
@@ -296,9 +343,9 @@ export function Layout() {
             }`
           }
         >
-          <LayoutDashboard size={17} /> {exporter ? 'Home' : 'Dashboard'}
+          <LayoutDashboard size={17} /> {exporter || region === 'IN' ? 'Home' : 'Dashboard'}
         </NavLink>
-        {can('pos') && (
+        {can('pos') && region === 'SG' && (
           <NavLink
             to="/pos"
             className="my-1 flex items-center gap-3 rounded-lg bg-gradient-to-r from-gold-400 to-gold-300 px-3 py-2 text-sm font-semibold text-ink-950 shadow"
@@ -307,7 +354,7 @@ export function Layout() {
           </NavLink>
         )}
         {MENU.filter((g) => !g.need || can(g.need)).map((g) => (
-          <NavGroup key={g.label} g={g} onNavigate={() => setMobileOpen(false)} />
+          <NavGroup key={g.label} g={g} region={region} onNavigate={() => setMobileOpen(false)} />
         ))}
       </nav>
       <div className="border-t border-white/10 p-4">
@@ -345,8 +392,18 @@ export function Layout() {
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="flex-1" />
-          <Receipt size={15} className="text-ink-300" />
-          <select
+          {regions.length > 1 && (
+            <div className="inline-flex rounded-xl bg-ink-100 p-1 text-sm" role="tablist" aria-label="Country">
+              {(['IN', 'SG'] as Region[]).map((r) => (
+                <button key={r} role="tab" aria-selected={region === r} onClick={() => switchTo(r)}
+                  className={`rounded-lg px-3 py-1.5 font-medium transition ${region === r ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}>
+                  {r === 'IN' ? '🇮🇳 India' : '🇸🇬 Singapore'}
+                </button>
+              ))}
+            </div>
+          )}
+          {region === 'SG' && <Receipt size={15} className="text-ink-300" />}
+          {region === 'SG' && !exporter && <select
             className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-sm"
             value={locationId ?? ''}
             onChange={(e) => setLocationId(Number(e.target.value))}
@@ -358,7 +415,7 @@ export function Layout() {
                 {l.name}
               </option>
             ))}
-          </select>
+          </select>}
         </header>
         <main className="flex-1 overflow-y-auto px-4 py-6 lg:px-8">
           <Outlet />

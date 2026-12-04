@@ -1,5 +1,5 @@
 import { BrandLogo } from '../components/Brand';
-import { ExportShipmentStatus, LowStockAlert, OldStockSummary } from './IndiaItems';
+import { ExportShipmentStatus } from './IndiaItems';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CalendarDays, Clock4, Package, ShoppingBag, TrendingUp, Truck, Wallet } from 'lucide-react';
@@ -62,9 +62,7 @@ export default function Dashboard() {
           <BrandLogo className="h-24 drop-shadow-[0_12px_30px_rgba(0,0,0,0.5)]" light />
         </div>
       </div>
-      <LowStockAlert />
       <ExportShipmentStatus />
-      <OldStockSummary />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Sales today" value={`${cur} ${money(d.sales.today)}`} sub={`${d.sales.today_count} invoices`} icon={<ShoppingBag size={18} />} />
         <Stat label="This week" value={`${cur} ${money(d.sales.week)}`} icon={<CalendarDays size={18} />} />
