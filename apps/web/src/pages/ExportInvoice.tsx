@@ -22,6 +22,7 @@ export const PER: Record<Basis, string> = { KG: '/kg', BOX: '/box', CTN: '/ctn',
 export interface ExLine {
   description: string; brand: string; boxes: string; net_kg: string; gross_kg: string;
   price: string; basis: Basis; pcs: string; hsn: string;
+  product_id?: string;   // linked product (Products master) — selling price comes from / goes back to it
 }
 const blankLine = (): ExLine => ({ description: '', brand: '', boxes: '', net_kg: '', gross_kg: '', price: '', basis: 'KG', pcs: '', hsn: '' });
 export const num = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
@@ -219,6 +220,29 @@ export function ExportInvoiceEdit() {
   const t = totalsOf(filled, rate);
 
   // Saved exporters / consignees / shipment details.
+  // Products master: selling price / unit / HSN for the goods lines
+  const products = useQuery({
+    queryKey: ['india-products-sell'],
+    queryFn: async () => ((await supabase.from('india_items').select('id, name, unit, hsn, sell_price').eq('category', 'GOODS').eq('is_active', true).order('name')).data ?? []) as Row[],
+  });
+  const UNIT_BASIS: Record<string, Basis> = { KG: 'KG', CTN: 'CTN', BAG: 'BAG', BOX: 'BOX', PCS: 'PCS', NOS: 'PCS', PKT: 'PCS' };
+  /** Typing / picking a product name fills its selling price (INR), unit basis and HSN. */
+  function setDescription(i: number, v: string) {
+    const p = (products.data ?? []).find((x) => String(x.name).trim().toLowerCase() === v.trim().toLowerCase());
+    setLines((ls) => ls.map((l, j) => {
+      if (j !== i) return l;
+      if (!p) return { ...l, description: v, product_id: l.product_id && v.trim() ? l.product_id : undefined };
+      const fresh = String(p.id) !== l.product_id;
+      return {
+        ...l, description: v, product_id: String(p.id),
+        price: fresh && Number(p.sell_price) ? String(Number(p.sell_price)) : l.price,
+        basis: fresh ? UNIT_BASIS[String(p.unit)] ?? l.basis : l.basis,
+        hsn: l.hsn || String(p.hsn ?? ''),
+      };
+    }));
+  }
+  /** Linked product — also matched by name for lines pasted from Excel. */
+  const pidOf = (l: ExLine) => l.product_id || String((products.data ?? []).find((x) => String(x.name).trim().toLowerCase() === l.description.trim().toLowerCase())?.id ?? '');
   const masters = useQuery({
     queryKey: ['export-masters'],
     queryFn: async () => ((await supabase.from('export_masters').select('*').order('name')).data ?? []) as Row[],
@@ -308,7 +332,7 @@ export function ExportInvoiceEdit() {
     rec.trans_distance = Number(String(h.trans_distance ?? '').replace(/\D/g, '')) || null;
     rec.lines = filled.map((l) => ({
       description: l.description.trim(), brand: l.brand.trim(), boxes: num(l.boxes), net_kg: num(l.net_kg), gross_kg: num(l.gross_kg),
-      price: num(l.price), basis: l.basis, pcs: num(l.pcs), hsn: l.hsn.replace(/\D/g, ''),
+      price: num(l.price), basis: l.basis, pcs: num(l.pcs), hsn: l.hsn.replace(/\D/g, ''), product_id: Number(pidOf(l)) || null,
     }));
     rec.total_boxes = t.boxes; rec.net_weight = t.net; rec.gross_weight = t.gross; rec.total_amount = t.amount;
     rec.updated_at = new Date().toISOString();
@@ -331,7 +355,15 @@ export function ExportInvoiceEdit() {
       if (me) toast('err', `Invoice saved, but the saved lists were not updated: ${errorMessage(me)}`);
       else masters.refetch();
     }
-    toast('ok', 'Invoice saved');
+    // Changed selling prices go back to the Products master (prices on the invoice are in INR)
+    const priceChanges = new Map<number, number>();
+    for (const l of filled) {
+      const p = (products.data ?? []).find((x) => String(x.id) === pidOf(l));
+      if (p && num(l.price) > 0 && Math.abs(num(l.price) - Number(p.sell_price)) > 0.0001) priceChanges.set(p.id, num(l.price));
+    }
+    for (const [pid, price] of priceChanges) await supabase.from('india_items').update({ sell_price: price }).eq('id', pid);
+    if (priceChanges.size) { products.refetch(); qc.invalidateQueries({ queryKey: ['india-items-cat'] }); }
+    toast('ok', priceChanges.size ? `Invoice saved · selling price updated for ${priceChanges.size} product(s)` : 'Invoice saved');
     if (view) nav(`/export-invoices/${res.data.id}`);
     else if (!id) nav(`/export-invoices/${res.data.id}/edit`, { replace: true });
   }
@@ -434,13 +466,14 @@ export function ExportInvoiceEdit() {
 
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 text-sm">
-            <span className="flex items-center gap-2 text-ink-500"><ClipboardPaste size={16} /> Paste from Excel in this order: <b>Description, Brand, Boxes, Net kg, Gross kg, Unit price, HSN</b> (click a Description cell, Ctrl+V). Box numbers are filled in automatically.</span>
+            <span className="flex items-center gap-2 text-ink-500"><ClipboardPaste size={16} /> Type or pick a product in Description — its selling price, unit and HSN come from Products (a changed price is saved back to the product). Paste from Excel: <b>Description, Brand, Boxes, Net kg, Gross kg, Unit price, HSN</b>.</span>
             <div className="flex gap-2">
               <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, blankLine()])}><Plus size={14} /> Row</button>
               <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, ...Array.from({ length: 5 }, blankLine)])}><Plus size={14} /> 5 rows</button>
             </div>
           </div>
           <div className="overflow-x-auto">
+            <datalist id="ci-products">{(products.data ?? []).map((p) => <option key={p.id} value={p.name}>{Number(p.sell_price) ? `₹ ${Number(p.sell_price)} / ${p.unit}` : p.unit}</option>)}</datalist>
             <table className="table">
               <thead>
                 <tr>
@@ -459,7 +492,8 @@ export function ExportInvoiceEdit() {
                     {GRID.map((c, ci) => (
                       <td key={c.key} className="px-1 py-1">
                         <input className={`input py-1.5 ${c.cls} ${c.numeric ? 'num' : ''}`} inputMode={c.numeric ? 'decimal' : undefined}
-                          value={l[c.key]} onChange={(e) => setCell(i, c.key, e.target.value)} onPaste={(e) => onPaste(e, i, ci)} />
+                          value={l[c.key] ?? ''} list={c.key === 'description' ? 'ci-products' : undefined}
+                          onChange={(e) => (c.key === 'description' ? setDescription(i, e.target.value) : setCell(i, c.key, e.target.value))} onPaste={(e) => onPaste(e, i, ci)} />
                       </td>
                     ))}
                     <td className="px-1 py-1">

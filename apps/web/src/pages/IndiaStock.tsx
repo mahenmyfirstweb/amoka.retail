@@ -22,7 +22,7 @@ const n = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0
 function useItems() {
   return useQuery({
     queryKey: ['india-items'],
-    queryFn: async () => ((await supabase.from('india_items').select('id, code, name, unit, hsn, gst_rate, min_stock, is_active, category, size, for_product').order('name')).data ?? []) as Row[],
+    queryFn: async () => ((await supabase.from('india_items').select('id, code, name, unit, hsn, gst_rate, min_stock, is_active, category, size, for_product, purchase_price, purchase_cgst, purchase_sgst, purchase_igst, sell_price').order('name')).data ?? []) as Row[],
   });
 }
 function useBalance(asOf: string) {
@@ -133,8 +133,8 @@ export function IndiaPurchaseList() {
   );
 }
 
-interface PLine { item_id: number | ''; qty: string; rate: string; value: string; valueTyped: boolean; gst_rate: string; gst_amount: string; gstTyped: boolean }
-const blankP = (): PLine => ({ item_id: '', qty: '', rate: '', value: '', valueTyped: false, gst_rate: '', gst_amount: '', gstTyped: false });
+interface PLine { item_id: number | ''; qty: string; rate: string; value: string; valueTyped: boolean; cgst: string; sgst: string; igst: string }
+const blankP = (): PLine => ({ item_id: '', qty: '', rate: '', value: '', valueTyped: false, cgst: '', sgst: '', igst: '' });
 
 export function IndiaPurchaseNew() {
   const nav = useNavigate();
@@ -149,12 +149,26 @@ export function IndiaPurchaseNew() {
   const calc = (l: PLine) => {
     // Price is optional: per unit (rate) or the total (value)
     const value = l.valueTyped ? round2(n(l.value)) : round2(n(l.qty) * n(l.rate));
-    const gst = l.gstTyped ? round2(n(l.gst_amount)) : round2((value * n(l.gst_rate)) / 100);
-    return { value, gst, total: round2(value + gst) };
+    const c = round2((value * n(l.cgst)) / 100), s = round2((value * n(l.sgst)) / 100), g = round2((value * n(l.igst)) / 100);
+    return { value, c, s, g, gst: c + s + g, total: round2(value + c + s + g) };
   };
   const setLine = (i: number, patch: Partial<PLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  /** Picking a product brings its purchase price and GST % from the product master. */
+  const pick = (i: number, id: number | '') => {
+    const x = items.find((y) => y.id === id);
+    setLine(i, x ? {
+      item_id: id, valueTyped: false, value: '',
+      rate: Number(x.purchase_price) ? String(Number(x.purchase_price)) : '',
+      cgst: String(Number(x.purchase_cgst ?? 0)), sgst: String(Number(x.purchase_sgst ?? 0)), igst: String(Number(x.purchase_igst ?? 0)),
+    } : { item_id: id });
+  };
   const filled = lines.filter((l) => l.item_id && n(l.qty) > 0);
-  const tot = filled.reduce((a, l) => { const c = calc(l); return { v: a.v + c.value, g: a.g + c.gst, t: a.t + c.total }; }, { v: 0, g: 0, t: 0 });
+  const tot = filled.reduce((a, l) => { const c = calc(l); return { v: a.v + c.value, c: a.c + c.c, s: a.s + c.s, g: a.g + c.g, t: a.t + c.total }; }, { v: 0, c: 0, s: 0, g: 0, t: 0 });
+  const changed = filled.filter((l) => {
+    const x = items.find((y) => y.id === l.item_id);
+    const rate = l.valueTyped && n(l.qty) ? n(l.value) / n(l.qty) : n(l.rate);
+    return x && rate > 0 && (Math.abs(rate - Number(x.purchase_price)) > 0.0001 || n(l.cgst) !== Number(x.purchase_cgst) || n(l.sgst) !== Number(x.purchase_sgst) || n(l.igst) !== Number(x.purchase_igst));
+  });
 
   async function save() {
     setError(null);
@@ -162,10 +176,11 @@ export function IndiaPurchaseNew() {
     setSaving(true);
     try {
       const r = await rpc<Row>('india_save_purchase', {
-        p: { ...h, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), rate: l.valueTyped ? '' : n(l.rate), value: l.valueTyped ? n(l.value) : '', gst_rate: n(l.gst_rate), gst_amount: l.gstTyped ? n(l.gst_amount) : '' })) },
+        p: { ...h, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), rate: l.valueTyped ? '' : l.rate === '' ? '' : n(l.rate), value: l.valueTyped ? n(l.value) : '', cgst_rate: n(l.cgst), sgst_rate: n(l.sgst), igst_rate: n(l.igst) })) },
       });
       invalidateAll(qc);
-      toast('ok', `Purchase ${r.doc_no} saved`);
+      for (const k of ['india-items', 'india-items-cat']) qc.invalidateQueries({ queryKey: [k] });
+      toast('ok', `Inward ${r.doc_no} saved${changed.length ? ` · price updated for ${changed.length} product(s)` : ''}`);
       nav('/india/purchases');
     } catch (e) {
       setError((e as Error).message);
@@ -176,8 +191,8 @@ export function IndiaPurchaseNew() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="New Purchase Intake" back="/india/purchases"
-        actions={<button className="btn-gold" disabled={saving} onClick={save}><Save size={15} /> {saving ? 'Saving…' : 'Save purchase'}</button>} />
+      <PageHeader title="New Inward (Purchase)" back="/india/purchases"
+        actions={<button className="btn-gold" disabled={saving} onClick={save}><Save size={15} /> {saving ? 'Saving…' : 'Save inward'}</button>} />
       <div className="space-y-4">
         <ErrorBox error={error} />
         <div className="card grid gap-4 p-5 md:grid-cols-4">
@@ -187,42 +202,53 @@ export function IndiaPurchaseNew() {
           <Field label="Notes"><input className="input" value={h.notes} onChange={(e) => setH({ ...h, notes: e.target.value })} /></Field>
         </div>
         <div className="card overflow-hidden">
-          <div className="flex items-center justify-between border-b border-ink-100 px-4 py-3 text-sm">
-            <span className="text-ink-500">Price is optional — enter the rate per unit <b>or</b> the total value, both <b>without GST</b>. GST is worked out from the GST % — or type the GST amount from the bill.</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 text-sm">
+            <span className="text-ink-500">Price and GST % come from the product. Change them here if the price changed — the product is <b>updated for next time</b>. Price is without GST; CGST + SGST within Tamil Nadu, IGST from other states.</span>
             <div className="flex gap-2">
-              <Link to="/india/items/goods" className="btn-secondary btn-sm">Items</Link><Link to="/india/items/stickers" className="btn-secondary btn-sm">Stickers</Link><Link to="/india/items/covers" className="btn-secondary btn-sm">Covers</Link>
+              <Link to="/india/master/goods" className="btn-secondary btn-sm">Products</Link>
               <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, blankP()])}><Plus size={14} /> Row</button>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="table min-w-[1000px] table-fixed">
+            <table className="table min-w-[1150px] table-fixed">
               <colgroup>
-                <col style={{ width: 40 }} /><col /><col style={{ width: 150 }} /><col style={{ width: 130 }} /><col style={{ width: 140 }} />
-                <col style={{ width: 80 }} /><col style={{ width: 130 }} /><col style={{ width: 130 }} /><col style={{ width: 44 }} />
+                <col style={{ width: 36 }} /><col /><col style={{ width: 130 }} /><col style={{ width: 115 }} /><col style={{ width: 125 }} />
+                <col style={{ width: 72 }} /><col style={{ width: 72 }} /><col style={{ width: 72 }} /><col style={{ width: 110 }} /><col style={{ width: 125 }} /><col style={{ width: 40 }} />
               </colgroup>
-              <thead><tr><th>#</th><th>Item</th><th className="num">Qty</th><th className="num">Rate / unit (₹)</th><th className="num">Total value (₹)</th><th className="num">GST %</th><th className="num">GST amount</th><th className="num">Total (₹)</th><th /></tr></thead>
+              <thead><tr><th>#</th><th>Item</th><th className="num">Qty</th><th className="num">Rate / unit ₹</th><th className="num">Total value ₹</th><th className="num">CGST %</th><th className="num">SGST %</th><th className="num">IGST %</th><th className="num">GST ₹</th><th className="num">Total ₹</th><th /></tr></thead>
               <tbody>
                 {lines.map((l, i) => {
                   const it = items.find((x) => x.id === l.item_id);
                   const c = calc(l);
+                  const pct = (k: 'cgst' | 'sgst' | 'igst') => <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l[k]} onChange={(e) => setLine(i, { [k]: e.target.value } as Partial<PLine>)} /></td>;
                   return (
                     <tr key={i}>
                       <td className="text-ink-400">{i + 1}</td>
-                      <td className="px-1 py-1"><ItemSelect items={items} value={l.item_id} onChange={(id) => { const x = items.find((y) => y.id === id); setLine(i, { item_id: id, gst_rate: x ? String(Number(x.gst_rate)) : l.gst_rate }); }} /></td>
+                      <td className="px-1 py-1"><ItemSelect items={items} value={l.item_id} onChange={(id) => pick(i, id)} /></td>
                       <td className="px-1 py-1"><div className="flex items-center gap-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /><span className="w-8 shrink-0 text-xs text-ink-400">{it?.unit}</span></div></td>
                       <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l.rate} placeholder={l.valueTyped && n(l.qty) ? (n(l.value) / n(l.qty)).toFixed(2) : 'optional'} onChange={(e) => setLine(i, { rate: e.target.value, valueTyped: false })} /></td>
                       <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" placeholder="total" value={l.valueTyped ? l.value : c.value ? String(c.value) : ''} onChange={(e) => setLine(i, { value: e.target.value, valueTyped: e.target.value !== '' })} /></td>
-                      <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l.gst_rate} onChange={(e) => setLine(i, { gst_rate: e.target.value, gstTyped: false })} /></td>
-                      <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l.gstTyped ? l.gst_amount : c.gst ? String(c.gst) : ''} onChange={(e) => setLine(i, { gst_amount: e.target.value, gstTyped: e.target.value !== '' })} /></td>
-                      <td className="num font-medium whitespace-nowrap">{c.total ? inr(c.total) : ''}</td>
+                      {pct('cgst')}{pct('sgst')}{pct('igst')}
+                      <td className="num whitespace-nowrap">{c.gst ? inr(c.gst) : ''}</td>
+                      <td className="num whitespace-nowrap font-medium">{c.total ? inr(c.total) : ''}</td>
                       <td><button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankP()]))}><Trash2 size={15} /></button></td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot><tr className="font-semibold"><td colSpan={4} className="text-right">Total</td><td className="num whitespace-nowrap">{inr(tot.v)}</td><td /><td className="num whitespace-nowrap">{inr(tot.g)}</td><td className="num whitespace-nowrap">{inr(tot.t)}</td><td /></tr></tfoot>
+              <tfoot>
+                <tr className="font-semibold">
+                  <td colSpan={4} className="text-right">Total</td>
+                  <td className="num whitespace-nowrap">{inr(tot.v)}</td>
+                  <td className="num whitespace-nowrap text-xs" colSpan={3}>{[tot.c && `CGST ${inr(tot.c)}`, tot.s && `SGST ${inr(tot.s)}`, tot.g && `IGST ${inr(tot.g)}`].filter(Boolean).join(' · ')}</td>
+                  <td className="num whitespace-nowrap">{inr(tot.c + tot.s + tot.g)}</td>
+                  <td className="num whitespace-nowrap">{inr(tot.t)}</td>
+                  <td />
+                </tr>
+              </tfoot>
             </table>
           </div>
+          {changed.length > 0 && <div className="border-t border-ink-100 bg-gold-50 px-4 py-2 text-xs text-gold-800">New price / GST for {changed.length} product(s) — the product master will be updated when you save.</div>}
         </div>
       </div>
     </div>

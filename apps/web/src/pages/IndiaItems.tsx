@@ -100,7 +100,10 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
     }
     const rec: Row = {
       code, name: String(edit.name).trim(), category,
-      unit: edit.unit || meta.unit, hsn: edit.hsn || null, gst_rate: Number(edit.gst_rate) || 0, min_stock: Number(edit.min_stock) || 0,
+      unit: edit.unit || meta.unit, hsn: edit.hsn || null, min_stock: Number(edit.min_stock) || 0,
+      purchase_price: Number(edit.purchase_price) || 0, purchase_cgst: Number(edit.purchase_cgst) || 0, purchase_sgst: Number(edit.purchase_sgst) || 0, purchase_igst: Number(edit.purchase_igst) || 0,
+      sell_price: Number(edit.sell_price) || 0, sell_cgst: Number(edit.sell_cgst) || 0, sell_sgst: Number(edit.sell_sgst) || 0, sell_igst: Number(edit.sell_igst) || 0,
+      gst_rate: (Number(edit.purchase_cgst) || 0) + (Number(edit.purchase_sgst) || 0) + (Number(edit.purchase_igst) || 0),
       for_product: edit.for_product || null, size: edit.size || null, image_url: edit.image_url || null, notes: edit.notes || null,
       is_active: edit.is_active !== false,
     };
@@ -117,7 +120,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title={master ? (category === 'GOODS' ? 'Products' : meta.title) : category === 'GOODS' ? meta.title : `${meta.one} Stock`} subtitle={master ? `${items.data?.length ?? 0} set up — add the name, size and image once; use them in inward / outward` : lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
-        actions={master ? (can('india_stock') ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true, gst_rate: packing ? 18 : 5 })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
+        actions={master ? (can('india_stock') ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
           {packing ? <>
             <button className="btn-primary" onClick={() => nav(`/india/${meta.path}/inward`)}><ArrowDownToLine size={15} /> {meta.one} inward</button>
             <button className="btn-gold" onClick={() => nav(`/india/${meta.path}/outward`)}><ArrowUpFromLine size={15} /> {meta.one} outward</button>
@@ -125,7 +128,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
             <button className="btn-secondary" title="Several items on one bill" onClick={() => nav('/india/purchases/new')}><ArrowDownToLine size={15} /> Inward (many items)</button>
             <button className="btn-secondary" title="Several items at once" onClick={() => nav('/india/releases/new')}><ArrowUpFromLine size={15} /> Outward (many items)</button>
           </>}
-          {can('india_stock') && <button className="btn-secondary" onClick={() => setEdit({ unit: meta.unit, is_active: true, gst_rate: packing ? 18 : 5 })}><Plus size={16} /> {packing ? `Add ${meta.one.toLowerCase()} details` : `New ${meta.one.toLowerCase()}`}</button>}
+          {can('india_stock') && <button className="btn-secondary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> {packing ? `Add ${meta.one.toLowerCase()} details` : `New ${meta.one.toLowerCase()}`}</button>}
         </>} />
       <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
         <div className="relative w-72"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300" /><input className="input pl-9" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
@@ -136,7 +139,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
         // Master list: set up products / stickers / covers (with image)
         <div className="card overflow-x-auto">
           <table className="table">
-            <thead><tr>{packing && <th className="w-20">Image</th>}<th>Code</th>{packing && <th>Product</th>}<th>{packing ? `${meta.one} name` : 'Product name'}</th>{packing && <th>Size</th>}<th>Unit</th><th className="num">Minimum level</th><th>HSN</th><th>Status</th><th /></tr></thead>
+            <thead><tr>{packing && <th className="w-20">Image</th>}<th>Code</th>{packing && <th>Product</th>}<th>{packing ? `${meta.one} name` : 'Product name'}</th>{packing && <th>Size</th>}<th>Unit</th><th className="num">Purchase price</th>{!packing && <th className="num">Selling price</th>}<th className="num">Minimum level</th><th>HSN</th><th>Status</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
@@ -146,6 +149,8 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
                   <td className="font-medium text-ink-900">{r.name}</td>
                   {packing && <td>{r.size}</td>}
                   <td>{r.unit}</td>
+                  <td className="num">{Number(r.purchase_price) ? <>{inr(r.purchase_price)}<div className="text-[11px] text-ink-400">{gstText(r, 'purchase')}</div></> : '—'}</td>
+                  {!packing && <td className="num">{Number(r.sell_price) ? <>{inr(r.sell_price)}<div className="text-[11px] text-ink-400">{gstText(r, 'sell')}</div></> : '—'}</td>}
                   <td className="num">{Number(r.min_stock) ? qty(r.min_stock) : '—'}</td>
                   <td>{r.hsn}</td>
                   <td>{r.is_active ? <Badge color="green">Active</Badge> : <Badge color="gray">Inactive</Badge>}</td>
@@ -266,7 +271,9 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
             <Field label="Unit"><select className="input" value={edit.unit ?? meta.unit} onChange={(e) => setEdit({ ...edit, unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
             <Field label="Minimum level (alert below this)"><input className="input" inputMode="decimal" value={edit.min_stock ?? ''} onChange={(e) => setEdit({ ...edit, min_stock: e.target.value })} /></Field>
             <Field label="HSN code"><input className="input" value={edit.hsn ?? ''} onChange={(e) => setEdit({ ...edit, hsn: e.target.value.replace(/\D/g, '') })} /></Field>
-            <Field label="GST %"><input className="input" inputMode="decimal" value={edit.gst_rate ?? ''} onChange={(e) => setEdit({ ...edit, gst_rate: e.target.value })} /></Field>
+            <div className="hidden md:block" />
+            <PriceGst title="Purchase" hint="Used in Inward. Updated automatically from the latest inward." prefix="purchase" edit={edit} setEdit={setEdit} unit={edit.unit ?? meta.unit} />
+            {category === 'GOODS' && <PriceGst title="Selling" hint="Used in the Commercial Invoice & E-way Bill Invoice. Updated when the invoice price changes." prefix="sell" edit={edit} setEdit={setEdit} unit={edit.unit ?? meta.unit} />}
             <Field label="Notes" className="md:col-span-2"><input className="input" value={edit.notes ?? ''} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.is_active !== false} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} /> Active</label>
           </div>
@@ -521,13 +528,13 @@ function QuickMove({ move, onClose }: { move: Move; onClose: () => void }) {
   const toast = useToast();
   const { item, dir, available } = move;
   const inward = dir === 'IN';
-  const [f, setF] = useState<Row>({ date: isoDate(), qty: '', rate: '', total: '', gst_rate: String(Number(item.gst_rate ?? 0)), supplier: '', bill_no: '', notes: '' });
+  const [f, setF] = useState<Row>({ date: isoDate(), qty: '', rate: Number(item.purchase_price) ? String(Number(item.purchase_price)) : '', total: '', cgst: String(Number(item.purchase_cgst ?? 0)), sgst: String(Number(item.purchase_sgst ?? 0)), igst: String(Number(item.purchase_igst ?? 0)), supplier: '', bill_no: '', notes: '' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
   const q = num0(f.qty);
   const value = f.total !== '' ? num0(f.total) : q * num0(f.rate);
-  const gst = (value * num0(f.gst_rate)) / 100;
+  const gst = (value * (num0(f.cgst) + num0(f.sgst) + num0(f.igst))) / 100;
 
   async function save() {
     setError(null);
@@ -537,7 +544,7 @@ function QuickMove({ move, onClose }: { move: Move; onClose: () => void }) {
     try {
       if (inward) {
         await rpc('india_save_purchase', { p: { purchase_date: f.date, supplier: f.supplier, bill_no: f.bill_no, notes: f.notes,
-          lines: [{ item_id: item.id, qty: q, rate: f.total !== '' ? '' : f.rate === '' ? '' : num0(f.rate), value: f.total !== '' ? num0(f.total) : '', gst_rate: num0(f.gst_rate) }] } });
+          lines: [{ item_id: item.id, qty: q, rate: f.total !== '' ? '' : f.rate === '' ? '' : num0(f.rate), value: f.total !== '' ? num0(f.total) : '', cgst_rate: num0(f.cgst), sgst_rate: num0(f.sgst), igst_rate: num0(f.igst) }] } });
       } else {
         await rpc('india_save_release', { p: { release_date: f.date, notes: f.notes, lines: [{ item_id: item.id, qty: q, remarks: f.notes }] } });
       }
@@ -571,8 +578,12 @@ function QuickMove({ move, onClose }: { move: Move; onClose: () => void }) {
           <>
             <Field label="Price per unit ₹ (optional)" hint="without GST"><input className="input" inputMode="decimal" value={f.rate} placeholder={f.total !== '' && q ? (num0(f.total) / q).toFixed(2) : ''} onChange={(e) => setF((p) => ({ ...p, rate: e.target.value, total: '' }))} /></Field>
             <Field label="or Total price ₹ (optional)" hint="without GST"><input className="input" inputMode="decimal" value={f.total !== '' ? f.total : value ? value.toFixed(2) : ''} onChange={(e) => set('total', e.target.value)} /></Field>
-            <Field label="GST %"><input className="input" inputMode="decimal" value={f.gst_rate} onChange={(e) => set('gst_rate', e.target.value)} /></Field>
-            <div className="self-end pb-2 text-sm text-ink-500">{value ? <>GST {inr(gst)} · Total <b className="text-ink-900">{inr(value + gst)}</b></> : 'No price entered'}</div>
+            <div className="grid grid-cols-3 gap-2 md:col-span-2">
+              <Field label="CGST %"><input className="input" inputMode="decimal" value={f.cgst} onChange={(e) => set('cgst', e.target.value)} /></Field>
+              <Field label="SGST %"><input className="input" inputMode="decimal" value={f.sgst} onChange={(e) => set('sgst', e.target.value)} /></Field>
+              <Field label="IGST %"><input className="input" inputMode="decimal" value={f.igst} onChange={(e) => set('igst', e.target.value)} /></Field>
+            </div>
+            <div className="text-sm text-ink-500 md:col-span-2">{value ? <>GST {inr(gst)} · Total <b className="text-ink-900">{inr(value + gst)}</b></> : 'No price entered'}</div>
             <Field label="Supplier"><input className="input" value={f.supplier} onChange={(e) => set('supplier', e.target.value)} /></Field>
             <Field label="Bill no"><input className="input" value={f.bill_no} onChange={(e) => set('bill_no', e.target.value)} /></Field>
             <Field label="Notes" className="md:col-span-2"><input className="input" value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
@@ -615,5 +626,36 @@ function HistoryModal({ item, onClose }: { item: Row; onClose: () => void }) {
         </table>
       )}
     </Modal>
+  );
+}
+
+/** "CGST 2.5% + SGST 2.5%" / "IGST 5%" */
+function gstText(r: Row, p: 'purchase' | 'sell') {
+  const c = Number(r[`${p}_cgst`]), s = Number(r[`${p}_sgst`]), g = Number(r[`${p}_igst`]);
+  return [c && `CGST ${c}%`, s && `SGST ${s}%`, g && `IGST ${g}%`].filter(Boolean).join(' + ') || 'GST 0%';
+}
+
+/** Price (without GST) + CGST / SGST / IGST %, typed by hand. */
+function PriceGst({ title, hint, prefix, edit, setEdit, unit }: { title: string; hint: string; prefix: 'purchase' | 'sell'; edit: Row; setEdit: (r: Row) => void; unit: string }) {
+  const v = (k: string) => (edit[`${prefix}_${k}`] ?? '') as string;
+  const set = (k: string, val: string) => setEdit({ ...edit, [`${prefix}_${k}`]: val.replace(/[^0-9.]/g, '') });
+  const price = Number(v('price')) || 0;
+  const gst = (Number(v('cgst')) || 0) + (Number(v('sgst')) || 0) + (Number(v('igst')) || 0);
+  return (
+    <div className={`rounded-xl p-4 ring-1 md:col-span-2 ${prefix === 'purchase' ? 'bg-sky-50/50 ring-sky-100' : 'bg-emerald-50/50 ring-emerald-100'}`}>
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="text-sm font-semibold text-ink-900">{title} price</div>
+        <div className="text-xs text-ink-400">{hint}</div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Field label={`Price per ${unit} ₹ (without GST)`}><input className="input" inputMode="decimal" value={v('price')} onChange={(e) => set('price', e.target.value)} /></Field>
+        <Field label="CGST %"><input className="input" inputMode="decimal" value={v('cgst')} onChange={(e) => set('cgst', e.target.value)} /></Field>
+        <Field label="SGST %"><input className="input" inputMode="decimal" value={v('sgst')} onChange={(e) => set('sgst', e.target.value)} /></Field>
+        <Field label="IGST %"><input className="input" inputMode="decimal" value={v('igst')} onChange={(e) => set('igst', e.target.value)} /></Field>
+      </div>
+      <div className="mt-2 text-xs text-ink-500">
+        CGST + SGST = within Tamil Nadu · IGST = other state.{price > 0 && <> With GST ({gst}%): <b className="text-ink-800">{inr(price * (1 + gst / 100))}</b> per {unit}</>}
+      </div>
+    </div>
   );
 }
