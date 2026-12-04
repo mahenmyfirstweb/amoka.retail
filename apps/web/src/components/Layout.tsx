@@ -144,12 +144,12 @@ export const MENU: Group[] = [
     label: 'Stickers & Covers',
     icon: <Tag size={17} />,
     items: [
+      { to: '/india/items/stickers', label: 'Sticker Stock', need: 'india_stock' },
       { to: '/india/stickers/inward', label: 'Sticker Inward', need: 'india_stock' },
       { to: '/india/stickers/outward', label: 'Sticker Outward', need: 'india_stock' },
-      { to: '/india/items/stickers', label: 'Sticker Stock', need: 'india_stock' },
+      { to: '/india/items/covers', label: 'Packing Cover Stock', need: 'india_stock' },
       { to: '/india/covers/inward', label: 'Packing Cover Inward', need: 'india_stock' },
       { to: '/india/covers/outward', label: 'Packing Cover Outward', need: 'india_stock' },
-      { to: '/india/items/covers', label: 'Packing Cover Stock', need: 'india_stock' },
     ],
   },
   {
