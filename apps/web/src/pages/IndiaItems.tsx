@@ -40,7 +40,8 @@ function Thumb({ url, size = 'h-12 w-12' }: { url?: string | null; size?: string
 // ---------------------------------------------------------------------------------------------
 // Item list per category
 // ---------------------------------------------------------------------------------------------
-export function IndiaItemsPage() {
+/** master = setup list (add / edit with image); otherwise the stock view with inward / outward. */
+export function IndiaItemsPage({ master = false }: { master?: boolean }) {
   const { cat = 'goods' } = useParams();
   const category = ((Object.keys(CATEGORY) as Category[]).find((k) => CATEGORY[k].path === cat) ?? 'GOODS') as Category;
   const meta = CATEGORY[category];
@@ -89,9 +90,16 @@ export function IndiaItemsPage() {
   async function save() {
     if (!edit) return;
     setError(null);
-    if (!String(edit.code ?? '').trim() || !String(edit.name ?? '').trim()) return setError('Enter the code and name');
+    if (!String(edit.name ?? '').trim()) return setError(category === 'GOODS' ? 'Enter the product name' : `Enter the ${meta.one.toLowerCase()} name`);
+    let code = String(edit.code ?? '').trim().toUpperCase();
+    if (!code) {
+      const prefix = category === 'STICKER' ? 'STK' : category === 'COVER' ? 'CVR' : 'PRD';
+      const taken = new Set((items.data ?? []).map((i) => String(i.code)));
+      let no = (items.data ?? []).length + 1;
+      do { code = `${prefix}-${String(no++).padStart(4, '0')}`; } while (taken.has(code));
+    }
     const rec: Row = {
-      code: String(edit.code).trim().toUpperCase(), name: String(edit.name).trim(), category,
+      code, name: String(edit.name).trim(), category,
       unit: edit.unit || meta.unit, hsn: edit.hsn || null, gst_rate: Number(edit.gst_rate) || 0, min_stock: Number(edit.min_stock) || 0,
       for_product: edit.for_product || null, size: edit.size || null, image_url: edit.image_url || null, notes: edit.notes || null,
       is_active: edit.is_active !== false,
@@ -108,18 +116,46 @@ export function IndiaItemsPage() {
   const packing = category !== 'GOODS';
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title={meta.title} subtitle={lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
-        actions={<>
-          <button className="btn-secondary" title="Several items on one bill" onClick={() => nav('/india/purchases/new')}><ArrowDownToLine size={15} /> Inward (many items)</button>
-          <button className="btn-secondary" title="Several items at once" onClick={() => nav('/india/releases/new')}><ArrowUpFromLine size={15} /> Outward (many items)</button>
-          {can('india_stock') && <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true, gst_rate: packing ? 18 : 5 })}><Plus size={16} /> New {meta.one.toLowerCase()}</button>}
+      <PageHeader title={master ? (category === 'GOODS' ? 'India Products' : meta.title) : category === 'GOODS' ? meta.title : `${meta.one} Stock`} subtitle={master ? `${items.data?.length ?? 0} set up — add the name, size and image once; use them in inward / outward` : lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
+        actions={master ? (can('india_stock') ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true, gst_rate: packing ? 18 : 5 })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
+          {packing ? <>
+            <button className="btn-primary" onClick={() => nav(`/india/${meta.path}/inward`)}><ArrowDownToLine size={15} /> {meta.one} inward</button>
+            <button className="btn-gold" onClick={() => nav(`/india/${meta.path}/outward`)}><ArrowUpFromLine size={15} /> {meta.one} outward</button>
+          </> : <>
+            <button className="btn-secondary" title="Several items on one bill" onClick={() => nav('/india/purchases/new')}><ArrowDownToLine size={15} /> Inward (many items)</button>
+            <button className="btn-secondary" title="Several items at once" onClick={() => nav('/india/releases/new')}><ArrowUpFromLine size={15} /> Outward (many items)</button>
+          </>}
+          {can('india_stock') && <button className="btn-secondary" onClick={() => setEdit({ unit: meta.unit, is_active: true, gst_rate: packing ? 18 : 5 })}><Plus size={16} /> {packing ? `Add ${meta.one.toLowerCase()} details` : `New ${meta.one.toLowerCase()}`}</button>}
         </>} />
       <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
         <div className="relative w-72"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300" /><input className="input pl-9" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Only below minimum</label>
+        {!master && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Only below minimum</label>}
       </div>
       <ErrorBox error={items.error} />
-      {items.isLoading ? <div className="card"><Loading /></div> : !rows.length ? <div className="card"><Empty>No {meta.title.toLowerCase()} yet. Click “New {meta.one.toLowerCase()}”.</Empty></div> : packing ? (
+      {items.isLoading ? <div className="card"><Loading /></div> : !rows.length ? <div className="card"><Empty>No {meta.title.toLowerCase()} yet. Click “Add {meta.one.toLowerCase()}”.</Empty></div> : master ? (
+        // Master list: set up products / stickers / covers (with image)
+        <div className="card overflow-x-auto">
+          <table className="table">
+            <thead><tr>{packing && <th className="w-20">Image</th>}<th>Code</th>{packing && <th>Product</th>}<th>{packing ? `${meta.one} name` : 'Product name'}</th>{packing && <th>Size</th>}<th>Unit</th><th className="num">Minimum level</th><th>HSN</th><th>Status</th><th /></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  {packing && <td><Thumb url={r.image_url} size="h-14 w-14" /></td>}
+                  <td className="text-ink-500">{r.code}</td>
+                  {packing && <td>{r.for_product}</td>}
+                  <td className="font-medium text-ink-900">{r.name}</td>
+                  {packing && <td>{r.size}</td>}
+                  <td>{r.unit}</td>
+                  <td className="num">{Number(r.min_stock) ? qty(r.min_stock) : '—'}</td>
+                  <td>{r.hsn}</td>
+                  <td>{r.is_active ? <Badge color="green">Active</Badge> : <Badge color="gray">Inactive</Badge>}</td>
+                  <td className="text-right">{can('india_stock') && <button className="btn-secondary btn-sm" onClick={() => setEdit({ ...r })}><Pencil size={13} /> Edit</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : packing ? (
         // Stickers / covers: one card each — picture, stock, and one-click inward / outward
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map((r) => {
@@ -203,17 +239,19 @@ export function IndiaItemsPage() {
         {edit && (
           <div className="grid gap-4 md:grid-cols-2">
             <ErrorBox error={error} />
-            <Field label="Code *"><input className="input uppercase" value={edit.code ?? ''} placeholder={category === 'STICKER' ? 'STK-TAM-1KG' : category === 'COVER' ? 'CVR-5KG' : 'TAM'} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} /></Field>
-            <Field label="Name *"><input className="input" value={edit.name ?? ''} placeholder={category === 'STICKER' ? 'Tamarind 1 kg front sticker' : category === 'COVER' ? '5 kg printed cover' : 'Tamarind'} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+            {packing && (
+              <Field label="Product name">
+                <input className="input" list="india-goods" placeholder="e.g. Tamarind" value={edit.for_product ?? ''} onChange={(e) => setEdit({ ...edit, for_product: e.target.value })} />
+                <datalist id="india-goods">{(goods.data ?? []).map((g) => <option key={g.name} value={g.name} />)}</datalist>
+              </Field>
+            )}
+            <Field label={category === 'GOODS' ? 'Product name *' : `${meta.one} name *`}><input className="input" value={edit.name ?? ''} placeholder={category === 'STICKER' ? 'Tamarind 1 kg front sticker' : category === 'COVER' ? '5 kg printed cover' : 'Tamarind'} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+            <Field label="Code" hint="Leave empty — created automatically"><input className="input uppercase" value={edit.code ?? ''} placeholder="auto" onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} /></Field>
             {packing && (
               <>
-                <Field label="For which product">
-                  <input className="input" list="india-goods" value={edit.for_product ?? ''} onChange={(e) => setEdit({ ...edit, for_product: e.target.value })} />
-                  <datalist id="india-goods">{(goods.data ?? []).map((g) => <option key={g.name} value={g.name} />)}</datalist>
-                </Field>
                 <Field label="Size"><input className="input" value={edit.size ?? ''} placeholder={category === 'STICKER' ? '10 x 15 cm' : '30 x 45 cm, 5 kg'} onChange={(e) => setEdit({ ...edit, size: e.target.value })} /></Field>
                 <div className="md:col-span-2">
-                  <div className="mb-1 text-xs font-medium tracking-wide text-ink-500">{category === 'STICKER' ? 'Sticker artwork' : 'Photo'} (JPG / PNG / PDF, up to 10 MB)</div>
+                  <div className="mb-1 text-xs font-medium tracking-wide text-ink-500">{category === 'STICKER' ? 'Sticker image' : 'Packing cover image'} (JPG / PNG / PDF, up to 10 MB)</div>
                   <div className="flex items-center gap-3">
                     <Thumb url={edit.image_url} size="h-20 w-20" />
                     <label className="btn-secondary btn-sm cursor-pointer"><ImageUp size={14} /> {edit.image_url ? 'Change' : 'Upload'}

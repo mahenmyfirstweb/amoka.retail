@@ -15,6 +15,7 @@ import {
   Receipt,
   Repeat,
   Settings2,
+  Tag,
   ShieldCheck,
   ShoppingCart,
   Truck,
@@ -56,7 +57,9 @@ export const MENU: Group[] = [
       { to: '/m/areas', label: 'Area' },
       { to: '/m/bins', label: 'Bin' },
       { to: '/m/vehicles', label: 'Vehicles' },
-      { to: '/india/items/goods', label: 'India Goods Items', need: 'india_stock' },
+      { to: '/india/master/goods', label: 'India Products', need: 'india_stock' },
+      { to: '/india/master/stickers', label: 'Stickers', need: 'india_stock' },
+      { to: '/india/master/covers', label: 'Packing Covers', need: 'india_stock' },
     ],
   },
   {
@@ -135,8 +138,18 @@ export const MENU: Group[] = [
       { to: '/india/releases', label: 'Outward (Release)', need: 'india_stock' },
       { to: '/india/ledger', label: 'Stock Ledger', need: 'india_stock' },
       { to: '/india/old-stock', label: 'Old Stock (not used)', need: 'india_stock' },
-      { to: '/india/items/stickers', label: 'Stickers', need: 'india_stock' },
-      { to: '/india/items/covers', label: 'Packing Covers', need: 'india_stock' },
+    ],
+  },
+  {
+    label: 'Stickers & Covers',
+    icon: <Tag size={17} />,
+    items: [
+      { to: '/india/stickers/inward', label: 'Sticker Inward', need: 'india_stock' },
+      { to: '/india/stickers/outward', label: 'Sticker Outward', need: 'india_stock' },
+      { to: '/india/items/stickers', label: 'Sticker Stock', need: 'india_stock' },
+      { to: '/india/covers/inward', label: 'Packing Cover Inward', need: 'india_stock' },
+      { to: '/india/covers/outward', label: 'Packing Cover Outward', need: 'india_stock' },
+      { to: '/india/items/covers', label: 'Packing Cover Stock', need: 'india_stock' },
     ],
   },
   {
@@ -268,7 +281,7 @@ export function Layout() {
             <MonitorSmartphone size={17} /> Web POS
           </NavLink>
         )}
-        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || ['Master', 'Stock Update', 'Invoice', 'India Warehouse'].includes(g.label))).map((g) => (
+        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || ['Master', 'Stock Update', 'Invoice', 'India Warehouse', 'Stickers & Covers'].includes(g.label))).map((g) => (
           <NavGroup key={g.label} g={g} onNavigate={() => setMobileOpen(false)} />
         ))}
       </nav>
