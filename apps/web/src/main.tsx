@@ -15,7 +15,7 @@ import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages
 import { EwbSettings } from './pages/EwayBill';
 import { EwayInvoiceEdit, EwayInvoiceList, EwayInvoiceView } from './pages/EwayInvoice';
 import { IndiaLedger, IndiaPurchaseList, IndiaPurchaseNew, IndiaReleaseList, IndiaReleaseNew, IndiaStockBalance } from './pages/IndiaStock';
-import { IndiaHome, IndiaItemsPage } from './pages/IndiaItems';
+import { IndiaHome, IndiaItemsPage, OldStockPage } from './pages/IndiaItems';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
 import DocView from './pages/docs/DocView';
@@ -107,6 +107,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="india/ledger" element={<IndiaLedger />} />
                   <Route path="india/items/:cat" element={<IndiaItemsPage />} />
                   <Route path="india/home" element={<IndiaHome />} />
+                  <Route path="india/old-stock" element={<OldStockPage />} />
                   <Route path="intake/new" element={<IntakeEdit />} />
                   <Route path="intake/:id" element={<IntakeView />} />
                   <Route path="intake/:id/edit" element={<IntakeEdit />} />

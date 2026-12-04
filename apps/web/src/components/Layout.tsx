@@ -133,6 +133,7 @@ export const MENU: Group[] = [
       { to: '/india/purchases', label: 'Inward (Purchase)', need: 'india_stock' },
       { to: '/india/releases', label: 'Outward (Release)', need: 'india_stock' },
       { to: '/india/ledger', label: 'Stock Ledger', need: 'india_stock' },
+      { to: '/india/old-stock', label: 'Old Stock (not used)', need: 'india_stock' },
       { to: '/india/items/goods', label: 'Goods Items', need: 'india_stock' },
       { to: '/india/items/stickers', label: 'Stickers', need: 'india_stock' },
       { to: '/india/items/covers', label: 'Packing Covers', need: 'india_stock' },

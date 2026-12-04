@@ -14,6 +14,7 @@ import type { Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { dateFmt, isoDate } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, useToast } from '../components/ui';
+import { ExportButtons } from '../components/ExportButtons';
 
 export type Category = 'GOODS' | 'STICKER' | 'COVER';
 export const CATEGORY: Record<Category, { title: string; one: string; path: string; unit: string }> = {
@@ -294,6 +295,7 @@ export function IndiaHome() {
       <PageHeader title={`Welcome${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`} subtitle={`India warehouse · ${dateFmt(new Date())}`} />
       <LowStockAlert />
       <ExportShipmentStatus />
+      <OldStockSummary />
       <div className="grid gap-4 md:grid-cols-3">
         {(['GOODS', 'STICKER', 'COVER'] as Category[]).map((c) => {
           const list = sum(c);
@@ -312,6 +314,112 @@ export function IndiaHome() {
         <Link className="btn-secondary" to="/india/releases/new"><ArrowUpFromLine size={15} /> Outward (release)</Link>
         <Link className="btn-secondary" to="/india/stock">Stock balance</Link>
         <Link className="btn-secondary" to="/export-invoices">Commercial invoices</Link>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Old stock: inward batches still in the warehouse (not yet released for packing) for many days
+// ---------------------------------------------------------------------------------------------
+const AGE_KEY = 'amoka.india.oldDays';
+const AGE_OPTIONS = [15, 30, 45, 60, 90];
+const getAgeDays = () => { try { return Number(localStorage.getItem(AGE_KEY)) || 30; } catch { return 30; } };
+const daysSince = (d: string) => Math.floor((new Date(isoDate()).getTime() - new Date(d).getTime()) / 86400_000);
+
+function useOldStock(minDays: number) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: ['india-old-stock', minDays],
+    enabled: can('india_stock'),
+    queryFn: async () => {
+      const cutoff = isoDate(new Date(Date.now() - minDays * 86400_000));
+      const { data, error } = await supabase.from('india_batches')
+        .select('id, qty, remaining_qty, rate, item:india_items(id, name, unit, category, size, for_product), purchase:india_purchases!inner(doc_no, purchase_date, supplier, bill_no)')
+        .gt('remaining_qty', 0).lte('purchase.purchase_date', cutoff).limit(2000);
+      if (error) throw new Error(errorMessage(error));
+      return ((data ?? []) as Row[])
+        .map((b): Row => ({ ...b, days: daysSince(b.purchase.purchase_date), value: Number(b.remaining_qty) * Number(b.rate) }))
+        .sort((x, y) => Number(y.days) - Number(x.days));
+    },
+  });
+}
+
+/** Home / dashboard: the oldest unused stock, with inward date and days in the warehouse. */
+export function OldStockSummary() {
+  const { can } = useAuth();
+  const days = getAgeDays();
+  const { data = [] } = useOldStock(days);
+  if (!can('india_stock') || !data.length) return null;
+  return (
+    <div className="card p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-sm font-semibold text-ink-900">Old stock not used for packing</div>
+          <div className="text-xs text-amber-700">{data.length} inward lot{data.length > 1 ? 's' : ''} in the warehouse for more than {days} days</div>
+        </div>
+        <Link to="/india/old-stock" className="text-xs font-medium text-gold-700 hover:underline">See all →</Link>
+      </div>
+      <table className="table">
+        <thead><tr><th>Item</th><th>Inward date</th><th className="num">Days in warehouse</th><th className="num">Still in stock</th></tr></thead>
+        <tbody>
+          {data.slice(0, 5).map((b) => (
+            <tr key={b.id}>
+              <td><Link to={`/india/ledger?item=${b.item?.id}`} className="font-medium text-ink-900 hover:underline">{b.item?.name}</Link>{b.item?.size && <span className="text-xs text-ink-400"> · {b.item.size}</span>}</td>
+              <td>{dateFmt(b.purchase.purchase_date)} <span className="text-xs text-ink-400">{b.purchase.doc_no}</span></td>
+              <td className={`num font-semibold ${b.days >= days * 2 ? 'text-rose-600' : 'text-amber-600'}`}>{b.days} days</td>
+              <td className="num">{qty(b.remaining_qty)} {b.item?.unit} <span className="text-xs text-ink-400">of {qty(b.qty)}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Full list of old stock with filters. */
+export function OldStockPage() {
+  const [days, setDays] = useState(getAgeDays());
+  const [cat, setCat] = useState('');
+  const { data = [], isLoading, error } = useOldStock(days);
+  const rows = data.filter((b) => !cat || (b.item?.category ?? 'GOODS') === cat);
+  const totalValue = rows.reduce((s, b) => s + b.value, 0);
+  const changeDays = (d: number) => { setDays(d); try { localStorage.setItem(AGE_KEY, String(d)); } catch { /* ignore */ } };
+  const sub = `In the warehouse for more than ${days} days · ${rows.length} lots · value ${inr(totalValue)} (excl. GST)`;
+  return (
+    <div className="mx-auto max-w-7xl">
+      <PageHeader title="Old Stock (not used for packing)" subtitle={sub} actions={<ExportButtons title="Old Stock" subtitle={sub} landscape />} />
+      <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
+        <Field label="Older than" hint="Also used for the home page">
+          <select className="input" value={days} onChange={(e) => changeDays(Number(e.target.value))}>{AGE_OPTIONS.map((d) => <option key={d} value={d}>{d} days</option>)}</select>
+        </Field>
+        <Field label="Type">
+          <select className="input" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All</option><option value="GOODS">Goods</option><option value="STICKER">Stickers</option><option value="COVER">Packing covers</option></select>
+        </Field>
+      </div>
+      <ErrorBox error={error} />
+      <div className="card overflow-x-auto" data-report>
+        {isLoading ? <Loading /> : !rows.length ? <Empty>Nothing older than {days} days — all stock is moving.</Empty> : (
+          <table className="table">
+            <thead><tr><th>Item</th><th>Type</th><th>Inward date</th><th>Purchase</th><th>Supplier</th><th className="num">Days in warehouse</th><th className="num">Bought</th><th className="num">Still in stock</th><th className="num">Value</th></tr></thead>
+            <tbody>
+              {rows.map((b) => (
+                <tr key={b.id} className={b.days >= days * 2 ? 'bg-rose-50' : ''}>
+                  <td><Link to={`/india/ledger?item=${b.item?.id}`} className="font-medium text-ink-900 hover:underline">{b.item?.name}</Link>{(b.item?.size || b.item?.for_product) && <div className="text-xs text-ink-400">{[b.item?.for_product, b.item?.size].filter(Boolean).join(' · ')}</div>}</td>
+                  <td>{CATEGORY[(b.item?.category ?? 'GOODS') as Category]?.one}</td>
+                  <td>{dateFmt(b.purchase.purchase_date)}</td>
+                  <td>{b.purchase.doc_no}{b.purchase.bill_no && <span className="text-xs text-ink-400"> · Bill {b.purchase.bill_no}</span>}</td>
+                  <td>{b.purchase.supplier}</td>
+                  <td className={`num font-semibold ${b.days >= days * 2 ? 'text-rose-600' : 'text-amber-600'}`}>{b.days}</td>
+                  <td className="num">{qty(b.qty)} {b.item?.unit}</td>
+                  <td className="num font-medium">{qty(b.remaining_qty)} {b.item?.unit}</td>
+                  <td className="num">{inr(b.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr className="font-semibold"><td colSpan={8} className="text-right">Total</td><td className="num">{inr(totalValue)}</td></tr></tfoot>
+          </table>
+        )}
       </div>
     </div>
   );
