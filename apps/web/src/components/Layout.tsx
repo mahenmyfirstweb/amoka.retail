@@ -6,6 +6,7 @@ import {
   Boxes,
   ChevronDown,
   Database,
+  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -110,11 +111,17 @@ export const MENU: Group[] = [
     icon: <Boxes size={17} />,
     items: [
       { to: '/intake', label: 'Stock Intake (Export)', need: 'stock_intake' },
-      { to: '/export-invoices', label: 'Commercial Invoice & Packing List', need: 'export_invoice' },
-      { to: '/eway-invoices', label: 'E-way Bill Invoice', need: 'export_invoice' },
       { to: '/stock/ADJUST', label: 'Stock Adjustment', need: 'stock' },
       { to: '/stock/STOCKTAKE', label: 'Stock Take', need: 'stock' },
       { to: '/stock/movements', label: 'Stock Movements', need: 'stock' },
+    ],
+  },
+  {
+    label: 'Invoice',
+    icon: <FileText size={17} />,
+    items: [
+      { to: '/export-invoices', label: 'Commercial Invoice & Packing List', need: 'export_invoice' },
+      { to: '/eway-invoices', label: 'E-way Bill Invoice', need: 'export_invoice' },
     ],
   },
   {
@@ -244,7 +251,7 @@ export function Layout() {
             <MonitorSmartphone size={17} /> Web POS
           </NavLink>
         )}
-        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || g.label === 'Stock Update')).map((g) => (
+        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || g.label === 'Stock Update' || g.label === 'Invoice')).map((g) => (
           <NavGroup key={g.label} g={g} onNavigate={() => setMobileOpen(false)} />
         ))}
       </nav>
