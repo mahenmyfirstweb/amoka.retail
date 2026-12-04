@@ -85,9 +85,21 @@ export function EwayInvoiceView() {
   const toast = useToast();
   const { data: inv, isLoading, error } = useInvoice(id);
   const [busy, setBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
   if (isLoading) return <Loading />;
   if (error || !inv) return <ErrorBox error={error ?? 'Not found'} />;
 
+  async function printPdf() {
+    setPrinting(true);
+    try {
+      const { printExportInvoicePdf } = await import('./exportInvoicePdf');
+      await printExportInvoicePdf(inv!, 'EWAY');
+    } catch (e) {
+      toast('err', `Could not print: ${(e as Error).message}`);
+    } finally {
+      setPrinting(false);
+    }
+  }
   async function pdf() {
     setBusy(true);
     try {
@@ -110,7 +122,7 @@ export function EwayInvoiceView() {
         <div className="flex flex-wrap gap-2">
           <button className="btn-secondary" onClick={() => nav(`/eway-invoices/${inv.id}/edit`)}><Pencil size={15} /> Edit e-way details</button>
           <Link className="btn-secondary" to={`/export-invoices/${inv.id}`}><FileText size={15} /> Commercial invoice</Link>
-          <button className="btn-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>
+          <button className="btn-secondary" disabled={printing} onClick={printPdf}><Printer size={15} /> {printing ? 'Preparing…' : 'Print'}</button>
           <button className="btn-gold" disabled={busy} onClick={pdf}><Download size={15} /> {busy ? 'Preparing PDF…' : 'Download PDF'}</button>
         </div>
       </div>

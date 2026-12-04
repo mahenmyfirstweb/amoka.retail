@@ -504,6 +504,7 @@ export function ExportInvoiceView() {
   const qc = useQueryClient();
   const toast = useToast();
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
     queryFn: async () => {
@@ -528,6 +529,17 @@ export function ExportInvoiceView() {
     if (error) return toast('err', errorMessage(error));
     qc.invalidateQueries({ queryKey: ['export-invoices'] });
     nav('/export-invoices');
+  }
+  async function printPdf() {
+    setPrinting(true);
+    try {
+      const { printExportInvoicePdf } = await import('./exportInvoicePdf');
+      await printExportInvoicePdf(inv!, 'CI');
+    } catch (e) {
+      toast('err', `Could not print: ${(e as Error).message}`);
+    } finally {
+      setPrinting(false);
+    }
   }
   async function pdf() {
     setPdfBusy(true);
@@ -560,7 +572,7 @@ export function ExportInvoiceView() {
             : <button className="btn-secondary" onClick={() => setStatus('FINAL')}><Lock size={15} /> Mark final</button>}
           {!final && <button className="btn-ghost text-rose-600" onClick={remove}><Trash2 size={15} /></button>}
           <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>
-          <button className="btn-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>
+          <button className="btn-secondary" disabled={printing} onClick={printPdf}><Printer size={15} /> {printing ? 'Preparing…' : 'Print'}</button>
           <button className="btn-gold" disabled={pdfBusy} onClick={pdf}><Download size={15} /> {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</button>
         </div>
       </div>

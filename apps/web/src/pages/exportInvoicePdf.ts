@@ -199,15 +199,15 @@ const tableBase = (font: string) => ({
 // ---------------------------------------------------------------------------------------------
 // Commercial Invoice & Packing List
 // ---------------------------------------------------------------------------------------------
-async function buildCommercial(inv: Row) {
+async function buildCommercial(inv: Row, safe = false) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const pdf = newPdf(jsPDF);
-  const noto = await useNoto(pdf);
+  const noto = safe ? false : await useNoto(pdf);
   const font = noto ? 'Noto' : 'helvetica';
   const pen = new Pen(pdf, font);
   const { lines, rate, cur, t } = prep(inv, noto);
   const r = boxRanges(lines, Number(inv.first_box ?? 1));
-  const [exLogo, coLogo] = await Promise.all([loadImage(inv.exporter_logo), loadImage(inv.consignee_logo)]);
+  const [exLogo, coLogo] = safe ? [null, null] : await Promise.all([loadImage(inv.exporter_logo), loadImage(inv.consignee_logo)]);
 
   let y = title(pen, 'COMMERCIAL INVOICE & PACKING LIST', M);
   const LW = 99, RW = W - LW;
@@ -300,14 +300,14 @@ async function buildCommercial(inv: Row) {
 // ---------------------------------------------------------------------------------------------
 // E-way Bill Invoice
 // ---------------------------------------------------------------------------------------------
-async function buildEway(inv: Row) {
+async function buildEway(inv: Row, safe = false) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const pdf = newPdf(jsPDF);
-  const noto = await useNoto(pdf);
+  const noto = safe ? false : await useNoto(pdf);
   const font = noto ? 'Noto' : 'helvetica';
   const pen = new Pen(pdf, font);
   const { lines, rate, cur, money, t } = prep(inv, noto);
-  const [exLogo, coLogo] = await Promise.all([loadImage(inv.exporter_logo), loadImage(inv.consignee_logo)]);
+  const [exLogo, coLogo] = safe ? [null, null] : await Promise.all([loadImage(inv.exporter_logo), loadImage(inv.consignee_logo)]);
   const fy = (() => { const [a, b] = finYear(String(inv.invoice_date)).split('-'); return `20${a}-${b}`; })();
 
   let y = title(pen, 'COMMERCIAL INVOICE (Original)', M);
@@ -420,15 +420,61 @@ async function buildEway(inv: Row) {
   return pdf;
 }
 
-/** Build and save the PDF. kind: 'CI' (invoice & packing list) | 'EWAY'. */
-export async function downloadExportInvoicePdf(inv: Row, kind: 'CI' | 'EWAY') {
-  const pdf = kind === 'CI' ? await buildCommercial(inv) : await buildEway(inv);
+type Kind = 'CI' | 'EWAY';
+/** Build the PDF; if anything fails (font / logo / unusual data) try again in a plain version. */
+async function build(inv: Row, kind: Kind) {
+  try {
+    return kind === 'CI' ? await buildCommercial(inv) : await buildEway(inv);
+  } catch (e) {
+    console.error('Invoice PDF failed, trying the plain version', e);
+    try {
+      return kind === 'CI' ? await buildCommercial(inv, true) : await buildEway(inv, true);
+    } catch (e2) {
+      console.error('Plain invoice PDF failed', e2);
+      throw new Error((e as Error)?.message || 'PDF could not be created');
+    }
+  }
+}
+const fileName = (inv: Row, kind: Kind) => {
   const base = String(inv.invoice_no ?? 'invoice').replace(/[^\w-]+/g, '_');
-  pdf.save(kind === 'CI' ? `${base}_Invoice_PackingList.pdf` : `${base}_EwayBill_Invoice.pdf`);
+  return kind === 'CI' ? `${base}_Invoice_PackingList.pdf` : `${base}_EwayBill_Invoice.pdf`;
+};
+
+/** Build and save the PDF. kind: 'CI' (invoice & packing list) | 'EWAY'. */
+export async function downloadExportInvoicePdf(inv: Row, kind: Kind) {
+  const pdf = await build(inv, kind);
+  const blob = pdf.output('blob');
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName(inv, kind);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch {
+    window.open(url, '_blank');                 // download blocked: open the PDF instead
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Print exactly the same A4 PDF (no browser page layout involved). */
+export async function printExportInvoicePdf(inv: Row, kind: Kind) {
+  const pdf = await build(inv, kind);
+  pdf.autoPrint();
+  const url = URL.createObjectURL(pdf.output('blob'));
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  frame.src = url;
+  frame.onload = () => {
+    try { frame.contentWindow?.focus(); frame.contentWindow?.print(); }
+    catch { window.open(url, '_blank'); }
+  };
+  document.body.appendChild(frame);
+  setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 120_000);
 }
 
 /** For tests: the PDF as an ArrayBuffer. */
-export async function exportInvoicePdfBytes(inv: Row, kind: 'CI' | 'EWAY') {
-  const pdf = kind === 'CI' ? await buildCommercial(inv) : await buildEway(inv);
-  return pdf.output('arraybuffer');
+export async function exportInvoicePdfBytes(inv: Row, kind: Kind) {
+  return (await build(inv, kind)).output('arraybuffer');
 }
