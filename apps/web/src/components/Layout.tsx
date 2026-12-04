@@ -56,6 +56,7 @@ export const MENU: Group[] = [
       { to: '/m/areas', label: 'Area' },
       { to: '/m/bins', label: 'Bin' },
       { to: '/m/vehicles', label: 'Vehicles' },
+      { to: '/india/items/goods', label: 'India Goods Items', need: 'india_stock' },
     ],
   },
   {
@@ -134,7 +135,6 @@ export const MENU: Group[] = [
       { to: '/india/releases', label: 'Outward (Release)', need: 'india_stock' },
       { to: '/india/ledger', label: 'Stock Ledger', need: 'india_stock' },
       { to: '/india/old-stock', label: 'Old Stock (not used)', need: 'india_stock' },
-      { to: '/india/items/goods', label: 'Goods Items', need: 'india_stock' },
       { to: '/india/items/stickers', label: 'Stickers', need: 'india_stock' },
       { to: '/india/items/covers', label: 'Packing Covers', need: 'india_stock' },
     ],
@@ -193,7 +193,9 @@ export const MENU: Group[] = [
 function NavGroup({ g, onNavigate }: { g: Group; onNavigate: () => void }) {
   const { can } = useAuth();
   const loc = useLocation();
-  const items = g.items.filter((i) => !i.need || can(i.need));
+  const { profile } = useAuth();
+  const exporter = profile?.role === 'EXPORTER';
+  const items = g.items.filter((i) => (!i.need || can(i.need)) && (!exporter || g.label !== 'Master' || i.need === 'india_stock'));
   const active = items.some((i) => loc.pathname.startsWith(i.to));
   const [open, setOpen] = useState(active);
   if (!items.length) return null;
@@ -266,7 +268,7 @@ export function Layout() {
             <MonitorSmartphone size={17} /> Web POS
           </NavLink>
         )}
-        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || ['Stock Update', 'Invoice', 'India Warehouse'].includes(g.label))).map((g) => (
+        {MENU.filter((g) => (!g.need || can(g.need)) && (!exporter || ['Master', 'Stock Update', 'Invoice', 'India Warehouse'].includes(g.label))).map((g) => (
           <NavGroup key={g.label} g={g} onNavigate={() => setMobileOpen(false)} />
         ))}
       </nav>

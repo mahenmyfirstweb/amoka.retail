@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, FileText, ImageUp, Pencil, Plus, Search } from 'lucide-react';
+import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, FileText, History, ImageUp, Pencil, Plus, Search } from 'lucide-react';
 import { supabase, rpc, errorMessage } from '../lib/supabase';
 import type { Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -53,6 +53,8 @@ export function IndiaItemsPage() {
   const [onlyLow, setOnlyLow] = useState(params.get('low') === '1');
   useEffect(() => { setOnlyLow(params.get('low') === '1'); setSearch(''); }, [cat, params]);
   const [edit, setEdit] = useState<Row | null>(null);
+  const [move, setMove] = useState<Move | null>(null);
+  const [history, setHistory] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -108,8 +110,8 @@ export function IndiaItemsPage() {
     <div className="mx-auto max-w-7xl">
       <PageHeader title={meta.title} subtitle={lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
         actions={<>
-          <button className="btn-secondary" onClick={() => nav('/india/purchases/new')}><ArrowDownToLine size={15} /> Inward</button>
-          <button className="btn-secondary" onClick={() => nav('/india/releases/new')}><ArrowUpFromLine size={15} /> Outward</button>
+          <button className="btn-secondary" title="Several items on one bill" onClick={() => nav('/india/purchases/new')}><ArrowDownToLine size={15} /> Inward (many items)</button>
+          <button className="btn-secondary" title="Several items at once" onClick={() => nav('/india/releases/new')}><ArrowUpFromLine size={15} /> Outward (many items)</button>
           {can('india_stock') && <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true, gst_rate: packing ? 18 : 5 })}><Plus size={16} /> New {meta.one.toLowerCase()}</button>}
         </>} />
       <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
@@ -117,39 +119,84 @@ export function IndiaItemsPage() {
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Only below minimum</label>
       </div>
       <ErrorBox error={items.error} />
-      <div className="card overflow-x-auto">
-        {items.isLoading ? <Loading /> : !rows.length ? <Empty>No {meta.title.toLowerCase()} yet.</Empty> : (
+      {items.isLoading ? <div className="card"><Loading /></div> : !rows.length ? <div className="card"><Empty>No {meta.title.toLowerCase()} yet. Click “New {meta.one.toLowerCase()}”.</Empty></div> : packing ? (
+        // Stickers / covers: one card each — picture, stock, and one-click inward / outward
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {rows.map((r) => {
+            const s = stock.get(r.id);
+            const low = !!s?.is_low;
+            return (
+              <div key={r.id} className={`card flex flex-col p-4 ${low ? 'ring-2 ring-rose-300' : ''}`}>
+                <div className="flex gap-4">
+                  <Thumb url={r.image_url} size="h-24 w-24 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className={`truncate font-semibold ${low ? 'text-rose-700' : 'text-ink-900'}`} title={r.name}>{r.name}</div>
+                    <div className="text-xs text-ink-400">{r.code}{!r.is_active && ' · inactive'}</div>
+                    {r.for_product && <div className="mt-1 text-sm text-ink-600">For: <b>{r.for_product}</b></div>}
+                    {r.size && <div className="text-sm text-ink-600">Size: <b>{r.size}</b></div>}
+                  </div>
+                </div>
+                <div className={`mt-4 flex items-end justify-between rounded-xl px-3 py-2 ${low ? 'bg-rose-50' : 'bg-ink-50'}`}>
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wide text-ink-400">In stock</div>
+                    <div className={`text-2xl font-semibold ${low ? 'text-rose-600' : 'text-ink-900'}`}>{qty(s?.available)} <span className="text-sm font-normal">{r.unit}</span></div>
+                  </div>
+                  <div className="text-right text-xs text-ink-500">
+                    <div>Minimum: <b>{Number(r.min_stock) ? `${qty(r.min_stock)} ${r.unit}` : '—'}</b></div>
+                    <div>Last price: <b>{Number(s?.last_rate) ? inr(s?.last_rate) : '—'}</b></div>
+                    {low && <div className="mt-1"><Badge color="red">Low — order now</Badge></div>}
+                  </div>
+                </div>
+                <div className="mt-1 flex justify-between text-[11px] text-ink-400">
+                  <span>Last inward: {dateFmt(s?.last_purchase) || '—'}</span><span>Last outward: {dateFmt(s?.last_release) || '—'}</span>
+                </div>
+                {can('india_stock') && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button className="btn-primary justify-center" onClick={() => setMove({ item: r, dir: 'IN', available: Number(s?.available ?? 0) })}><ArrowDownToLine size={15} /> Inward</button>
+                    <button className="btn-gold justify-center" disabled={!Number(s?.available)} onClick={() => setMove({ item: r, dir: 'OUT', available: Number(s?.available ?? 0) })}><ArrowUpFromLine size={15} /> Outward</button>
+                    <button className="btn-secondary justify-center" onClick={() => setHistory(r)}><History size={15} /> History</button>
+                    <button className="btn-secondary justify-center" onClick={() => setEdit({ ...r })}><Pencil size={14} /> Edit</button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="card overflow-x-auto">
           <table className="table">
-            <thead><tr>
-              {packing && <th className="w-16" />}<th>Code</th><th>Name</th>{packing && <th>For product</th>}{packing && <th>Size</th>}
-              <th className="num">Available</th><th className="num">Minimum</th><th className="num">Last price</th><th>Last inward</th><th>Last outward</th><th /></tr></thead>
+            <thead><tr><th>Code</th><th>Name</th><th className="num">Available</th><th className="num">Minimum</th><th className="num">Last price</th><th>Last inward</th><th>Last outward</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const s = stock.get(r.id);
                 const low = !!s?.is_low;
                 return (
-                  <tr key={r.id} className={`cursor-pointer ${low ? 'bg-rose-50 hover:bg-rose-100' : 'hover:bg-ink-50'}`} onClick={() => nav(`/india/ledger?item=${r.id}`)}>
-                    {packing && <td><Thumb url={r.image_url} /></td>}
+                  <tr key={r.id} className={low ? 'bg-rose-50' : ''}>
                     <td>{r.code}</td>
-                    <td className={`font-medium ${low ? 'text-rose-700' : 'text-ink-900'}`}>{r.name}{!r.is_active && <span className="ml-2 text-xs text-ink-400">(inactive)</span>}</td>
-                    {packing && <td>{r.for_product}</td>}
-                    {packing && <td>{r.size}</td>}
+                    <td className={`font-medium ${low ? 'text-rose-700' : 'text-ink-900'}`}>{r.name}{!r.is_active && <span className="ml-2 text-xs text-ink-400">(inactive)</span>}{low && <span className="ml-2"><Badge color="red">Low — order</Badge></span>}</td>
                     <td className={`num font-semibold ${low ? 'text-rose-600' : ''}`}>{qty(s?.available)} {r.unit}</td>
                     <td className="num">{Number(r.min_stock) ? `${qty(r.min_stock)} ${r.unit}` : '—'}</td>
                     <td className="num">{Number(s?.last_rate) ? inr(s?.last_rate) : '—'}</td>
                     <td>{dateFmt(s?.last_purchase)}</td>
                     <td>{dateFmt(s?.last_release)}</td>
-                    <td className="whitespace-nowrap">
-                      {low && <Badge color="red">Low — order</Badge>}
-                      {can('india_stock') && <button className="btn-ghost ml-1 p-1.5" onClick={(e) => { e.stopPropagation(); setEdit({ ...r }); }}><Pencil size={14} /></button>}
+                    <td className="whitespace-nowrap text-right">
+                      {can('india_stock') && <>
+                        <button className="btn-secondary btn-sm" onClick={() => setMove({ item: r, dir: 'IN', available: Number(s?.available ?? 0) })}><ArrowDownToLine size={13} /> In</button>
+                        <button className="btn-secondary btn-sm ml-1" disabled={!Number(s?.available)} onClick={() => setMove({ item: r, dir: 'OUT', available: Number(s?.available ?? 0) })}><ArrowUpFromLine size={13} /> Out</button>
+                      </>}
+                      <button className="btn-ghost ml-1 p-1.5" title="History" onClick={() => setHistory(r)}><History size={14} /></button>
+                      {can('india_stock') && <button className="btn-ghost p-1.5" title="Edit" onClick={() => setEdit({ ...r })}><Pencil size={14} /></button>}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        )}
-      </div>
+        </div>
+      )}
+
+      {move && <QuickMove move={move} onClose={() => setMove(null)} />}
+      {history && <HistoryModal item={history} onClose={() => setHistory(null)} />}
 
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Edit ${meta.one.toLowerCase()}` : `New ${meta.one.toLowerCase()}`} size="lg"
         footer={<><button className="btn-secondary" onClick={() => setEdit(null)}>Cancel</button><button className="btn-gold" disabled={busy} onClick={save}>Save</button></>}>
@@ -422,5 +469,113 @@ export function OldStockPage() {
         )}
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Quick inward / outward for one item (sticker, cover or goods)
+// ---------------------------------------------------------------------------------------------
+interface Move { item: Row; dir: 'IN' | 'OUT'; available: number }
+const num0 = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.]/g, '')) || 0;
+
+function QuickMove({ move, onClose }: { move: Move; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { item, dir, available } = move;
+  const inward = dir === 'IN';
+  const [f, setF] = useState<Row>({ date: isoDate(), qty: '', rate: '', total: '', gst_rate: String(Number(item.gst_rate ?? 0)), supplier: '', bill_no: '', notes: '' });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
+  const q = num0(f.qty);
+  const value = f.total !== '' ? num0(f.total) : q * num0(f.rate);
+  const gst = (value * num0(f.gst_rate)) / 100;
+
+  async function save() {
+    setError(null);
+    if (q <= 0) return setError('Enter the quantity');
+    if (!inward && q > available + 0.0005) return setError(`Only ${qty(available)} ${item.unit} in stock`);
+    setBusy(true);
+    try {
+      if (inward) {
+        await rpc('india_save_purchase', { p: { purchase_date: f.date, supplier: f.supplier, bill_no: f.bill_no, notes: f.notes,
+          lines: [{ item_id: item.id, qty: q, rate: f.total !== '' ? '' : f.rate === '' ? '' : num0(f.rate), value: f.total !== '' ? num0(f.total) : '', gst_rate: num0(f.gst_rate) }] } });
+      } else {
+        await rpc('india_save_release', { p: { release_date: f.date, notes: f.notes, lines: [{ item_id: item.id, qty: q, remarks: f.notes }] } });
+      }
+      for (const k of ['india-balance', 'india-items-cat', 'india-old-stock', 'india-purchases', 'india-releases', 'india-ledger', 'india-history']) qc.invalidateQueries({ queryKey: [k] });
+      toast('ok', `${inward ? 'Inward' : 'Outward'} saved: ${qty(q)} ${item.unit} ${item.name}`);
+      onClose();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open onClose={onClose} title={`${inward ? 'Inward (received)' : 'Outward (used / released)'} · ${item.name}`}
+      footer={<><button className="btn-secondary" onClick={onClose}>Cancel</button><button className={inward ? 'btn-primary' : 'btn-gold'} disabled={busy} onClick={save}>{busy ? 'Saving…' : inward ? 'Save inward' : 'Save outward'}</button></>}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="flex items-center gap-3 md:col-span-2">
+          <Thumb url={item.image_url} size="h-14 w-14" />
+          <div className="text-sm text-ink-600">
+            {[item.for_product && `For ${item.for_product}`, item.size && `Size ${item.size}`].filter(Boolean).join(' · ')}
+            <div>In stock now: <b className={available <= Number(item.min_stock ?? 0) && Number(item.min_stock) > 0 ? 'text-rose-600' : 'text-ink-900'}>{qty(available)} {item.unit}</b></div>
+          </div>
+        </div>
+        <ErrorBox error={error} />
+        <Field label="Date"><input type="date" className="input" value={f.date} onChange={(e) => set('date', e.target.value)} /></Field>
+        <Field label={`Quantity (${item.unit}) *`}>
+          <input className="input text-lg font-semibold" inputMode="decimal" autoFocus value={f.qty} onChange={(e) => set('qty', e.target.value)} />
+        </Field>
+        {inward ? (
+          <>
+            <Field label="Price per unit ₹ (optional)" hint="without GST"><input className="input" inputMode="decimal" value={f.rate} placeholder={f.total !== '' && q ? (num0(f.total) / q).toFixed(2) : ''} onChange={(e) => setF((p) => ({ ...p, rate: e.target.value, total: '' }))} /></Field>
+            <Field label="or Total price ₹ (optional)" hint="without GST"><input className="input" inputMode="decimal" value={f.total !== '' ? f.total : value ? value.toFixed(2) : ''} onChange={(e) => set('total', e.target.value)} /></Field>
+            <Field label="GST %"><input className="input" inputMode="decimal" value={f.gst_rate} onChange={(e) => set('gst_rate', e.target.value)} /></Field>
+            <div className="self-end pb-2 text-sm text-ink-500">{value ? <>GST {inr(gst)} · Total <b className="text-ink-900">{inr(value + gst)}</b></> : 'No price entered'}</div>
+            <Field label="Supplier"><input className="input" value={f.supplier} onChange={(e) => set('supplier', e.target.value)} /></Field>
+            <Field label="Bill no"><input className="input" value={f.bill_no} onChange={(e) => set('bill_no', e.target.value)} /></Field>
+            <Field label="Notes" className="md:col-span-2"><input className="input" value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+          </>
+        ) : (
+          <Field label="Used for / note" className="md:col-span-2"><input className="input" value={f.notes} placeholder="e.g. Tamarind 1 kg packing, container 5" onChange={(e) => set('notes', e.target.value)} /></Field>
+        )}
+        {!inward && q > 0 && <div className="text-sm text-ink-500 md:col-span-2">Left after this: <b className={available - q < Number(item.min_stock ?? 0) ? 'text-rose-600' : 'text-ink-900'}>{qty(Math.max(0, available - q))} {item.unit}</b>{Number(item.min_stock) > 0 && available - q < Number(item.min_stock) && ' — below minimum, please order'}</div>}
+      </div>
+    </Modal>
+  );
+}
+
+function HistoryModal({ item, onClose }: { item: Row; onClose: () => void }) {
+  const from = isoDate(new Date(Date.now() - 180 * 86400_000));
+  const to = isoDate(new Date(Date.now() + 365 * 86400_000));
+  const { data = [], isLoading } = useQuery({
+    queryKey: ['india-history', item.id],
+    queryFn: () => rpc<Row[]>('india_stock_ledger', { p_item: item.id, p_from: from, p_to: to }),
+  });
+  return (
+    <Modal open onClose={onClose} title={`History · ${item.name}`} size="lg"
+      footer={<><Link className="btn-secondary mr-auto" to={`/india/ledger?item=${item.id}`}>Full ledger</Link><button className="btn-secondary" onClick={onClose}>Close</button></>}>
+      {isLoading ? <Loading /> : (
+        <table className="table">
+          <thead><tr><th>Date</th><th>Type</th><th>Doc</th><th>Supplier / note</th><th className="num">In</th><th className="num">Out</th><th className="num">Balance</th></tr></thead>
+          <tbody>
+            {data.map((r) => (
+              <tr key={r.seq} className={r.kind === 'OPENING' ? 'bg-ink-50' : ''}>
+                <td>{r.kind === 'OPENING' ? 'Before' : dateFmt(r.tx_date)}</td>
+                <td>{r.kind === 'IN' ? <Badge color="green">Inward</Badge> : r.kind === 'OUT' ? <Badge color="gold">Outward</Badge> : ''}</td>
+                <td>{r.kind === 'OPENING' ? '' : r.doc_no}</td>
+                <td className="max-w-56 truncate">{r.party}</td>
+                <td className="num">{Number(r.qty_in) ? qty(r.qty_in) : ''}</td>
+                <td className="num">{Number(r.qty_out) ? qty(r.qty_out) : ''}</td>
+                <td className="num font-semibold">{qty(r.balance)} {item.unit}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Modal>
   );
 }
