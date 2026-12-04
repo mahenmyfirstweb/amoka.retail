@@ -57,7 +57,7 @@ export const MENU: Group[] = [
       { to: '/m/areas', label: 'Area' },
       { to: '/m/bins', label: 'Bin' },
       { to: '/m/vehicles', label: 'Vehicles' },
-      { to: '/india/master/goods', label: 'India Products', need: 'india_stock' },
+      { to: '/india/master/goods', label: 'Products', need: 'india_stock' },
       { to: '/india/master/stickers', label: 'Stickers', need: 'india_stock' },
       { to: '/india/master/covers', label: 'Packing Covers', need: 'india_stock' },
     ],

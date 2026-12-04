@@ -116,7 +116,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
   const packing = category !== 'GOODS';
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title={master ? (category === 'GOODS' ? 'India Products' : meta.title) : category === 'GOODS' ? meta.title : `${meta.one} Stock`} subtitle={master ? `${items.data?.length ?? 0} set up — add the name, size and image once; use them in inward / outward` : lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
+      <PageHeader title={master ? (category === 'GOODS' ? 'Products' : meta.title) : category === 'GOODS' ? meta.title : `${meta.one} Stock`} subtitle={master ? `${items.data?.length ?? 0} set up — add the name, size and image once; use them in inward / outward` : lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
         actions={master ? (can('india_stock') ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true, gst_rate: packing ? 18 : 5 })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
           {packing ? <>
             <button className="btn-primary" onClick={() => nav(`/india/${meta.path}/inward`)}><ArrowDownToLine size={15} /> {meta.one} inward</button>
