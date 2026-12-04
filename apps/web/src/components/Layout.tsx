@@ -111,6 +111,7 @@ export const MENU: Group[] = [
     items: [
       { to: '/intake', label: 'Stock Intake (Export)', need: 'stock_intake' },
       { to: '/export-invoices', label: 'Commercial Invoice & Packing List', need: 'export_invoice' },
+      { to: '/eway-invoices', label: 'E-way Bill Invoice', need: 'export_invoice' },
       { to: '/stock/ADJUST', label: 'Stock Adjustment', need: 'stock' },
       { to: '/stock/STOCKTAKE', label: 'Stock Take', need: 'stock' },
       { to: '/stock/movements', label: 'Stock Movements', need: 'stock' },

@@ -11,7 +11,6 @@ import { supabase, errorMessage } from '../lib/supabase';
 import { type Row } from '../lib/data';
 import { dateFmt, isoDate, qtyFmt, round2 } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, PageHeader, useToast } from '../components/ui';
-import { EwbPanel } from './EwayBill';
 
 // ---------------------------------------------------------------------------------------------
 // Data + calculations
@@ -432,57 +431,6 @@ export function ExportInvoiceEdit() {
           {area('declaration', 'Declaration', 2, 'md:col-span-2')}
         </div>
 
-        <div className="card grid gap-4 p-5 md:grid-cols-4">
-          <div className="md:col-span-4">
-            <div className="text-sm font-semibold text-ink-900">E-way bill invoice (movement inside India)</div>
-            <div className="text-xs text-ink-400">Printed on the “E-way Bill Invoice”. Saved with the shipment details.</div>
-          </div>
-          {area('dispatch_from', 'Place of dispatch (address)', 3, 'md:col-span-2')}
-          {area('deliver_to', 'Place of delivery (address)', 3, 'md:col-span-2')}
-          {text('ew_loading', 'Place of loading (also the signing place)')}
-          {text('ew_discharge', 'Place of discharge')}
-          {text('ew_destination', 'Final destination')}
-          {text('freight_term', 'Freight term')}
-          {text('vessel_voyage', 'Vessel / Voyage no')}
-          <Field label="Delivery note" hint="Empty = same as invoice no">
-            <input className="input" value={(h.delivery_note as string) ?? ''} placeholder={String(h.invoice_no ?? '')} onChange={(e) => set('delivery_note', e.target.value)} />
-          </Field>
-
-          <div className="mt-2 border-t border-ink-100 pt-4 md:col-span-4">
-            <div className="text-sm font-semibold text-ink-900">GST e-way bill</div>
-            <div className="text-xs text-ink-400">Needed for the e-way bill file (Download e-way bill JSON → upload at ewaybillgst.gov.in → Generate Bulk). Also enter the HSN code on each goods line.</div>
-          </div>
-          {text('from_pincode', 'Dispatch pincode')}
-          {text('to_pincode', 'Delivery pincode')}
-          {text('trans_distance', 'Distance (km)')}
-          <Field label="Transaction type">
-            <select className="input" value={String(h.trans_type ?? '1')} onChange={(e) => set('trans_type', e.target.value)}>
-              <option value="1">1 · Regular</option><option value="2">2 · Bill to – Ship to</option>
-              <option value="3">3 · Bill from – Dispatch from</option><option value="4">4 · Combination of 2 and 3</option>
-            </select>
-          </Field>
-          <Field label="Transport mode">
-            <select className="input" value={String(h.trans_mode ?? '1')} onChange={(e) => set('trans_mode', e.target.value)}>
-              <option value="1">Road</option><option value="2">Rail</option><option value="3">Air</option><option value="4">Ship</option>
-            </select>
-          </Field>
-          <Field label="Vehicle no">
-            <input className="input uppercase" value={(h.vehicle_no as string) ?? ''} placeholder="TN59AB1234" onChange={(e) => set('vehicle_no', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-          </Field>
-          <Field label="Vehicle type">
-            <select className="input" value={String(h.vehicle_type ?? 'R')} onChange={(e) => set('vehicle_type', e.target.value)}>
-              <option value="R">Regular</option><option value="O">Over dimensional cargo</option>
-            </select>
-          </Field>
-          {text('transporter_name', 'Transporter name')}
-          {text('transporter_id', 'Transporter ID / GSTIN')}
-          {text('trans_doc_no', 'Transport doc no (LR / RR / AWB / BL)')}
-          <Field label="Transport doc date"><input type="date" className="input" value={(h.trans_doc_date as string) ?? ''} onChange={(e) => set('trans_doc_date', e.target.value)} /></Field>
-          <div className="hidden md:block" />
-          <Field label="E-way bill no (after generating)"><input className="input" inputMode="numeric" value={(h.ewb_no as string) ?? ''} placeholder="12 digits" onChange={(e) => set('ewb_no', e.target.value.replace(/\D/g, '').slice(0, 12))} /></Field>
-          <Field label="E-way bill date"><input type="date" className="input" value={(h.ewb_date as string) ?? ''} onChange={(e) => set('ewb_date', e.target.value)} /></Field>
-          <Field label="Valid upto"><input type="date" className="input" value={(h.ewb_valid_upto as string) ?? ''} onChange={(e) => set('ewb_valid_upto', e.target.value)} /></Field>
-        </div>
 
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3 text-sm">
@@ -555,7 +503,6 @@ export function ExportInvoiceView() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
-  const [fmt, setFmt] = useState<'CI' | 'EWAY'>('CI');
   const [pdfBusy, setPdfBusy] = useState(false);
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
@@ -586,7 +533,7 @@ export function ExportInvoiceView() {
     setPdfBusy(true);
     try {
       const { downloadExportInvoicePdf } = await import('./exportInvoicePdf');
-      await downloadExportInvoicePdf(inv!, fmt);
+      await downloadExportInvoicePdf(inv!, 'CI');
     } catch (e) {
       toast('err', `Could not create the PDF: ${(e as Error).message}`);
     } finally {
@@ -612,22 +559,17 @@ export function ExportInvoiceView() {
             ? <button className="btn-secondary" onClick={() => setStatus('DRAFT')}><Unlock size={15} /> Reopen</button>
             : <button className="btn-secondary" onClick={() => setStatus('FINAL')}><Lock size={15} /> Mark final</button>}
           {!final && <button className="btn-ghost text-rose-600" onClick={remove}><Trash2 size={15} /></button>}
-          {fmt === 'CI' && <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>}
+          <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>
           <button className="btn-secondary" onClick={() => window.print()}><Printer size={15} /> Print</button>
           <button className="btn-gold" disabled={pdfBusy} onClick={pdf}><Download size={15} /> {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</button>
         </div>
       </div>
       <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl bg-ink-100 p-1 text-sm">
-          {([['CI', 'Commercial Invoice & Packing List'], ['EWAY', 'E-way Bill Invoice']] as const).map(([k, label]) => (
-            <button key={k} className={`rounded-lg px-3 py-1.5 font-medium ${fmt === k ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`} onClick={() => setFmt(k)}>{label}</button>
-          ))}
-        </div>
-        <p className="text-xs text-ink-400"><b>Download PDF</b> saves an A4 PDF file of the selected format — open it and print any time.</p>
+        <Link to={`/eway-invoices/${inv.id}`} className="text-sm font-medium text-gold-700 hover:underline">Open the E-way Bill Invoice for this invoice →</Link>
+        <p className="text-xs text-ink-400"><b>Download PDF</b> saves an A4 PDF file — open it and print any time.</p>
       </div>
-      {fmt === 'EWAY' && <EwbPanel inv={inv} />}
       <div className="card print-area overflow-x-auto bg-white p-4 print:overflow-visible">
-        <div>{fmt === 'CI' ? <ExportInvoiceSheet inv={inv} /> : <EwayInvoiceSheet inv={inv} />}</div>
+        <ExportInvoiceSheet inv={inv} />
       </div>
     </div>
   );
