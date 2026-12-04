@@ -5,7 +5,7 @@
  *         deduct customs samples etc. -> one click "Approve & add to stock".
  */
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Plus, Printer, Send, Trash2, XCircle } from 'lucide-react';
 import { supabase, rpc } from '../lib/supabase';
@@ -23,7 +23,8 @@ const REASONS = ['Customs sample', 'Damaged', 'Short shipped', 'Expired', 'Other
 export function IntakeList() {
   const { can } = useAuth();
   const nav = useNavigate();
-  const [status, setStatus] = useState('');
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState(params.get('status') ?? '');
   const { data = [], isLoading, error } = useQuery({
     queryKey: ['intakes', status],
     queryFn: async () => {

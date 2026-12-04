@@ -223,6 +223,66 @@ export function LowStockAlert() {
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// Export shipments (Stock Intake) — status summary for the home page / dashboard
+// ---------------------------------------------------------------------------------------------
+const SHIP: Record<string, { label: string; color: 'gray' | 'gold' | 'green' | 'red'; tone: string }> = {
+  DRAFT: { label: 'Preparing', color: 'gray', tone: 'text-ink-700' },
+  SUBMITTED: { label: 'Sent / in transit', color: 'gold', tone: 'text-gold-700' },
+  APPROVED: { label: 'Received in Singapore', color: 'green', tone: 'text-emerald-700' },
+  REJECTED: { label: 'Sent back', color: 'red', tone: 'text-rose-700' },
+};
+export function ExportShipmentStatus() {
+  const { can } = useAuth();
+  const allowed = can('stock_intake');
+  const { data = [] } = useQuery({
+    queryKey: ['intakes', 'home'],
+    enabled: allowed,
+    refetchInterval: 60_000,
+    queryFn: async () => ((await supabase.from('stock_intakes')
+      .select('id, intake_no, status, ready_date, shipment_ref, origin, container_no, arrival_date, submitted_at, approved_at, lines:stock_intake_lines(qty)')
+      .order('id', { ascending: false }).limit(200)).data ?? []) as Row[],
+  });
+  if (!allowed) return null;
+  const count = (st: string) => data.filter((r) => r.status === st).length;
+  const recent = data.slice(0, 5);
+  return (
+    <div className="card p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="text-sm font-semibold text-ink-900">Export shipments → Singapore</div>
+        <Link to="/intake" className="text-xs font-medium text-gold-700 hover:underline">All shipments →</Link>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {(['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED'] as const).map((st) => (
+          <Link key={st} to={`/intake?status=${st}`} className="rounded-xl bg-ink-50 p-3 hover:bg-ink-100">
+            <div className={`text-2xl font-semibold ${SHIP[st].tone}`}>{count(st)}</div>
+            <div className="text-xs text-ink-500">{SHIP[st].label}</div>
+          </Link>
+        ))}
+      </div>
+      {recent.length > 0 && (
+        <table className="table mt-4">
+          <thead><tr><th>Shipment</th><th>Ready / sent</th><th>Container</th><th className="num">Items</th><th>Status</th></tr></thead>
+          <tbody>
+            {recent.map((r) => (
+              <tr key={r.id}>
+                <td><Link to={`/intake/${r.id}`} className="font-medium text-ink-900 hover:underline">{r.intake_no}</Link>{r.shipment_ref && <span className="text-xs text-ink-400"> · {r.shipment_ref}</span>}</td>
+                <td>{dateFmt(r.ready_date)}{r.origin && <span className="text-xs text-ink-400"> · {r.origin}</span>}</td>
+                <td>{r.container_no || '—'}</td>
+                <td className="num">{(r.lines as Row[] | null)?.length ?? 0}</td>
+                <td>
+                  <Badge color={SHIP[r.status]?.color ?? 'gray'}>{SHIP[r.status]?.label ?? r.status}</Badge>
+                  {r.status === 'APPROVED' && r.arrival_date && <div className="text-[11px] text-ink-400">arrived {dateFmt(r.arrival_date)}</div>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 /** Home page for exporter / warehouse staff. */
 export function IndiaHome() {
   const { profile } = useAuth();
@@ -233,6 +293,7 @@ export function IndiaHome() {
     <div className="mx-auto max-w-6xl space-y-5">
       <PageHeader title={`Welcome${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`} subtitle={`India warehouse · ${dateFmt(new Date())}`} />
       <LowStockAlert />
+      <ExportShipmentStatus />
       <div className="grid gap-4 md:grid-cols-3">
         {(['GOODS', 'STICKER', 'COVER'] as Category[]).map((c) => {
           const list = sum(c);
