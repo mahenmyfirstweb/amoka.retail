@@ -37,7 +37,7 @@ const invalidateAll = (qc: ReturnType<typeof useQueryClient>) => {
 
 function ItemSelect({ items, value, onChange }: { items: Row[]; value: number | ''; onChange: (id: number | '') => void }) {
   return (
-    <select className="input min-w-56 py-1.5" value={value} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}>
+    <select className="input w-full py-1.5" value={value} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}>
       <option value="">Select item…</option>
       {([['GOODS', 'Goods'], ['STICKER', 'Stickers'], ['COVER', 'Packing covers']] as const).map(([c, label]) => {
         const list = items.filter((i) => (i.category ?? 'GOODS') === c && (i.is_active || i.id === value));
@@ -195,8 +195,12 @@ export function IndiaPurchaseNew() {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="table">
-              <thead><tr><th>#</th><th>Item</th><th className="num">Qty</th><th className="num">Rate / unit (₹, excl. GST)</th><th className="num">Total value</th><th className="num">GST %</th><th className="num">GST amount</th><th className="num">Total</th><th /></tr></thead>
+            <table className="table min-w-[1000px] table-fixed">
+              <colgroup>
+                <col style={{ width: 40 }} /><col /><col style={{ width: 150 }} /><col style={{ width: 130 }} /><col style={{ width: 140 }} />
+                <col style={{ width: 80 }} /><col style={{ width: 130 }} /><col style={{ width: 130 }} /><col style={{ width: 44 }} />
+              </colgroup>
+              <thead><tr><th>#</th><th>Item</th><th className="num">Qty</th><th className="num">Rate / unit (₹)</th><th className="num">Total value (₹)</th><th className="num">GST %</th><th className="num">GST amount</th><th className="num">Total (₹)</th><th /></tr></thead>
               <tbody>
                 {lines.map((l, i) => {
                   const it = items.find((x) => x.id === l.item_id);
@@ -205,18 +209,18 @@ export function IndiaPurchaseNew() {
                     <tr key={i}>
                       <td className="text-ink-400">{i + 1}</td>
                       <td className="px-1 py-1"><ItemSelect items={items} value={l.item_id} onChange={(id) => { const x = items.find((y) => y.id === id); setLine(i, { item_id: id, gst_rate: x ? String(Number(x.gst_rate)) : l.gst_rate }); }} /></td>
-                      <td className="px-1 py-1"><div className="flex items-center gap-1"><input className="input num w-24 py-1.5" inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /><span className="w-8 text-xs text-ink-400">{it?.unit}</span></div></td>
-                      <td className="px-1 py-1"><input className="input num w-28 py-1.5" inputMode="decimal" value={l.rate} placeholder={l.valueTyped && n(l.qty) ? (n(l.value) / n(l.qty)).toFixed(2) : 'optional'} onChange={(e) => setLine(i, { rate: e.target.value, valueTyped: false })} /></td>
-                      <td className="px-1 py-1"><input className="input num w-28 py-1.5" inputMode="decimal" placeholder="total" value={l.valueTyped ? l.value : c.value ? String(c.value) : ''} onChange={(e) => setLine(i, { value: e.target.value, valueTyped: e.target.value !== '' })} /></td>
-                      <td className="px-1 py-1"><input className="input num w-16 py-1.5" inputMode="decimal" value={l.gst_rate} onChange={(e) => setLine(i, { gst_rate: e.target.value, gstTyped: false })} /></td>
-                      <td className="px-1 py-1"><input className="input num w-28 py-1.5" inputMode="decimal" value={l.gstTyped ? l.gst_amount : c.gst ? String(c.gst) : ''} onChange={(e) => setLine(i, { gst_amount: e.target.value, gstTyped: e.target.value !== '' })} /></td>
-                      <td className="num font-medium">{c.total ? inr(c.total) : ''}</td>
+                      <td className="px-1 py-1"><div className="flex items-center gap-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /><span className="w-8 shrink-0 text-xs text-ink-400">{it?.unit}</span></div></td>
+                      <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l.rate} placeholder={l.valueTyped && n(l.qty) ? (n(l.value) / n(l.qty)).toFixed(2) : 'optional'} onChange={(e) => setLine(i, { rate: e.target.value, valueTyped: false })} /></td>
+                      <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" placeholder="total" value={l.valueTyped ? l.value : c.value ? String(c.value) : ''} onChange={(e) => setLine(i, { value: e.target.value, valueTyped: e.target.value !== '' })} /></td>
+                      <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l.gst_rate} onChange={(e) => setLine(i, { gst_rate: e.target.value, gstTyped: false })} /></td>
+                      <td className="px-1 py-1"><input className="input num w-full py-1.5" inputMode="decimal" value={l.gstTyped ? l.gst_amount : c.gst ? String(c.gst) : ''} onChange={(e) => setLine(i, { gst_amount: e.target.value, gstTyped: e.target.value !== '' })} /></td>
+                      <td className="num font-medium whitespace-nowrap">{c.total ? inr(c.total) : ''}</td>
                       <td><button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankP()]))}><Trash2 size={15} /></button></td>
                     </tr>
                   );
                 })}
               </tbody>
-              <tfoot><tr className="font-semibold"><td colSpan={4} className="text-right">Total</td><td className="num">{inr(tot.v)}</td><td /><td className="num">{inr(tot.g)}</td><td className="num">{inr(tot.t)}</td><td /></tr></tfoot>
+              <tfoot><tr className="font-semibold"><td colSpan={4} className="text-right">Total</td><td className="num whitespace-nowrap">{inr(tot.v)}</td><td /><td className="num whitespace-nowrap">{inr(tot.g)}</td><td className="num whitespace-nowrap">{inr(tot.t)}</td><td /></tr></tfoot>
             </table>
           </div>
         </div>
@@ -357,7 +361,8 @@ export function IndiaReleaseNew() {
             <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, blankR()])}><Plus size={14} /> Row</button>
           </div>
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table min-w-[800px] table-fixed">
+              <colgroup><col style={{ width: 40 }} /><col /><col style={{ width: 150 }} /><col style={{ width: 170 }} /><col style={{ width: 260 }} /><col style={{ width: 44 }} /></colgroup>
               <thead><tr><th>#</th><th>Item</th><th className="num">Available</th><th className="num">Qty to release</th><th>Remarks</th><th /></tr></thead>
               <tbody>
                 {lines.map((l, i) => {
@@ -369,8 +374,8 @@ export function IndiaReleaseNew() {
                       <td className="text-ink-400">{i + 1}</td>
                       <td className="px-1 py-1"><ItemSelect items={items} value={l.item_id} onChange={(id) => setLine(i, { item_id: id })} /></td>
                       <td className={`num ${a !== null && a <= 0 ? 'text-rose-600' : 'text-ink-600'}`}>{a === null ? '' : `${qty(a)} ${it?.unit ?? ''}`}</td>
-                      <td className="px-1 py-1"><div className="flex items-center justify-end gap-1"><input className={`input num w-28 py-1.5 ${bad ? 'border-rose-400 text-rose-700' : ''}`} inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /><span className="w-8 text-xs text-ink-400">{it?.unit}</span></div></td>
-                      <td className="px-1 py-1"><input className="input py-1.5" value={l.remarks} onChange={(e) => setLine(i, { remarks: e.target.value })} /></td>
+                      <td className="px-1 py-1"><div className="flex items-center justify-end gap-1"><input className={`input num w-full py-1.5 ${bad ? 'border-rose-400 text-rose-700' : ''}`} inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /><span className="w-8 shrink-0 text-xs text-ink-400">{it?.unit}</span></div></td>
+                      <td className="px-1 py-1"><input className="input w-full py-1.5" value={l.remarks} onChange={(e) => setLine(i, { remarks: e.target.value })} /></td>
                       <td><button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [blankR()]))}><Trash2 size={15} /></button></td>
                     </tr>
                   );
