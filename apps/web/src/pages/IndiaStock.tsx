@@ -22,7 +22,7 @@ const n = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0
 function useItems() {
   return useQuery({
     queryKey: ['india-items'],
-    queryFn: async () => ((await supabase.from('india_items').select('id, code, name, unit, hsn, gst_rate, min_stock, is_active').order('name')).data ?? []) as Row[],
+    queryFn: async () => ((await supabase.from('india_items').select('id, code, name, unit, hsn, gst_rate, min_stock, is_active, category, size, for_product').order('name')).data ?? []) as Row[],
   });
 }
 function useBalance(asOf: string) {
@@ -39,7 +39,10 @@ function ItemSelect({ items, value, onChange }: { items: Row[]; value: number | 
   return (
     <select className="input min-w-56 py-1.5" value={value} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}>
       <option value="">Select item…</option>
-      {items.filter((i) => i.is_active || i.id === value).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}
+      {([['GOODS', 'Goods'], ['STICKER', 'Stickers'], ['COVER', 'Packing covers']] as const).map(([c, label]) => {
+        const list = items.filter((i) => (i.category ?? 'GOODS') === c && (i.is_active || i.id === value));
+        return list.length ? <optgroup key={c} label={label}>{list.map((i) => <option key={i.id} value={i.id}>{i.name}{i.size ? ` · ${i.size}` : ''} ({i.unit})</option>)}</optgroup> : null;
+      })}
     </select>
   );
 }
@@ -130,8 +133,8 @@ export function IndiaPurchaseList() {
   );
 }
 
-interface PLine { item_id: number | ''; qty: string; rate: string; gst_rate: string; gst_amount: string; gstTyped: boolean }
-const blankP = (): PLine => ({ item_id: '', qty: '', rate: '', gst_rate: '', gst_amount: '', gstTyped: false });
+interface PLine { item_id: number | ''; qty: string; rate: string; value: string; valueTyped: boolean; gst_rate: string; gst_amount: string; gstTyped: boolean }
+const blankP = (): PLine => ({ item_id: '', qty: '', rate: '', value: '', valueTyped: false, gst_rate: '', gst_amount: '', gstTyped: false });
 
 export function IndiaPurchaseNew() {
   const nav = useNavigate();
@@ -144,7 +147,8 @@ export function IndiaPurchaseNew() {
   const [saving, setSaving] = useState(false);
 
   const calc = (l: PLine) => {
-    const value = round2(n(l.qty) * n(l.rate));
+    // Price is optional: per unit (rate) or the total (value)
+    const value = l.valueTyped ? round2(n(l.value)) : round2(n(l.qty) * n(l.rate));
     const gst = l.gstTyped ? round2(n(l.gst_amount)) : round2((value * n(l.gst_rate)) / 100);
     return { value, gst, total: round2(value + gst) };
   };
@@ -158,7 +162,7 @@ export function IndiaPurchaseNew() {
     setSaving(true);
     try {
       const r = await rpc<Row>('india_save_purchase', {
-        p: { ...h, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), rate: n(l.rate), gst_rate: n(l.gst_rate), gst_amount: l.gstTyped ? n(l.gst_amount) : '' })) },
+        p: { ...h, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), rate: l.valueTyped ? '' : n(l.rate), value: l.valueTyped ? n(l.value) : '', gst_rate: n(l.gst_rate), gst_amount: l.gstTyped ? n(l.gst_amount) : '' })) },
       });
       invalidateAll(qc);
       toast('ok', `Purchase ${r.doc_no} saved`);
@@ -184,15 +188,15 @@ export function IndiaPurchaseNew() {
         </div>
         <div className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-ink-100 px-4 py-3 text-sm">
-            <span className="text-ink-500">Rate and value are <b>without GST</b>. GST is worked out from the GST % — or type the GST amount from the bill.</span>
+            <span className="text-ink-500">Price is optional — enter the rate per unit <b>or</b> the total value, both <b>without GST</b>. GST is worked out from the GST % — or type the GST amount from the bill.</span>
             <div className="flex gap-2">
-              <Link to="/m/india_items" className="btn-secondary btn-sm">Items list</Link>
+              <Link to="/india/items/goods" className="btn-secondary btn-sm">Items</Link><Link to="/india/items/stickers" className="btn-secondary btn-sm">Stickers</Link><Link to="/india/items/covers" className="btn-secondary btn-sm">Covers</Link>
               <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, blankP()])}><Plus size={14} /> Row</button>
             </div>
           </div>
           <div className="overflow-x-auto">
             <table className="table">
-              <thead><tr><th>#</th><th>Item</th><th className="num">Qty</th><th className="num">Rate (₹, excl. GST)</th><th className="num">Value</th><th className="num">GST %</th><th className="num">GST amount</th><th className="num">Total</th><th /></tr></thead>
+              <thead><tr><th>#</th><th>Item</th><th className="num">Qty</th><th className="num">Rate / unit (₹, excl. GST)</th><th className="num">Total value</th><th className="num">GST %</th><th className="num">GST amount</th><th className="num">Total</th><th /></tr></thead>
               <tbody>
                 {lines.map((l, i) => {
                   const it = items.find((x) => x.id === l.item_id);
@@ -202,8 +206,8 @@ export function IndiaPurchaseNew() {
                       <td className="text-ink-400">{i + 1}</td>
                       <td className="px-1 py-1"><ItemSelect items={items} value={l.item_id} onChange={(id) => { const x = items.find((y) => y.id === id); setLine(i, { item_id: id, gst_rate: x ? String(Number(x.gst_rate)) : l.gst_rate }); }} /></td>
                       <td className="px-1 py-1"><div className="flex items-center gap-1"><input className="input num w-24 py-1.5" inputMode="decimal" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /><span className="w-8 text-xs text-ink-400">{it?.unit}</span></div></td>
-                      <td className="px-1 py-1"><input className="input num w-28 py-1.5" inputMode="decimal" value={l.rate} onChange={(e) => setLine(i, { rate: e.target.value })} /></td>
-                      <td className="num">{c.value ? inr(c.value) : ''}</td>
+                      <td className="px-1 py-1"><input className="input num w-28 py-1.5" inputMode="decimal" value={l.rate} placeholder={l.valueTyped && n(l.qty) ? (n(l.value) / n(l.qty)).toFixed(2) : 'optional'} onChange={(e) => setLine(i, { rate: e.target.value, valueTyped: false })} /></td>
+                      <td className="px-1 py-1"><input className="input num w-28 py-1.5" inputMode="decimal" placeholder="total" value={l.valueTyped ? l.value : c.value ? String(c.value) : ''} onChange={(e) => setLine(i, { value: e.target.value, valueTyped: e.target.value !== '' })} /></td>
                       <td className="px-1 py-1"><input className="input num w-16 py-1.5" inputMode="decimal" value={l.gst_rate} onChange={(e) => setLine(i, { gst_rate: e.target.value, gstTyped: false })} /></td>
                       <td className="px-1 py-1"><input className="input num w-28 py-1.5" inputMode="decimal" value={l.gstTyped ? l.gst_amount : c.gst ? String(c.gst) : ''} onChange={(e) => setLine(i, { gst_amount: e.target.value, gstTyped: e.target.value !== '' })} /></td>
                       <td className="num font-medium">{c.total ? inr(c.total) : ''}</td>
@@ -388,8 +392,10 @@ export function IndiaStockBalance() {
   const [asOf, setAsOf] = useState(isoDate());
   const [search, setSearch] = useState('');
   const [onlyStock, setOnlyStock] = useState(false);
+  const [onlyLow, setOnlyLow] = useState(false);
+  const [cat, setCat] = useState('');
   const { data = [], isLoading, error } = useBalance(asOf);
-  const rows = data.filter((r) => (!search || `${r.code} ${r.name}`.toLowerCase().includes(search.toLowerCase())) && (!onlyStock || Number(r.available) > 0));
+  const rows = data.filter((r) => (!search || `${r.code} ${r.name}`.toLowerCase().includes(search.toLowerCase())) && (!cat || (r.category ?? 'GOODS') === cat) && (!onlyLow || r.is_low) && (!onlyStock || Number(r.available) > 0));
   const totalValue = rows.reduce((s, r) => s + Number(r.value), 0);
   const today = asOf === isoDate();
   const sub = `${today ? 'Today' : asOf > isoDate() ? 'Planned for' : 'As of'} ${dateFmt(asOf)} · stock value ${inr(totalValue)} (excl. GST)`;
@@ -402,7 +408,8 @@ export function IndiaStockBalance() {
         </Field>
         <div className="w-64"><SearchInput value={search} onChange={setSearch} placeholder="Item…" /></div>
         <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" checked={onlyStock} onChange={(e) => setOnlyStock(e.target.checked)} /> Only items in stock</label>
-        <Link to="/m/india_items" className="btn-secondary ml-auto">Items list</Link>
+        <label className="flex items-center gap-2 pb-2.5 text-sm text-rose-700"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Only below minimum</label>
+        <Field label="Type"><select className="input" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All</option><option value="GOODS">Goods</option><option value="STICKER">Stickers</option><option value="COVER">Packing covers</option></select></Field>
       </div>
       <ErrorBox error={error} />
       <div className="card overflow-x-auto" data-report>
@@ -411,11 +418,11 @@ export function IndiaStockBalance() {
             <thead><tr><th>Code</th><th>Item</th><th>HSN</th><th className="num">Purchased</th><th className="num">Released</th><th className="num">Available</th><th className="num">Value (FIFO)</th><th>Last purchase</th><th>Last release</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => {
-                const low = Number(r.min_stock) > 0 && Number(r.available) <= Number(r.min_stock);
+                const low = !!r.is_low;
                 return (
-                  <tr key={r.item_id} className="cursor-pointer hover:bg-ink-50" onClick={() => nav(`/india/ledger?item=${r.item_id}`)}>
+                  <tr key={r.item_id} className={`cursor-pointer ${low ? 'bg-rose-50 hover:bg-rose-100' : 'hover:bg-ink-50'}`} onClick={() => nav(`/india/ledger?item=${r.item_id}`)}>
                     <td>{r.code}</td>
-                    <td className="font-medium text-ink-900">{r.name}</td>
+                    <td className={`font-medium ${low ? 'text-rose-700' : 'text-ink-900'}`}>{r.name}{(r.size || r.for_product) && <div className="text-xs font-normal text-ink-400">{[r.for_product, r.size].filter(Boolean).join(' · ')}</div>}</td>
                     <td>{r.hsn}</td>
                     <td className="num">{qty(r.purchased)} {r.unit}</td>
                     <td className="num">{qty(r.released)} {r.unit}</td>
@@ -423,7 +430,7 @@ export function IndiaStockBalance() {
                     <td className="num">{inr(r.value)}</td>
                     <td>{dateFmt(r.last_purchase)}</td>
                     <td>{dateFmt(r.last_release)}</td>
-                    <td>{low && <Badge color="red">Low</Badge>}</td>
+                    <td>{low && <Badge color="red">Low — order</Badge>}</td>
                   </tr>
                 );
               })}

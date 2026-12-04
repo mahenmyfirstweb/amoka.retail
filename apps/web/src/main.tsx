@@ -15,6 +15,7 @@ import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages
 import { EwbSettings } from './pages/EwayBill';
 import { EwayInvoiceEdit, EwayInvoiceList, EwayInvoiceView } from './pages/EwayInvoice';
 import { IndiaLedger, IndiaPurchaseList, IndiaPurchaseNew, IndiaReleaseList, IndiaReleaseNew, IndiaStockBalance } from './pages/IndiaStock';
+import { IndiaHome, IndiaItemsPage } from './pages/IndiaItems';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
 import DocView from './pages/docs/DocView';
@@ -55,10 +56,10 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1, staleTime: 10_000 } },
 });
 
-/** Exporters land on stock intake; everyone else on the dashboard. */
+/** Exporters land on the India warehouse home (low stock alerts); everyone else on the dashboard. */
 function HomeOrIntake() {
   const { profile } = useAuth();
-  return profile?.role === 'EXPORTER' ? <Navigate to="/intake" replace /> : <Dashboard />;
+  return profile?.role === 'EXPORTER' ? <IndiaHome /> : <Dashboard />;
 }
 
 function RequireAuth() {
@@ -104,6 +105,8 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="india/releases" element={<IndiaReleaseList />} />
                   <Route path="india/releases/new" element={<IndiaReleaseNew />} />
                   <Route path="india/ledger" element={<IndiaLedger />} />
+                  <Route path="india/items/:cat" element={<IndiaItemsPage />} />
+                  <Route path="india/home" element={<IndiaHome />} />
                   <Route path="intake/new" element={<IntakeEdit />} />
                   <Route path="intake/:id" element={<IntakeView />} />
                   <Route path="intake/:id/edit" element={<IntakeEdit />} />

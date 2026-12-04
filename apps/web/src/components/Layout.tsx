@@ -130,10 +130,12 @@ export const MENU: Group[] = [
     icon: <Warehouse size={17} />,
     items: [
       { to: '/india/stock', label: 'Stock Balance', need: 'india_stock' },
-      { to: '/india/purchases', label: 'Purchase Intake', need: 'india_stock' },
-      { to: '/india/releases', label: 'Release for Packing', need: 'india_stock' },
+      { to: '/india/purchases', label: 'Inward (Purchase)', need: 'india_stock' },
+      { to: '/india/releases', label: 'Outward (Release)', need: 'india_stock' },
       { to: '/india/ledger', label: 'Stock Ledger', need: 'india_stock' },
-      { to: '/m/india_items', label: 'Items', need: 'india_stock' },
+      { to: '/india/items/goods', label: 'Goods Items', need: 'india_stock' },
+      { to: '/india/items/stickers', label: 'Stickers', need: 'india_stock' },
+      { to: '/india/items/covers', label: 'Packing Covers', need: 'india_stock' },
     ],
   },
   {
