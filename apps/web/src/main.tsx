@@ -19,6 +19,8 @@ import { IndiaHome, IndiaItemsPage, OldStockPage } from './pages/IndiaItems';
 import { PackingRegister } from './pages/PackingRegister';
 import { GstDashboard, GstSettingsPage, Gstr1Page, Gstr2bPage, Gstr3bPage, PurchaseRegister, RefundPage, SalesRegister } from './pages/gst/GstReturns';
 import { IndiaSaleNew, IndiaSalesList } from './pages/gst/IndiaSales';
+import { SgAging, SgBalanceSheet, SgFinanceDashboard, SgJournals, SgLedger, SgProfitLoss, SgTrialBalance } from './pages/sg/SgReports';
+import { SgBankRec, SgBills, SgChart, SgCorporateTax, SgGstF5, SgSettingsPage } from './pages/sg/SgOps';
 import { BankBookPage, ExpensesPage, LedgersPage, PaymentsPage, ProfitLossPage } from './pages/gst/Money';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
@@ -130,6 +132,19 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="gst/refund" element={<RefundPage />} />
                   <Route path="gst/pl" element={<ProfitLossPage />} />
                   <Route path="gst/settings" element={<GstSettingsPage />} />
+                  <Route path="sg" element={<SgFinanceDashboard />} />
+                  <Route path="sg/bills" element={<SgBills />} />
+                  <Route path="sg/journals" element={<SgJournals />} />
+                  <Route path="sg/ledger" element={<SgLedger />} />
+                  <Route path="sg/trial-balance" element={<SgTrialBalance />} />
+                  <Route path="sg/pl" element={<SgProfitLoss />} />
+                  <Route path="sg/balance-sheet" element={<SgBalanceSheet />} />
+                  <Route path="sg/aging" element={<SgAging />} />
+                  <Route path="sg/bank-rec" element={<SgBankRec />} />
+                  <Route path="sg/gst-f5" element={<SgGstF5 />} />
+                  <Route path="sg/corporate-tax" element={<SgCorporateTax />} />
+                  <Route path="sg/accounts" element={<SgChart />} />
+                  <Route path="sg/settings" element={<SgSettingsPage />} />
                   <Route path="intake/new" element={<IntakeEdit />} />
                   <Route path="intake/:id" element={<IntakeView />} />
                   <Route path="intake/:id/edit" element={<IntakeEdit />} />

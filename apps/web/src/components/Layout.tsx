@@ -24,6 +24,7 @@ import {
   Warehouse,
   Wrench,
   X,
+  Landmark,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useLookup } from '../lib/data';
@@ -195,6 +196,27 @@ export const MENU: Group[] = [
       { to: '/gst/refund', label: 'Export Refund (RFD-01)', need: 'india_accounts' },
       { to: '/gst/pl', label: 'Profit & Loss', need: 'india_accounts' },
       { to: '/gst/settings', label: 'GST Settings', need: 'india_accounts' },
+    ],
+  },
+  {
+    label: 'Finance & GST (SG)',
+    region: 'SG',
+    icon: <Landmark size={17} />,
+    need: 'sg_accounts',
+    items: [
+      { to: '/sg', label: 'Finance Dashboard' },
+      { to: '/sg/bills', label: 'Bills & Import GST' },
+      { to: '/sg/journals', label: 'Journals' },
+      { to: '/sg/ledger', label: 'General Ledger' },
+      { to: '/sg/trial-balance', label: 'Trial Balance' },
+      { to: '/sg/pl', label: 'Profit & Loss' },
+      { to: '/sg/balance-sheet', label: 'Balance Sheet' },
+      { to: '/sg/aging', label: 'Debtors & Creditors Ageing' },
+      { to: '/sg/bank-rec', label: 'Bank Reconciliation' },
+      { to: '/sg/gst-f5', label: 'GST F5 (Quarterly)' },
+      { to: '/sg/corporate-tax', label: 'Corporate Tax (Yearly)' },
+      { to: '/sg/accounts', label: 'Chart of Accounts' },
+      { to: '/sg/settings', label: 'Finance Settings' },
     ],
   },
   {

@@ -272,7 +272,7 @@ export function Users() {
 }
 
 const AREAS: [string, string][] = [
-  ['web_portal', 'Can log in to web portal'], ['export_invoice', 'Export invoice & packing list'], ['india_stock', 'Product inventory (India)'], ['india_packing', 'Sticker & cover inventory'], ['india_accounts', 'India accounts & GST'], ['gst_lock', 'GST filing / period lock'], ['mobile_app', 'Can log in to salesman app'],
+  ['web_portal', 'Can log in to web portal'], ['export_invoice', 'Export invoice & packing list'], ['india_stock', 'Product inventory (India)'], ['india_packing', 'Sticker & cover inventory'], ['india_accounts', 'India accounts & GST'], ['sg_accounts', 'Singapore finance & GST (F5, corporate tax)'], ['gst_lock', 'GST filing / period lock'], ['mobile_app', 'Can log in to salesman app'],
   ['settings', 'Company settings'], ['users', 'Users & roles'], ['masters', 'General masters'], ['products', 'Products'],
   ['prices', 'Customer / supplier prices'], ['customers', 'Customers'], ['suppliers', 'Suppliers'], ['stock', 'Stock adjust / take / transfer'],
   ['pos', 'Web POS'], ['sales_quote', 'Sales quote'], ['sales_order', 'Sales order'], ['sales_invoice', 'Sales invoice'],
