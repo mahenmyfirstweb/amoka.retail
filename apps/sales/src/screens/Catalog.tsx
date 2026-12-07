@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
 import { supabase } from '../lib/supabase';
 import { LayoutGrid, List, PackageSearch, RefreshCw, Search, X } from 'lucide-react';
 import { stockAt, useStore, type Row } from '../lib/store';
@@ -17,8 +18,18 @@ export default function Catalog() {
     const t = setInterval(refreshStock, 120_000);
     return () => clearInterval(t);
   }, [refreshStock]);
-  const [cat, setCat] = useState<number | null>(null);
-  const [sub, setSub] = useState<number | null>(null);
+  // The chosen category is kept in the address (?cat=&sub=), so Refresh / reload / going back keeps the same page.
+  const [sp, setSp] = useSearchParams();
+  const cat = sp.get('cat') ? Number(sp.get('cat')) : null;
+  const sub = sp.get('sub') ? Number(sp.get('sub')) : null;
+  const go = (c: number | null, s: number | null) => {
+    const n = new URLSearchParams(sp);
+    if (c) n.set('cat', String(c)); else n.delete('cat');
+    if (s) n.set('sub', String(s)); else n.delete('sub');
+    setSp(n, { replace: true });
+  };
+  const setCat = (c: number | null) => go(c, null);
+  const setSub = (s: number | null) => go(cat, s);
   const [q, setQ] = useState('');
   const [view, setView] = useState<'grid' | 'list'>(() => (localStorage.getItem('amoka.sales.view') as 'grid' | 'list') ?? 'grid');
   const [detail, setDetail] = useState<Row | null>(null);
@@ -75,9 +86,9 @@ export default function Catalog() {
           {q && <button className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400" onClick={() => setQ('')}><X size={17} /></button>}
         </div>
         <div className="no-scrollbar -mx-3 flex gap-2.5 overflow-x-auto px-3 pb-1 pt-1">
-          <CatChip active={!cat} onClick={() => { setCat(null); setSub(null); }}>All · {products.length}</CatChip>
+          <CatChip active={!cat} onClick={() => setCat(null)}>All · {products.length}</CatChip>
           {mains.map((c) => (
-            <CatChip key={c.id} active={cat === c.id} onClick={() => { setCat(c.id); setSub(null); }}>
+            <CatChip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)}>
               {c.name} <span className="font-medium opacity-60">{counts.get(c.id) ?? 0}</span>
             </CatChip>
           ))}

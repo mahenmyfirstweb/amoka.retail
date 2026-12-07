@@ -92,7 +92,7 @@ export default function Cart() {
 
   return (
     <div className="pb-6">
-      <TopBar title="Cart" back="/catalog" right={cart.length > 0 && <button className="rounded-full p-2 active:bg-white/10" onClick={() => confirm('Remove all items?') && clearCart()}><Trash2 size={19} /></button>} />
+      <TopBar title="Cart" back right={cart.length > 0 && <button className="rounded-full p-2 active:bg-white/10" onClick={() => confirm('Remove all items?') && clearCart()}><Trash2 size={19} /></button>} />
       <CustomerBar />
       <div className="px-4 pt-3"><CompanyPicker /></div>
       {!cart.length ? (
