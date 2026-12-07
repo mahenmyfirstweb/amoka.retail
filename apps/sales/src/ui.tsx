@@ -94,18 +94,38 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
   );
 }
 
+/**
+ * Quantity box: the number can be cleared and retyped without removing the item.
+ * Only a real number above 0 changes the cart; leaving the box empty (or 0) puts the old quantity back.
+ * The item is removed only with the − button.
+ */
+function QtyInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      inputMode="decimal"
+      className="w-10 bg-transparent text-center text-sm font-semibold outline-none"
+      value={draft ?? String(value)}
+      onClick={(e) => e.stopPropagation()}
+      onFocus={(e) => { setDraft(String(value)); e.target.select(); }}
+      onChange={(e) => {
+        const t = e.target.value.replace(/[^0-9.]/g, '');
+        setDraft(t);
+        const n = Number(t);
+        if (t && n > 0) onChange(n);
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+    />
+  );
+}
+
 export function Stepper({ value, onChange, step = 1, size = 'md' }: { value: number; onChange: (v: number) => void; step?: number; size?: 'sm' | 'md' }) {
   const s = size === 'sm' ? 'h-8 w-8' : 'h-10 w-10';
   return (
     <div className="flex items-center rounded-full bg-ink-900 text-white shadow-sm">
       <button className={`${s} flex items-center justify-center rounded-full text-lg active:bg-white/10`} onClick={(e) => { e.stopPropagation(); onChange(Math.max(0, value - step)); }}>−</button>
-      <input
-        inputMode="decimal"
-        className="w-10 bg-transparent text-center text-sm font-semibold outline-none"
-        value={value}
-        onClick={(e) => e.stopPropagation()}
-        onChange={(e) => onChange(Number(e.target.value.replace(/[^0-9.]/g, '')) || 0)}
-      />
+      <QtyInput value={value} onChange={onChange} />
       <button className={`${s} flex items-center justify-center rounded-full text-lg active:bg-white/10`} onClick={(e) => { e.stopPropagation(); onChange(value + step); }}>+</button>
     </div>
   );
