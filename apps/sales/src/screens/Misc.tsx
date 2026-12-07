@@ -141,7 +141,7 @@ export function More() {
         </Section>
 
         <Section title="Data">
-          <Item icon={<RefreshCw size={18} className={syncing ? 'animate-spin' : ''} />} label="Refresh catalog & shops" sub={lastSync ? `Last: ${dateTimeFmt(lastSync)}` : undefined} onClick={() => refreshData().then(() => toast('ok', 'Updated')).catch((e) => toast('err', e.message))} />
+          <Item icon={<RefreshCw size={18} className={syncing ? 'animate-spin' : ''} />} label="Refresh catalog & shops" sub={lastSync ? `Last: ${dateTimeFmt(lastSync)}` : undefined} onClick={() => refreshData(true).then(() => toast('ok', 'Updated')).catch((e) => toast('err', e.message))} />
           <Item icon={<CloudUpload size={18} />} label="Send offline orders" sub={`${pending.length} waiting${online ? '' : ' · offline'}`} onClick={() => syncPending()} />
         </Section>
 
