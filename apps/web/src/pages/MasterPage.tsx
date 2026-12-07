@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CategorySelect } from '../components/CategorySelect';
 import { useParams } from 'react-router';
 import { Pencil, Plus } from 'lucide-react';
 import { like, useLookup, useSave, useTable, type Row } from '../lib/data';
@@ -300,7 +301,9 @@ export function RecordForm({ fields, value, onChange, selfId }: { fields: FieldD
             );
             break;
           case 'lookup':
-            input = <LookupSelect table={f.table!} value={v} onChange={(x) => set(f.key, x)} exclude={selfId} />;
+            input = f.table === 'categories' && f.key !== 'parent_id'
+              ? <CategorySelect allLabel="—" value={v as number} onChange={(x) => set(f.key, x ? Number(x) : null)} />
+              : <LookupSelect table={f.table!} value={v} onChange={(x) => set(f.key, x)} exclude={selfId} />;
             break;
           case 'salesman':
             input = <SalesmanSelect value={v} onChange={(x) => set(f.key, x)} />;

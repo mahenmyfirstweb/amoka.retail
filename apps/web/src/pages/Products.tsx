@@ -12,6 +12,7 @@ import { ProductPicker } from '../components/Pickers';
 import { QtyCells, perCarton } from '../components/CartonQty';
 import { RecordForm } from './MasterPage';
 import { ProductImages } from '../components/ProductImages';
+import { CategorySelect, useCategories } from '../components/CategorySelect';
 
 const PAGE = 50;
 
@@ -116,15 +117,15 @@ export default function Products() {
   const [categoryId, setCategoryId] = useState('');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Row | null>(null);
-  const { data: categories } = useLookup('categories');
+  const { path: catPath, withSubs } = useCategories();
   const save = useSave('products');
 
   const list = useTable('products', {
     select: '*, category:categories(name), uom:uoms(code), stocks(qty)',
-    key: [search, categoryId, page],
+    key: [search, categoryId, page, withSubs(Number(categoryId)).length],
     build: (q) => {
       if (search) q = q.or(`code.ilike.${like(search)},name.ilike.${like(search)},barcode.eq.${search.replace(/[,()]/g, '')}`);
-      if (categoryId) q = q.eq('category_id', Number(categoryId));
+      if (categoryId) q = q.in('category_id', withSubs(Number(categoryId)));
       return q.order('name').range((page - 1) * PAGE, page * PAGE - 1);
     },
   });
@@ -169,10 +170,7 @@ export default function Products() {
       <div className="card overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-ink-100 p-3">
           <div className="w-72"><SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Code, name or barcode…" /></div>
-          <select className="input w-56" value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }}>
-            <option value="">All categories</option>
-            {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <CategorySelect className="input w-64" value={categoryId} onChange={(v) => { setCategoryId(v); setPage(1); }} />
         </div>
         {list.isLoading ? <Loading /> : list.error ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.items.length ? <Empty /> : (
           <div className="overflow-x-auto">
@@ -210,7 +208,7 @@ export default function Products() {
                         {!p.is_active && <span className="ml-2"><Badge>Inactive</Badge></span>}
                         {p.barcode && <div className="text-xs text-ink-400">{p.barcode}</div>}
                       </td>
-                      <td>{p.category?.name}</td>
+                      <td className="whitespace-nowrap">{catPath(p.category_id)}</td>
                       <td>{p.uom?.code}</td>
                       <td className="num">{money(p.cost_price)}</td>
                       <td className="num font-medium">{money(p.sell_price)}</td>
@@ -259,17 +257,17 @@ export default function Products() {
 
 export function ProductStock() {
   const { data: locations } = useLookup('locations');
-  const { data: categories } = useLookup('categories');
+  const { withSubs } = useCategories();
   const [categoryId, setCategoryId] = useState('');
   const [locationId, setLocationId] = useState('');
   const [search, setSearch] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
   const list = useTable('products', {
     select: 'id, code, name, cost_price, sell_price, min_stock, category:categories(name), uom:uoms(code), stocks(qty, location_id)',
-    key: [search, categoryId],
+    key: [search, categoryId, withSubs(Number(categoryId)).length],
     build: (q) => {
       q = q.eq('track_stock', true).eq('is_active', true);
-      if (categoryId) q = q.eq('category_id', Number(categoryId));
+      if (categoryId) q = q.in('category_id', withSubs(Number(categoryId)));
       if (search) q = q.or(`code.ilike.${like(search)},name.ilike.${like(search)}`);
       return q.order('name').limit(2000);
     },
@@ -290,10 +288,7 @@ export function ProductStock() {
       <div className="card overflow-hidden" data-report>
         <div className="no-print flex flex-wrap items-center gap-2 border-b border-ink-100 p-3">
           <div className="w-72"><SearchInput value={search} onChange={setSearch} /></div>
-          <select className="input w-52" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">All categories</option>
-            {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <CategorySelect className="input w-56" value={categoryId} onChange={setCategoryId} />
           <select className="input w-52" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
             <option value="">All locations</option>
             {locations?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
