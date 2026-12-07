@@ -4,10 +4,13 @@ import { supabase } from '../lib/supabase';
 import { LayoutGrid, List, PackageSearch, RefreshCw, Search, X } from 'lucide-react';
 import { stockAt, useStore, type Row } from '../lib/store';
 import { price, qtyFmt } from '../lib/format';
-import { Empty, ProductImage, Sheet, Stepper, TopBar } from '../ui';
+import { CustomerBar, ShopPicker, Empty, ProductImage, Sheet, Stepper, TopBar } from '../ui';
 
 export default function Catalog() {
-  const { products, categories, priceFor, cartQty, addToCart, setQty, profile, refreshData, refreshStock, syncing } = useStore();
+  const { products, categories, priceFor, cartQty, addToCart: addNow, setQty, profile, refreshData, refreshStock, syncing, customer } = useStore();
+  // A product can only be added once the shop is chosen: the shop picker opens on the first add.
+  const [waiting, setWaiting] = useState<{ p: Row; qty?: number } | null>(null);
+  const addToCart = (p: Row, qty?: number) => (customer ? addNow(p, qty) : setWaiting({ p, qty }));
   // Always show fresh stock: on open and every 2 minutes.
   useEffect(() => {
     refreshStock();
@@ -63,6 +66,7 @@ export default function Catalog() {
           </div>
         }
       />
+      {customer && <CustomerBar />}
       <div className="sticky top-14 z-20 space-y-2 bg-ink-50/95 px-3 pb-2 pt-3 backdrop-blur">
         <div className="relative">
           <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-300" />
@@ -141,7 +145,8 @@ export default function Catalog() {
         </div>
       )}
 
-      <ProductSheet p={detail} onClose={() => setDetail(null)} />
+      <ProductSheet p={detail} onClose={() => setDetail(null)} onAdd={addToCart} />
+      <ShopPicker open={!!waiting} onClose={() => setWaiting(null)} onPicked={() => { if (waiting) addNow(waiting.p, waiting.qty); }} />
     </div>
   );
 }
@@ -161,8 +166,8 @@ function SubChip({ active, children, onClick }: { active: boolean; children: Rea
   );
 }
 
-function ProductSheet({ p, onClose }: { p: Row | null; onClose: () => void }) {
-  const { priceFor, cartQty, setQty, addToCart, profile, customer } = useStore();
+function ProductSheet({ p, onClose, onAdd: addToCart }: { p: Row | null; onClose: () => void; onAdd: (p: Row, qty?: number) => void }) {
+  const { priceFor, cartQty, setQty, profile, customer } = useStore();
   const [img, setImg] = useState(0);
   if (!p) return null;
   const qty = cartQty(p.id);

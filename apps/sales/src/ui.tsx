@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { AlertCircle, CheckCircle2, ChevronLeft, ClipboardList, FileDown, Home, LayoutGrid, Menu, MessageCircle, Printer, Search, ShoppingCart, Store as StoreIcon, WifiOff, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronLeft, ClipboardList, FileDown, Home, LayoutGrid, Menu, MessageCircle, Plus, Printer, Search, ShoppingCart, Store as StoreIcon, WifiOff, X } from 'lucide-react';
 import { useStore, type Row } from './lib/store';
+import { supabase } from './lib/supabase';
 import { price } from './lib/format';
 import { daysSince, overdueAge } from '../../../packages/shared/receipts';
 import { startTracking, stopTracking } from './lib/location';
@@ -354,18 +355,26 @@ export function CompanyPicker({ dark = false }: { dark?: boolean }) {
 }
 
 /** Shop list (all shops; the current one on top). */
-export function ShopPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { customers, customer, setCustomer, profile } = useStore();
+export function ShopPicker({ open, onClose, onPicked }: { open: boolean; onClose: () => void; onPicked?: (c: Row) => void }) {
+  const { customers, customer, setCustomer, profile, online, refreshData } = useStore();
   const [q, setQ] = useState('');
+  const [adding, setAdding] = useState(false);
   const t = q.trim().toLowerCase();
   const list = customers.filter((c) => !t || c.name.toLowerCase().includes(t) || c.code.toLowerCase().includes(t) || (c.phone ?? '').includes(t) || (c.area?.name ?? '').toLowerCase().includes(t)).slice(0, 300);
-  const choose = async (c: Row) => { await setCustomer(c); setQ(''); onClose(); };
+  // onPicked runs first (e.g. adds the product), then the shop is set, which prices the whole cart for that shop
+  const choose = async (c: Row) => { onPicked?.(c); setQ(''); onClose(); await setCustomer(c); };
+  if (adding) return <AddCustomer open onClose={() => setAdding(false)} onSaved={async (c) => { setAdding(false); await refreshData(true); choose(c); }} />;
   return (
     <Sheet open={open} onClose={onClose} title="Select the shop">
       <div className="relative mb-3">
         <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-300" />
-        <input className="input rounded-full py-2.5 pl-10" placeholder="Shop name, code, phone or area" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input rounded-full py-2.5 pl-10" placeholder="Search shop name, code, phone or area" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
       </div>
+      {online && (
+        <button className="mb-3 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gold-300 py-2.5 text-sm font-semibold text-gold-700 active:bg-gold-50" onClick={() => setAdding(true)}>
+          <Plus size={17} /> Add new customer
+        </button>
+      )}
       {customer && !t && (
         <button className="mb-2 w-full rounded-2xl bg-gold-50 p-3 text-left ring-1 ring-gold-200 active:scale-[0.99]" onClick={onClose}>
           <div className="text-xs text-gold-700">Continue with</div>
@@ -380,6 +389,47 @@ export function ShopPicker({ open, onClose }: { open: boolean; onClose: () => vo
           </button>
         ))}
         {!list.length && <div className="py-6 text-center text-sm text-ink-400">No shops found</div>}
+      </div>
+    </Sheet>
+  );
+}
+
+/** New retail shop form (shop list screen and the shop picker). */
+export function AddCustomer({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (c: Row) => void }) {
+  const toast = useToast();
+  const { profile } = useStore();
+  const [f, setF] = useState<Row>({});
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!f.name?.trim()) return toast('err', 'Enter the shop name');
+    setBusy(true);
+    const code = (f.code?.trim() || `C${Date.now().toString().slice(-6)}`).toUpperCase();
+    const { data, error } = await supabase
+      .from('customers')
+      .insert({ code, name: f.name.trim(), contact_person: f.contact_person || null, phone: f.phone || null, address: f.address || null, salesman_id: profile?.id })
+      .select()
+      .single();
+    setBusy(false);
+    if (error) return toast('err', error.message);
+    toast('ok', 'Shop added');
+    setF({});
+    onSaved(data);
+  }
+  const field = (k: string, label: string, type = 'text') => (
+    <label className="block"><span className="label">{label}</span>
+      {type === 'textarea'
+        ? <textarea className="input" rows={2} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+        : <input className="input" type={type} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
+    </label>
+  );
+  return (
+    <Sheet open={open} onClose={onClose} title="New retail shop" footer={<button className="btn-primary w-full" onClick={save} disabled={busy}>Save shop</button>}>
+      <div className="space-y-3">
+        {field('name', 'Shop name *')}
+        {field('contact_person', 'Contact person')}
+        {field('phone', 'Phone', 'tel')}
+        {field('address', 'Address', 'textarea')}
+        {field('code', 'Code (optional — auto if empty)')}
       </div>
     </Sheet>
   );

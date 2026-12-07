@@ -5,7 +5,7 @@ import { MapPin, MessageCircle, Phone, Plus, Search, Store as StoreIcon, UserRou
 import { useStore, type Row } from '../lib/store';
 import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, money } from '../lib/format';
-import { Empty, Sheet, TopBar, useToast } from '../ui';
+import { AddCustomer, Empty, Sheet, TopBar, useToast } from '../ui';
 
 export default function Customers() {
   const { customers, setCustomer, customer, profile, online, refreshData } = useStore();
@@ -63,7 +63,7 @@ export default function Customers() {
         </div>
       )}
       <CustomerInfo c={info} onClose={() => setInfo(null)} onChoose={choose} />
-      <AddCustomer open={adding} onClose={() => setAdding(false)} onSaved={async (c) => { setAdding(false); await refreshData(); choose(c); }} />
+      <AddCustomer open={adding} onClose={() => setAdding(false)} onSaved={async (c) => { setAdding(false); await refreshData(true); choose(c); }} />
     </div>
   );
 }
@@ -125,42 +125,3 @@ function CustomerInfo({ c, onClose, onChoose }: { c: Row | null; onClose: () => 
   );
 }
 
-function AddCustomer({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (c: Row) => void }) {
-  const toast = useToast();
-  const { profile } = useStore();
-  const [f, setF] = useState<Row>({});
-  const [busy, setBusy] = useState(false);
-  async function save() {
-    if (!f.name?.trim()) return toast('err', 'Enter the shop name');
-    setBusy(true);
-    const code = (f.code?.trim() || `C${Date.now().toString().slice(-6)}`).toUpperCase();
-    const { data, error } = await supabase
-      .from('customers')
-      .insert({ code, name: f.name.trim(), contact_person: f.contact_person || null, phone: f.phone || null, address: f.address || null, salesman_id: profile?.id })
-      .select()
-      .single();
-    setBusy(false);
-    if (error) return toast('err', error.message);
-    toast('ok', 'Shop added');
-    setF({});
-    onSaved(data);
-  }
-  const field = (k: string, label: string, type = 'text') => (
-    <label className="block"><span className="label">{label}</span>
-      {type === 'textarea'
-        ? <textarea className="input" rows={2} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-        : <input className="input" type={type} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
-    </label>
-  );
-  return (
-    <Sheet open={open} onClose={onClose} title="New retail shop" footer={<button className="btn-primary w-full" onClick={save} disabled={busy}>Save shop</button>}>
-      <div className="space-y-3">
-        {field('name', 'Shop name *')}
-        {field('contact_person', 'Contact person')}
-        {field('phone', 'Phone', 'tel')}
-        {field('address', 'Address', 'textarea')}
-        {field('code', 'Code (optional — auto if empty)')}
-      </div>
-    </Sheet>
-  );
-}

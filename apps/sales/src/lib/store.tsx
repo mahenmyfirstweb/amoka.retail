@@ -112,7 +112,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const settingsFor = useCallback((cid?: number | null) => (cid ? companySettings(baseSettings, companies.find((c) => c.id === cid)) : settings), [baseSettings, companies, settings]);
   const [syncing, setSyncing] = useState(false);
 
-  const [customer, setCustomerState] = useState<Row | null>(LS.get('customer', null));
+  // a shop is only kept together with a cart; an empty cart starts without a shop
+  const [customer, setCustomerState] = useState<Row | null>(LS.get<Row[]>('cart', []).length ? LS.get('customer', null) : null);
   const [special, setSpecial] = useState<Record<number, number>>(LS.get('special', {}));
   const [cart, setCart] = useState<CartLine[]>(LS.get('cart', []));
   const [pending, setPending] = useState<PendingOrder[]>(LS.get('pending', []));
@@ -281,7 +282,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const updateLine = useCallback((id: number, patch: Partial<CartLine>) => {
     setCart((cs) => cs.map((l) => (l.product_id === id ? { ...l, ...patch } : l)));
   }, []);
-  const clearCart = useCallback(() => setCart([]), []);
+  const clearCart = useCallback(() => { setCart([]); setCustomerState(null); LS.set('customer', null); }, []);
   const cartQty = useCallback((id: number) => cart.find((l) => l.product_id === id)?.qty ?? 0, [cart]);
 
   // ---------- offline queue ----------
