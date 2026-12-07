@@ -74,7 +74,7 @@ export default function Catalog() {
           <input className="input rounded-full py-2.5 pl-10" placeholder="Search products or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && <button className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400" onClick={() => setQ('')}><X size={17} /></button>}
         </div>
-        <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3">
+        <div className="no-scrollbar -mx-3 flex gap-2.5 overflow-x-auto px-3 pb-1 pt-1">
           <CatChip active={!cat} onClick={() => { setCat(null); setSub(null); }}>All · {products.length}</CatChip>
           {mains.map((c) => (
             <CatChip key={c.id} active={cat === c.id} onClick={() => { setCat(c.id); setSub(null); }}>
@@ -83,7 +83,7 @@ export default function Catalog() {
           ))}
         </div>
         {subs.length > 0 && (
-          <div className="no-scrollbar -mx-3 flex items-center gap-1.5 overflow-x-auto border-t border-ink-100 px-3 pt-2">
+          <div className="no-scrollbar -mx-3 !mt-3.5 flex items-center gap-2 overflow-x-auto border-t border-ink-200 px-3 pb-1 pt-3">
             <span className="shrink-0 pr-1 text-[10px] font-semibold uppercase tracking-wider text-ink-400">{mains.find((m) => m.id === cat)?.name} ›</span>
             <SubChip active={!sub} onClick={() => setSub(null)}>All</SubChip>
             {subs.map((s) => <SubChip key={s.id} active={sub === s.id} onClick={() => setSub(s.id)}>{s.name}</SubChip>)}
