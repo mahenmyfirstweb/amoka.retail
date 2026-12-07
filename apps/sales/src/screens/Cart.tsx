@@ -157,7 +157,7 @@ export default function Cart() {
             )}
             <div className="flex items-end justify-between border-t border-ink-100 pt-2">
               <span className="font-semibold">Total</span>
-              <span className="font-display text-2xl font-semibold tabular-nums">{price(totals.total)}</span>
+              <span className="text-2xl font-bold tracking-tight tabular-nums">{price(totals.total)}</span>
             </div>
           </div>
 

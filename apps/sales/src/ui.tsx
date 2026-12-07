@@ -306,7 +306,7 @@ export function OutstandingPanel({ status }: { status: Row | null | undefined })
       <div className={`flex items-end justify-between px-4 py-3 ${overdue ? 'bg-rose-600 text-white' : 'text-white'}`}>
         <div>
           <div className="text-[11px] uppercase tracking-wider opacity-80">Shop total outstanding</div>
-          <div className="font-display text-3xl font-semibold tabular-nums">{price(status.outstanding)}</div>
+          <div className="text-3xl font-bold tracking-tight tabular-nums">{price(status.outstanding)}</div>
         </div>
         {Number(status.credit_limit) > 0 && (
           <div className="text-right text-xs opacity-90">Limit {price(status.credit_limit)}<br />Available {price(status.available)}</div>

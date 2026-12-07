@@ -120,7 +120,7 @@ export function Receipt() {
         <div className="rounded-2xl bg-ink-900 p-5 text-white">
           <div className="text-sm text-ink-300">{customer?.name}</div>
           <div className="mt-1 text-xs uppercase tracking-wider text-gold-300">Total outstanding</div>
-          <div className="font-display text-3xl font-semibold tabular-nums">{settings?.currency} {money(Number(balance ?? totalDue))}</div>
+          <div className="text-3xl font-bold tracking-tight tabular-nums">{settings?.currency} {money(Number(balance ?? totalDue))}</div>
         </div>
 
         <div className="flex items-center justify-between px-1">
@@ -328,7 +328,7 @@ export function SalesReturn() {
 
         <div className="card flex items-center justify-between p-4">
           <span className="text-sm text-ink-500">Credit to shop</span>
-          <span className="font-display text-2xl font-semibold tabular-nums">{money(round2(total))}</span>
+          <span className="text-2xl font-bold tracking-tight tabular-nums">{money(round2(total))}</span>
         </div>
         <button className="btn-gold w-full py-4 text-base" disabled={busy || !active.length || !reason} onClick={save}>
           <Undo2 size={19} /> {busy ? 'Saving…' : 'Save sales return'}
@@ -427,7 +427,7 @@ export function Statement() {
 
         <div className="flex items-center justify-between rounded-2xl bg-ink-900 p-4 text-white">
           <span className="text-sm text-gold-300">Balance due</span>
-          <span className="font-display text-2xl font-semibold tabular-nums">{settings?.currency} {money(closing)}</span>
+          <span className="text-2xl font-bold tracking-tight tabular-nums">{settings?.currency} {money(closing)}</span>
         </div>
         <div className="grid grid-cols-3 gap-2">
           <button className="btn-primary" onClick={print}><Printer size={17} /> Print</button>

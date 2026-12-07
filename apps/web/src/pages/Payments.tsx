@@ -3,7 +3,7 @@ import { PrintPreview } from '../components/PrintPreview';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, FileDown, MessageCircle, Plus, Printer } from 'lucide-react';
+import { Ban, FileDown, MessageCircle, Pencil, Plus, Printer } from 'lucide-react';
 import { supabase, rpc } from '../lib/supabase';
 import { like, useBanks, usePaymodes, useSettings, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -80,6 +80,11 @@ export function PaymentList({ kind }: { kind: Kind }) {
 export function PaymentNew({ kind }: { kind: Kind }) {
   const c = CFG[kind];
   const [sp] = useSearchParams();
+  // /receipts/:id/edit — edit a saved receipt (needs the "Receipts – edit" permission)
+  const { id: editParam } = useParams();
+  const editId = kind === 'receipt' && editParam ? Number(editParam) : null;
+  const [orig, setOrig] = useState<Record<number, number>>({});
+  const [editNo, setEditNo] = useState('');
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -105,11 +110,24 @@ export function PaymentNew({ kind }: { kind: Kind }) {
     if (pid) supabase.from(c.partyTable).select('*').eq('id', Number(pid)).single().then(({ data }) => data && setParty(data));
   }, [sp, c]);
   useEffect(() => {
-    if (paymodes?.length && paymodeId === '') setPaymodeId(paymodes[0].id);
-  }, [paymodes, paymodeId]);
+    if (paymodes?.length && paymodeId === '' && !editId) setPaymodeId(paymodes[0].id);
+  }, [paymodes, paymodeId, editId]);
+  // Load the receipt being edited.
+  useEffect(() => {
+    if (!editId) return;
+    supabase.from('receipts').select('*, customer:customers(*), allocations:receipt_allocations(doc_id, amount)').eq('id', editId).single().then(({ data: r, error: e }) => {
+      if (e || !r) return setError(e?.message ?? 'Receipt not found');
+      if (r.status !== 'ACTIVE') return setError('This receipt is void and cannot be edited');
+      const a: Record<number, number> = {};
+      for (const x of r.allocations ?? []) a[x.doc_id] = round2((a[x.doc_id] ?? 0) + Number(x.amount));
+      setEditNo(r.receipt_no); setParty(r.customer); setPaymodeId(r.paymode_id ?? ''); setBankId(r.bank_id ?? '');
+      setAmount(Number(r.amount)); setDate(isoDate(new Date(r.receipt_date))); setReference(r.reference ?? '');
+      setChequeNo(r.cheque_no ?? ''); setChequeDate(r.cheque_date ?? ''); setNotes(r.notes ?? ''); setOrig(a); setAlloc(a);
+    });
+  }, [editId]);
 
   const { data: openDocs = [] } = useQuery({
-    queryKey: ['open-docs', kind, party?.id],
+    queryKey: ['open-docs', kind, party?.id, orig],
     enabled: !!party,
     queryFn: async () => {
       const { data } = await supabase
@@ -119,7 +137,8 @@ export function PaymentNew({ kind }: { kind: Kind }) {
         .eq(`${c.party}_id`, party!.id)
         .neq('status', 'VOID')
         .order('doc_date');
-      return (data ?? []).map((d) => ({ ...d, outstanding: round2(d.total - d.paid - d.credited) })).filter((d) => d.outstanding > 0.004);
+      // when editing, this receipt's own allocations count as still open
+      return (data ?? []).map((d) => ({ ...d, outstanding: round2(d.total - d.paid - d.credited + (orig[d.id] ?? 0)) })).filter((d) => d.outstanding > 0.004);
     },
   });
 
@@ -172,7 +191,7 @@ export function PaymentNew({ kind }: { kind: Kind }) {
         notes: notes || null,
         allocations: Object.entries(alloc).filter(([, v]) => v > 0).map(([doc_id, v]) => ({ doc_id: Number(doc_id), amount: v })),
       };
-      const r = await rpc<Row>(c.fn, { p });
+      const r = editId ? await rpc<Row>('update_receipt', { p_id: editId, p }) : await rpc<Row>(c.fn, { p });
       qc.invalidateQueries();
       toast('ok', `${r[c.no]} saved`);
       nav(`${c.base}/${r.id}`, { replace: true });
@@ -186,7 +205,7 @@ export function PaymentNew({ kind }: { kind: Kind }) {
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
-        title={`New ${c.singular}`}
+        title={editId ? `Edit ${c.singular} ${editNo}` : `New ${c.singular}`}
         back={c.base}
         actions={<><button className="btn-secondary" onClick={() => nav(-1)}>Cancel</button><button className="btn-primary" onClick={save} disabled={saving}>Save {c.singular}</button></>}
       />
@@ -194,7 +213,7 @@ export function PaymentNew({ kind }: { kind: Kind }) {
         <ErrorBox error={error} />
         <div className="card grid gap-4 p-5 md:grid-cols-4">
           <Field label={`${kind === 'receipt' ? 'Customer' : 'Supplier'} *`} className="md:col-span-2">
-            <PartyPicker table={c.partyTable} value={party} onChange={(p) => { setParty(p); setAlloc({}); }} />
+            {editId ? <div className="input bg-ink-50">{party?.name ?? '…'}</div> : <PartyPicker table={c.partyTable} value={party} onChange={(p) => { setParty(p); setAlloc({}); }} />}
           </Field>
           <Field label="Date"><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           <Field label="Paymode *">
@@ -259,6 +278,7 @@ export function PaymentNew({ kind }: { kind: Kind }) {
 export function PaymentView({ kind }: { kind: Kind }) {
   const c = CFG[kind];
   const { id } = useParams();
+  const nav = useNavigate();
   const toast = useToast();
   const { can } = useAuth();
   const { data: baseSettings } = useSettings();
@@ -318,7 +338,8 @@ export function PaymentView({ kind }: { kind: Kind }) {
           ) : (
             <button className="btn-primary" onClick={() => window.print()}><Printer size={15} /> Print</button>
           )}
-          {r.status !== 'VOID' && can('void_docs') && <button className="btn-ghost text-rose-600" onClick={doVoid}><Ban size={15} /> Void</button>}
+          {kind === 'receipt' && r.status !== 'VOID' && can('receipts_edit') && <button className="btn-secondary" onClick={() => nav(`${c.base}/${r.id}/edit`)}><Pencil size={15} /> Edit</button>}
+          {r.status !== 'VOID' && can(kind === 'receipt' ? 'receipts_delete' : 'void_docs') && <button className="btn-ghost text-rose-600" onClick={doVoid}><Ban size={15} /> {kind === 'receipt' ? 'Delete (void)' : 'Void'}</button>}
         </div>
       </div>
       <PrintPreview html={previewData ? receiptHtml80(previewData) : null} title={`Receipt ${previewData?.receipt.receipt_no ?? ""}`} onClose={() => setPreviewData(null)} onPrint={() => printReceipt80(previewData!)} onPdf={() => downloadReceiptPdf(previewData!)} onWhatsapp={() => whatsappReceipt(previewData!)} />

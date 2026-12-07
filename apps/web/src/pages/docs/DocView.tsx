@@ -102,6 +102,12 @@ export default function DocView({ kind }: { kind: DocKind }) {
   const t = def.types[doc.type];
   const outstanding = doc.total - doc.paid - doc.credited;
   const isOpen = doc.status === 'OPEN';
+  const isInvoice = kind === 'sales' && doc.type === 'INVOICE';
+  // Invoices: edit / delete by their own permission (Admin decides); other documents as before.
+  const canEdit = isInvoice
+    ? doc.status !== 'VOID' && can('sales_invoice_edit') && Number(doc.paid) === 0 && Number(doc.credited) === 0 && !doc.linked_purchase_id
+    : t.editable && isOpen && can(t.area);
+  const canVoid = doc.status !== 'VOID' && can(isInvoice ? 'sales_invoice_delete' : 'void_docs');
   const lines = [...doc.lines].sort((a: Row, b: Row) => a.line_no - b.line_no);
   const party = doc.party;
 
@@ -131,7 +137,7 @@ export default function DocView({ kind }: { kind: DocKind }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {t.editable && isOpen && can(t.area) && (
+          {canEdit && (
             <button className="btn-secondary" onClick={() => nav(`${def.base}/edit/${doc.id}`)}><Pencil size={15} /> Edit</button>
           )}
           {isOpen && t.convertTo.filter((c) => can(def.types[c].area)).map((c) => (
@@ -154,8 +160,8 @@ export default function DocView({ kind }: { kind: DocKind }) {
           ) : (
             <button className="btn-primary" onClick={() => window.print()}><Printer size={15} /> Print</button>
           )}
-          {doc.status !== 'VOID' && can('void_docs') && (
-            <button className="btn-ghost text-rose-600" onClick={() => setVoidOpen(true)}><Ban size={15} /> Void</button>
+          {canVoid && (
+            <button className="btn-ghost text-rose-600" onClick={() => setVoidOpen(true)}><Ban size={15} /> {isInvoice ? 'Delete (void)' : 'Void'}</button>
           )}
         </div>
       </div>

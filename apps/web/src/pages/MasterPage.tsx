@@ -6,7 +6,7 @@ import { like, useLookup, useSave, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { money } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Pager, SearchInput, useToast } from '../components/ui';
-import { supabase } from '../lib/supabase';
+import { rpc, supabase } from '../lib/supabase';
 import { STATES } from './gst/gstLib';
 import { useQuery } from '@tanstack/react-query';
 
@@ -36,6 +36,11 @@ interface MasterDef {
   columns: ColDef[];
   fields: FieldDef[];
   idKey?: string; // currencies use code as key
+  /** Separate permission to edit existing records (default: same as `area`). */
+  editArea?: string;
+  /** Delete through this function (p_id) when the user has `deleteArea`. */
+  deleteFn?: string;
+  deleteArea?: string;
   order?: string;
 }
 
@@ -163,6 +168,9 @@ export const MASTERS: Record<string, MasterDef> = {
     title: 'Customers',
     singular: 'Customer',
     area: 'customers',
+    editArea: 'customers_edit',
+    deleteArea: 'customers_delete',
+    deleteFn: 'delete_customer',
     select: '*, group:customer_groups(name), area:areas(name), salesman:profiles(full_name)',
     search: ['code', 'name', 'phone', 'email', 'created_by_name'],
     columns: [
@@ -370,7 +378,22 @@ export default function MasterPage() {
   });
 
   if (!def) return <ErrorBox error={`Unknown master: ${entity}`} />;
-  const editable = can(def.area);
+  const editable = can(def.area);                       // add
+  const canEdit = can(def.editArea ?? def.area);        // modify
+  const canDelete = !!def.deleteFn && can(def.deleteArea ?? def.area);
+
+  async function remove() {
+    if (!editing || !def.deleteFn) return;
+    if (!confirm(`Delete ${def.singular.toLowerCase()} "${editing.name ?? editing.code}"? This cannot be undone.`)) return;
+    try {
+      await rpc(def.deleteFn, { p_id: editing.id });
+      toast('ok', `${def.singular} deleted`);
+      setEditing(null);
+      list.refetch();
+    } catch (err) {
+      toast('err', (err as Error).message);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -438,14 +461,14 @@ export default function MasterPage() {
               </thead>
               <tbody>
                 {list.data.items.map((r) => (
-                  <tr key={r[idKey]} className="cursor-pointer" onClick={() => editable && setEditing({ ...r, __existing: true })}>
+                  <tr key={r[idKey]} className="cursor-pointer" onClick={() => (canEdit || canDelete) && setEditing({ ...r, __existing: true })}>
                     {def.columns.map((c) => (
                       <td key={c.key} className={c.num ? 'num' : c.key === 'code' ? 'font-medium text-ink-900' : ''}>
                         {c.render ? c.render(r) : r[c.key]}
                       </td>
                     ))}
                     <td>{r.is_active ? <Badge color="green">Active</Badge> : <Badge>Inactive</Badge>}</td>
-                    <td className="w-10 text-ink-300">{editable && <Pencil size={14} />}</td>
+                    <td className="w-10 text-ink-300">{canEdit && <Pencil size={14} />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -462,19 +485,22 @@ export default function MasterPage() {
         size={def.fields.length > 8 ? 'lg' : 'md'}
         footer={
           <>
+            {editing?.__existing && canDelete && <button className="btn-ghost mr-auto text-rose-600" onClick={remove}>Delete</button>}
             <button className="btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
-            <button className="btn-primary" form="master-form" disabled={save.isPending}>Save</button>
+            {(!editing?.__existing || canEdit) && <button className="btn-primary" form="master-form" disabled={save.isPending}>Save</button>}
           </>
         }
       >
         {editing && (
           <form id="master-form" onSubmit={submit}>
+            <fieldset disabled={!!editing.__existing && !canEdit}>
             <RecordForm
               fields={idKey !== 'id' && editing.__existing ? def.fields.map((f) => (f.key === idKey ? { ...f, type: 'text' } : f)) : def.fields}
               value={editing}
               onChange={setEditing}
               selfId={editing.id}
             />
+            </fieldset>
           </form>
         )}
       </Modal>

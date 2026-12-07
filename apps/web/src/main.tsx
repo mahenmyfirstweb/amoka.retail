@@ -170,6 +170,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="receipts" element={<PaymentList kind="receipt" />} />
                   <Route path="receipts/new" element={<PaymentNew kind="receipt" />} />
                   <Route path="receipts/:id" element={<PaymentView kind="receipt" />} />
+                  <Route path="receipts/:id/edit" element={<PaymentNew kind="receipt" />} />
                   <Route path="statement" element={<CustomerStatement />} />
 
                   <Route path="purchase/new/:type" element={<DocEditor kind="purchase" />} />

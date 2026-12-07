@@ -81,7 +81,7 @@ export default function Expenses() {
             <div className="text-[11px] uppercase tracking-[0.25em] text-gold-300">Claims for</div>
             <input type="month" className="rounded-lg bg-white/10 px-2 py-1 text-sm text-white" value={month} onChange={(e) => setMonth(e.target.value)} />
           </div>
-          <div className="mt-2 font-display text-3xl font-semibold tabular-nums">{price(claimable)}</div>
+          <div className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{price(claimable)}</div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
             <div className="rounded-xl bg-white/5 py-2"><div className="text-ink-400">Waiting</div><div className="font-semibold">{price(totals.SUBMITTED)}</div></div>
             <div className="rounded-xl bg-white/5 py-2"><div className="text-ink-400">Approved</div><div className="font-semibold">{price(totals.APPROVED)}</div></div>
