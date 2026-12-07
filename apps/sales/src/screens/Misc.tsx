@@ -41,17 +41,17 @@ export function Home() {
         <div className="mt-1 text-sm text-ink-400">{profile?.location?.name ?? 'No location set'}</div>
         <div className="mt-3"><CompanyPicker dark /></div>
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <Stat label="Today's sales" value={money(stats?.sales ?? 0)} />
-          <Stat label="Collected today" value={money(stats?.collected ?? 0)} />
-          <Stat label="Orders" value={String(stats?.orders ?? 0)} />
-          <Stat label="Invoices" value={String(stats?.invoices ?? 0)} />
+          <Stat label="Today's sales" value={money(stats?.sales ?? 0)} onClick={() => nav('/orders?day=today')} />
+          <Stat label="Collected today" value={money(stats?.collected ?? 0)} onClick={() => nav('/receipts')} />
+          <Stat label="Orders" value={String(stats?.orders ?? 0)} onClick={() => nav('/orders?type=ORDER&day=today')} />
+          <Stat label="Invoices" value={String(stats?.invoices ?? 0)} onClick={() => nav('/orders?type=INVOICE&day=today')} />
         </div>
       </div>
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
         <div className="grid grid-cols-2 gap-3 p-4">
-          <Tile icon={<StoreIcon size={22} />} title="Retail shops" sub={`${customers.length} shops`} onClick={() => nav('/customers')} />
           <Tile icon={<LayoutGrid size={22} />} title="Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />
           <Tile icon={<ClipboardList size={22} />} title="My orders" sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
+          <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />
           <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />
           <Tile icon={<Undo2 size={22} />} title="Sales return" sub="Expired / damaged goods" onClick={() => nav('/pick/return')} />
           <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />
@@ -67,8 +67,8 @@ export function Home() {
   );
 }
 
-const Stat = ({ label, value }: { label: string; value: string }) => (
-  <div className="rounded-2xl bg-white/5 p-3 ring-1 ring-white/10"><div className="text-[11px] text-ink-400">{label}</div><div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div></div>
+const Stat = ({ label, value, onClick }: { label: string; value: string; onClick?: () => void }) => (
+  <button onClick={onClick} className="rounded-2xl bg-white/5 p-3 text-left ring-1 ring-white/10 active:bg-white/10"><div className="flex items-center justify-between text-[11px] text-ink-400">{label}{onClick && <span className="text-gold-300">›</span>}</div><div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div></button>
 );
 const Tile = ({ icon, title, sub, onClick }: { icon: React.ReactNode; title: string; sub: string; onClick: () => void }) => (
   <button onClick={onClick} className="card flex flex-col items-start gap-3 p-4 text-left active:scale-[0.98]">

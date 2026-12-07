@@ -23,15 +23,23 @@ function statusOf(d: Row) {
 }
 
 export default function Orders() {
-  const { pending, syncPending, online } = useStore();
+  const { pending, syncPending, online, profile } = useStore();
   const nav = useNavigate();
-  const [type, setType] = useState('');
+  // ?type=INVOICE&day=today (from the home screen figures)
+  const [sp] = useSearchParams();
+  const [type, setType] = useState(sp.get('type') ?? '');
+  const [todayOnly, setTodayOnly] = useState(sp.get('day') === 'today');
   const { data = [], isLoading, refetch, isFetching } = useQuery({
-    queryKey: ['my-docs', type],
+    queryKey: ['my-docs', type, todayOnly],
     enabled: online,
     queryFn: async () => {
       let q = supabase.from('sales_docs').select('id, doc_no, type, status, doc_date, total, paid, credited, customer:customers(name)').order('id', { ascending: false }).limit(150);
       if (type) q = q.eq('type', type);
+      if (todayOnly) {
+        const start = new Date(); start.setHours(0, 0, 0, 0);
+        q = q.gte('doc_date', start.toISOString()).neq('status', 'VOID');
+        if (profile?.id) q = q.eq('user_id', profile.id);
+      }
       return (await q).data ?? [];
     },
   });
@@ -40,6 +48,7 @@ export default function Orders() {
     <div>
       <TopBar title="My orders" right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => refetch()}><RefreshCw size={19} className={isFetching ? 'animate-spin' : ''} /></button>} />
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pt-3">
+        <button className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${todayOnly ? 'bg-gold-400 text-ink-950' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setTodayOnly(!todayOnly)}>Today{todayOnly ? ' ✕' : ''}</button>
         {[['', 'All'], ['ORDER', 'Orders'], ['INVOICE', 'Invoices'], ['RETURN', 'Returns'], ['QUOTE', 'Quotes']].map(([k, l]) => (
           <button key={k} className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${type === k ? 'bg-ink-900 text-white' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setType(k)}>{l}</button>
         ))}
@@ -62,7 +71,7 @@ export default function Orders() {
 
       {!online ? <Empty icon={<ClipboardList size={44} />} title="Offline">Order history appears when you are back online.</Empty>
         : isLoading ? <div className="p-6 text-center text-sm text-ink-400">Loading…</div>
-        : !data.length ? <Empty icon={<ClipboardList size={44} />} title="No orders yet" />
+        : !data.length ? <Empty icon={<ClipboardList size={44} />} title={todayOnly ? 'Nothing created today' : 'No orders yet'} />
         : (
           <div className="mt-3 divide-y divide-ink-100 bg-white">
             {data.map((d: Row) => {
