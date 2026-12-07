@@ -55,6 +55,7 @@ export default function Catalog() {
     <div className="pb-4">
       <TopBar
         title="Catalog"
+        back="/"
         right={
           <div className="flex gap-1">
             <button className="rounded-full p-2 active:bg-white/10" onClick={() => { refreshData(); refreshStock(); }} title="Refresh">
