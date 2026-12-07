@@ -10,7 +10,7 @@ import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, Top
 
 export default function Cart() {
   const s = useStore();
-  const { cart, customer, settings, setQty, updateLine, clearCart, paymodes, profile, online, queueOrder, permissions } = s;
+  const { cart, customer, setCustomer, settings, setQty, updateLine, clearCart, paymodes, profile, online, queueOrder, permissions } = s;
   const nav = useNavigate();
   const toast = useToast();
   const [type, setType] = useState<'ORDER' | 'INVOICE'>('ORDER');
@@ -62,6 +62,7 @@ export default function Cart() {
         queueOrder({ client_ref: payload.client_ref, created_at: new Date().toISOString(), customer, payload });
         toast('ok', 'Saved offline — will be sent when online');
         clearCart();
+        setCustomer(null); // next order starts with no shop
         nav('/orders');
         return;
       }
@@ -69,6 +70,7 @@ export default function Cart() {
       logEvent(docType);
       toast('ok', `${doc.doc_no} saved`);
       clearCart();
+      setCustomer(null); // next order starts with no shop
       setNotes(''); setRefNo(''); setDiscount(0); setCollect(0);
       nav(`/orders/${doc.id}?new=1`);
     } catch (e) {
@@ -77,6 +79,7 @@ export default function Cart() {
         queueOrder({ client_ref: payload.client_ref, created_at: new Date().toISOString(), customer, payload });
         toast('ok', 'No connection — order saved offline');
         clearCart();
+        setCustomer(null); // next order starts with no shop
         nav('/orders');
       } else if (isCreditBlock(msg)) setCreditBlock(msg);
       else toast('err', msg);

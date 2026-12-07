@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { AlertCircle, CheckCircle2, ChevronLeft, ClipboardList, FileDown, Home, LayoutGrid, Menu, MessageCircle, Printer, ShoppingCart, Store as StoreIcon, WifiOff, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronLeft, ClipboardList, FileDown, Home, LayoutGrid, Menu, MessageCircle, Printer, Search, ShoppingCart, Store as StoreIcon, WifiOff, X } from 'lucide-react';
 import { useStore, type Row } from './lib/store';
 import { price } from './lib/format';
 import { daysSince, overdueAge } from '../../../packages/shared/receipts';
@@ -51,9 +51,11 @@ export function TopBar({ title, back, right }: { title: ReactNode; back?: boolea
 /** Shows the selected customer; tap to change. */
 export function CustomerBar() {
   const { customer } = useStore();
-  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
   return (
-    <button onClick={() => nav('/customers')} className="flex w-full items-center gap-3 border-b border-ink-100 bg-white px-4 py-2.5 text-left active:bg-ink-50">
+    <>
+    <ShopPicker open={open} onClose={() => setOpen(false)} />
+    <button onClick={() => setOpen(true)} className="flex w-full items-center gap-3 border-b border-ink-100 bg-white px-4 py-2.5 text-left active:bg-ink-50">
       <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${customer ? 'bg-gold-100 text-gold-700' : 'bg-ink-100 text-ink-400'}`}>
         <StoreIcon size={17} />
       </div>
@@ -69,6 +71,7 @@ export function CustomerBar() {
       </div>
       <span className="text-xs font-semibold text-gold-600">{customer ? 'Change' : 'Select'}</span>
     </button>
+    </>
   );
 }
 
@@ -346,5 +349,37 @@ export function CompanyPicker({ dark = false }: { dark?: boolean }) {
         })}
       </div>
     </div>
+  );
+}
+
+/** Shop list (all shops; the current one on top). */
+export function ShopPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { customers, customer, setCustomer, profile } = useStore();
+  const [q, setQ] = useState('');
+  const t = q.trim().toLowerCase();
+  const list = customers.filter((c) => !t || c.name.toLowerCase().includes(t) || c.code.toLowerCase().includes(t) || (c.phone ?? '').includes(t) || (c.area?.name ?? '').toLowerCase().includes(t)).slice(0, 300);
+  const choose = async (c: Row) => { await setCustomer(c); setQ(''); onClose(); };
+  return (
+    <Sheet open={open} onClose={onClose} title="Select the shop">
+      <div className="relative mb-3">
+        <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-300" />
+        <input className="input rounded-full py-2.5 pl-10" placeholder="Shop name, code, phone or area" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {customer && !t && (
+        <button className="mb-2 w-full rounded-2xl bg-gold-50 p-3 text-left ring-1 ring-gold-200 active:scale-[0.99]" onClick={onClose}>
+          <div className="text-xs text-gold-700">Continue with</div>
+          <div className="font-semibold text-ink-900">{customer.name}</div>
+        </button>
+      )}
+      <div className="divide-y divide-ink-100">
+        {list.map((c) => (
+          <button key={c.id} className={`block w-full py-2.5 text-left active:bg-ink-50 ${customer?.id === c.id ? 'text-gold-700' : ''}`} onClick={() => choose(c)}>
+            <div className="font-medium">{c.name}</div>
+            <div className="text-xs text-ink-400">{[c.code, c.area?.name, c.phone].filter(Boolean).join(' · ')}{c.created_by_name ? ` · added by ${c.created_by === profile?.id ? 'you' : c.created_by_name}` : ''}</div>
+          </button>
+        ))}
+        {!list.length && <div className="py-6 text-center text-sm text-ink-400">No shops found</div>}
+      </div>
+    </Sheet>
   );
 }

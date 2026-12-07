@@ -4,12 +4,10 @@ import { supabase } from '../lib/supabase';
 import { LayoutGrid, List, PackageSearch, RefreshCw, Search, X } from 'lucide-react';
 import { stockAt, useStore, type Row } from '../lib/store';
 import { price, qtyFmt } from '../lib/format';
-import { CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar } from '../ui';
+import { Empty, ProductImage, Sheet, Stepper, TopBar } from '../ui';
 
 export default function Catalog() {
-  const { products, categories, priceFor, cartQty, addToCart, setQty, profile, refreshData, refreshStock, syncing, cart } = useStore();
-  // Choose the shop first: the shop list opens when the catalog is opened with an empty cart.
-  const [pickShop, setPickShop] = useState(() => cart.length === 0);
+  const { products, categories, priceFor, cartQty, addToCart, setQty, profile, refreshData, refreshStock, syncing } = useStore();
   // Always show fresh stock: on open and every 2 minutes.
   useEffect(() => {
     refreshStock();
@@ -65,7 +63,6 @@ export default function Catalog() {
           </div>
         }
       />
-      <CustomerBar />
       <div className="sticky top-14 z-20 space-y-2 bg-ink-50/95 px-3 pb-2 pt-3 backdrop-blur">
         <div className="relative">
           <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-300" />
@@ -141,7 +138,6 @@ export default function Catalog() {
       )}
 
       <ProductSheet p={detail} onClose={() => setDetail(null)} />
-      <ShopPicker open={pickShop} onClose={() => setPickShop(false)} />
     </div>
   );
 }
@@ -260,37 +256,5 @@ function LocationStock({ p, myLoc }: { p: Row; myLoc?: number | null }) {
         </div>
       ))}
     </div>
-  );
-}
-
-/** Shop list shown when the catalog opens (all shops; the current one on top). */
-function ShopPicker({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { customers, customer, setCustomer, profile } = useStore();
-  const [q, setQ] = useState('');
-  const t = q.trim().toLowerCase();
-  const list = customers.filter((c) => !t || c.name.toLowerCase().includes(t) || c.code.toLowerCase().includes(t) || (c.phone ?? '').includes(t) || (c.area?.name ?? '').toLowerCase().includes(t)).slice(0, 300);
-  const choose = async (c: Row) => { await setCustomer(c); setQ(''); onClose(); };
-  return (
-    <Sheet open={open} onClose={onClose} title="Select the shop">
-      <div className="relative mb-3">
-        <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-300" />
-        <input className="input rounded-full py-2.5 pl-10" placeholder="Shop name, code, phone or area" value={q} onChange={(e) => setQ(e.target.value)} />
-      </div>
-      {customer && !t && (
-        <button className="mb-2 w-full rounded-2xl bg-gold-50 p-3 text-left ring-1 ring-gold-200 active:scale-[0.99]" onClick={onClose}>
-          <div className="text-xs text-gold-700">Continue with</div>
-          <div className="font-semibold text-ink-900">{customer.name}</div>
-        </button>
-      )}
-      <div className="divide-y divide-ink-100">
-        {list.map((c) => (
-          <button key={c.id} className={`block w-full py-2.5 text-left active:bg-ink-50 ${customer?.id === c.id ? 'text-gold-700' : ''}`} onClick={() => choose(c)}>
-            <div className="font-medium">{c.name}</div>
-            <div className="text-xs text-ink-400">{[c.code, c.area?.name, c.phone].filter(Boolean).join(' · ')}{c.created_by_name ? ` · added by ${c.created_by === profile?.id ? 'you' : c.created_by_name}` : ''}</div>
-          </button>
-        ))}
-        {!list.length && <div className="py-6 text-center text-sm text-ink-400">No shops found</div>}
-      </div>
-    </Sheet>
   );
 }
