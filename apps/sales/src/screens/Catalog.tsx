@@ -102,14 +102,18 @@ export default function Catalog() {
                 <div className="flex flex-1 flex-col p-3">
                   <div className="line-clamp-2 text-[13px] font-medium leading-snug text-ink-900">{p.name}</div>
                   <StockLine p={p} loc={loc} />
-                  <div className="mt-auto flex items-center justify-between pt-2.5">
-                    <div className="font-semibold tabular-nums text-ink-900">{price(priceFor(p))}</div>
-                    {qty ? (
-                      <Stepper size="sm" value={qty} onChange={(v) => setQty(p.id, v)} />
-                    ) : (
-                      <button className="flex h-8 w-8 items-center justify-center rounded-full bg-ink-900 text-lg text-white active:scale-90" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>+</button>
-                    )}
-                  </div>
+                  {qty ? (
+                    // in the cart: price on its own line, full-width quantity control below (fits narrow cards)
+                    <div className="mt-auto pt-2.5">
+                      <div className="mb-2 font-semibold tabular-nums text-ink-900">{price(priceFor(p))}</div>
+                      <Stepper size="sm" full value={qty} onChange={(v) => setQty(p.id, v)} />
+                    </div>
+                  ) : (
+                    <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
+                      <div className="min-w-0 truncate font-semibold tabular-nums text-ink-900">{price(priceFor(p))}</div>
+                      <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink-900 text-lg text-white active:scale-90" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>+</button>
+                    </div>
+                  )}
                 </div>
               </div>
             );
