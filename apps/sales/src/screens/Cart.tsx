@@ -109,7 +109,7 @@ export default function Cart() {
                   <div className="line-clamp-2 text-sm font-medium text-ink-900">{l.name}</div>
                   <div className="text-xs text-ink-400">
                     {price(l.price)}{l.uom ? ` / ${l.uom}` : ''}{l.discount ? ` · disc ${price(l.discount)}` : ''}
-                    {l.price !== l.list_price && <span className="ml-1 text-emerald-600">special</span>}
+                    {l.price !== l.list_price && <span className="ml-1 text-emerald-600">customer price</span>}
                   </div>
                   <div className="text-sm font-semibold tabular-nums">{price(totals.lineTotals[i])}</div>
                 </button>
