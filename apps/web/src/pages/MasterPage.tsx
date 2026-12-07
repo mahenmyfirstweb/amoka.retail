@@ -164,7 +164,7 @@ export const MASTERS: Record<string, MasterDef> = {
     singular: 'Customer',
     area: 'customers',
     select: '*, group:customer_groups(name), area:areas(name), salesman:profiles(full_name)',
-    search: ['code', 'name', 'phone', 'email'],
+    search: ['code', 'name', 'phone', 'email', 'created_by_name'],
     columns: [
       { key: 'code', label: 'Code' },
       { key: 'name', label: 'Name' },
@@ -172,6 +172,7 @@ export const MASTERS: Record<string, MasterDef> = {
       { key: 'group', label: 'Group', render: (r) => r.group?.name },
       { key: 'area', label: 'Area', render: (r) => r.area?.name },
       { key: 'salesman', label: 'Salesman', render: (r) => r.salesman?.full_name },
+      { key: 'created_by_name', label: 'Created by', render: (r) => (r.created_by_name ? `${r.created_by_name} · ${new Date(r.created_at).toLocaleDateString('en-SG')}` : '—') },
       { key: 'terms_days', label: 'Terms', num: true, render: (r) => (r.terms_days ? `${r.terms_days} d` : 'COD') },
       { key: 'credit_limit', label: 'Credit limit', num: true, render: (r) => money(r.credit_limit) },
     ],

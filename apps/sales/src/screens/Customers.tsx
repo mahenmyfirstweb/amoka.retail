@@ -11,7 +11,7 @@ export default function Customers() {
   const { customers, setCustomer, customer, profile, online, refreshData } = useStore();
   const nav = useNavigate();
   const [q, setQ] = useState('');
-  const [mine, setMine] = useState(true);
+  const [mine, setMine] = useState(false);
   const [info, setInfo] = useState<Row | null>(null);
   const [adding, setAdding] = useState(false);
   const hasAssigned = customers.some((c) => c.salesman_id === profile?.id);
@@ -40,8 +40,8 @@ export default function Customers() {
         </div>
         {hasAssigned && (
           <div className="flex gap-2 text-xs font-semibold">
-            <button className={`rounded-full px-3 py-1.5 ${mine ? 'bg-ink-900 text-white' : 'bg-white text-ink-500'}`} onClick={() => setMine(true)}>My shops</button>
             <button className={`rounded-full px-3 py-1.5 ${!mine ? 'bg-ink-900 text-white' : 'bg-white text-ink-500'}`} onClick={() => setMine(false)}>All shops</button>
+            <button className={`rounded-full px-3 py-1.5 ${mine ? 'bg-ink-900 text-white' : 'bg-white text-ink-500'}`} onClick={() => setMine(true)}>My shops</button>
           </div>
         )}
       </div>
@@ -54,6 +54,7 @@ export default function Customers() {
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-ink-900">{c.name}</div>
                   <div className="truncate text-xs text-ink-400">{[c.code, c.area?.name, c.phone].filter(Boolean).join(' · ')}</div>
+                  {c.created_by_name && <div className="truncate text-[11px] text-ink-300">Added by {c.created_by === profile?.id ? 'you' : c.created_by_name}</div>}
                 </div>
               </button>
               <button className="rounded-full px-3 py-1.5 text-xs font-semibold text-gold-700 ring-1 ring-gold-200" onClick={() => setInfo(c)}>Info</button>

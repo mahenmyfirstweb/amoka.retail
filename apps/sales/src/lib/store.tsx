@@ -194,12 +194,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           .order('name')
           .limit(10000),
         supabase.from('categories').select('id, code, name, parent_id').eq('is_active', true).order('name'),
-        supabase
-          .from('customers')
-          .select('id, code, name, contact_person, phone, email, address, delivery_address, terms_days, credit_limit, salesman_id, group_id, latitude, longitude, group:customer_groups(name, discount_pct), area:areas(name)')
-          .eq('is_active', true)
-          .order('name')
-          .limit(10000),
+        (async () => {
+          const cols = 'id, code, name, contact_person, phone, email, address, delivery_address, terms_days, credit_limit, salesman_id, group_id, latitude, longitude, group:customer_groups(name, discount_pct), area:areas(name)';
+          const q = (c: string) => supabase.from('customers').select(c).eq('is_active', true).order('name').limit(10000);
+          const r = await q(`${cols}, created_by, created_by_name`);
+          // before SQL 37 has been run the "created by" columns do not exist yet
+          return r.error && /created_by/.test(r.error.message) ? q(cols) : r;
+        })(),
         supabase.from('paymodes').select('*').eq('is_active', true).order('sort_order'),
         supabase.from('companies').select('*').eq('is_active', true).order('id'),
       ]);

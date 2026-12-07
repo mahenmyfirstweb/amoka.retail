@@ -445,11 +445,10 @@ export function Statement() {
 export function PickShop() {
   const { action = 'collect' } = useParams();
   const nav = useNavigate();
-  const { customers, customer, profile } = useStore();
+  const { customers, customer } = useStore();
   const [q, setQ] = useState('');
   const title = action === 'return' ? 'Sales return' : action === 'statement' ? 'Statement' : 'Receive payment';
-  const hasMine = customers.some((c) => c.salesman_id === profile?.id);
-  const list = customers.filter((c) => (!hasMine || c.salesman_id === profile?.id) && (!q || c.name.toLowerCase().includes(q.toLowerCase()) || c.code.toLowerCase().includes(q.toLowerCase())));
+  const list = customers.filter((c) => (!q || c.name.toLowerCase().includes(q.toLowerCase()) || c.code.toLowerCase().includes(q.toLowerCase())));
   return (
     <div>
       <TopBar title={`${title} — choose shop`} back />
