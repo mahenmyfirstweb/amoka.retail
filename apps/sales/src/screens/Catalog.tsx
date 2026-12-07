@@ -78,12 +78,13 @@ export default function Catalog() {
           <CatChip active={!cat} onClick={() => { setCat(null); setSub(null); }}>All · {products.length}</CatChip>
           {mains.map((c) => (
             <CatChip key={c.id} active={cat === c.id} onClick={() => { setCat(c.id); setSub(null); }}>
-              {c.name} · {counts.get(c.id) ?? 0}
+              {c.name} <span className="font-medium opacity-60">{counts.get(c.id) ?? 0}</span>
             </CatChip>
           ))}
         </div>
         {subs.length > 0 && (
-          <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3">
+          <div className="no-scrollbar -mx-3 flex items-center gap-1.5 overflow-x-auto border-t border-ink-100 px-3 pt-2">
+            <span className="shrink-0 pr-1 text-[10px] font-semibold uppercase tracking-wider text-ink-400">{mains.find((m) => m.id === cat)?.name} ›</span>
             <SubChip active={!sub} onClick={() => setSub(null)}>All</SubChip>
             {subs.map((s) => <SubChip key={s.id} active={sub === s.id} onClick={() => setSub(s.id)}>{s.name}</SubChip>)}
           </div>
@@ -154,14 +155,14 @@ export default function Catalog() {
 
 function CatChip({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold transition ${active ? 'bg-ink-900 text-white shadow' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`}>
+    <button onClick={onClick} className={`shrink-0 rounded-xl px-4 py-2.5 text-[15px] font-extrabold tracking-tight transition ${active ? 'bg-ink-900 text-gold-300 shadow-md' : 'bg-white text-ink-900 ring-2 ring-ink-200'}`}>
       {children}
     </button>
   );
 }
 function SubChip({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${active ? 'bg-gold-100 text-gold-700 ring-1 ring-gold-300' : 'text-ink-500'}`}>
+    <button onClick={onClick} className={`shrink-0 rounded-full px-3 py-1 text-xs font-normal ${active ? 'bg-gold-100 font-semibold text-gold-800 ring-1 ring-gold-300' : 'bg-ink-50 text-ink-500'}`}>
       {children}
     </button>
   );
