@@ -107,6 +107,7 @@ export function IntakeEdit() {
   const [origin, setOrigin] = useState('');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
+  const [adding, setAdding] = useState(false);   // "+" row under the table
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -191,6 +192,14 @@ export function IntakeEdit() {
               </tbody>
               {lines.length > 0 && <tfoot><tr className="font-semibold"><td /><td className="px-3 py-2.5">{lines.length} products</td><td className="num px-3">{qtyFmt(tot.c)}</td><td /><td className="num px-3">{qtyFmt(tot.q)}</td><td colSpan={2} /></tr></tfoot>}
             </table>
+          </div>
+          {/* add the next product right under the list */}
+          <div className="mt-3 flex items-center gap-3">
+            <button type="button" title="Add product" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-500 text-white shadow hover:bg-gold-600"
+              onClick={() => setAdding((a) => !a)}>{adding ? <XCircle size={18} /> : <Plus size={18} />}</button>
+            {adding
+              ? <div className="flex-1"><ProductPicker onPick={add} placeholder="Search product to add…" autoFocus /></div>
+              : <button type="button" className="text-sm font-medium text-ink-500 hover:text-ink-800" onClick={() => setAdding(true)}>Add product</button>}
           </div>
         </div>
       </div>
