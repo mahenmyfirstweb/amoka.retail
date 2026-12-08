@@ -40,7 +40,6 @@ export function Home() {
         <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-gold-400/20 blur-3xl" />
         <div className="flex items-start justify-between gap-3"><div className="min-w-0 pt-1 text-[11px] font-medium uppercase tracking-[0.25em] text-gold-300">{longDate()}</div><div className="flex shrink-0 items-center gap-2"><SunToggle /><BrandLogo className="h-14 min-w-[80px]" light /></div></div>
         <h1 className="mt-2 font-display text-3xl">Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'},<br />{profile?.full_name?.split(' ')[0]}</h1>
-        <div className="mt-1 text-sm text-brand-100">{profile?.location?.name ?? 'No location set'}</div>
         <div className="mt-3"><CompanyPicker dark /></div>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <Stat label="Today's sales" value={money(stats?.sales ?? 0)} onClick={() => nav('/orders?day=today')} />

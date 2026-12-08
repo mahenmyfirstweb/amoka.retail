@@ -338,14 +338,14 @@ export function OutstandingPanel({ status }: { status: Row | null | undefined })
   );
 }
 
-/** "Selling for": Amoka or Star Lucents Pte Ltd — invoice header, GST and warehouse follow the choice. */
+/** "Sell from": Amoka or Star Lucents Pte Ltd — invoice header, GST and warehouse follow the choice. */
 export function CompanyPicker({ dark = false }: { dark?: boolean }) {
   const { companies, company, setCompanyId, cart } = useStore();
   if (companies.length < 2) return null;
   const short = (n: string) => String(n).replace(/\s*PTE\.?\s*LTD\.?$/i, '');
   return (
     <div className={`flex items-center gap-2 ${dark ? 'text-white' : 'text-ink-600'}`}>
-      <span className="text-[11px] font-semibold uppercase tracking-wider">Selling for</span>
+      <span className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider">Sell from</span>
       <div className={`inline-flex rounded-full p-0.5 text-xs ${dark ? 'bg-white/20 ring-1 ring-white/30' : 'bg-ink-100'}`}>
         {companies.map((c) => {
           const on = company?.id === c.id;
