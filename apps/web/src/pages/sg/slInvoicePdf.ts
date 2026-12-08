@@ -18,6 +18,7 @@ export const dmy = (d: unknown) => { const s = String(d ?? '').slice(0, 10); con
 export const TAX_NAMES: Record<string, string> = { ST: 'Standard-rated, GST charged', ZR: 'Zero-rated (0%)', ES: 'Exempt', NT: 'Not taxable / no GST' };
 
 interface Img { data: string; w: number; h: number }
+const fmt = (i: Img) => (/^data:image\/jpe?g/.test(i.data) ? 'JPEG' : 'PNG');
 async function loadImage(url?: unknown): Promise<Img | null> {
   if (!url) return null;
   try {
@@ -44,7 +45,7 @@ async function build(inv: Row, co: Row) {
 
   // ---- heading
   let x = M;
-  if (logo) { const h = 15, w = Math.min(22, (logo.w / logo.h) * h); pdf.addImage(logo.data, 'PNG', M, 8, w, h); x = M + w + 3; }
+  if (logo) { const h = 15, w = Math.min(22, (logo.w / logo.h) * h); pdf.addImage(logo.data, fmt(logo), M, 8, w, h); x = M + w + 3; }
   text(String(co.name ?? '').replace(/PTE LTD$/i, 'PTE. LTD.'), x, 19, 17, true, TEAL);
   text('ORIGINAL INVOICE', R - 4, 31, 17, true, TITLE, 'right');
 
@@ -142,7 +143,7 @@ async function build(inv: Row, co: Row) {
   y = Math.max(y + 8, 240);
   if (y > 270) { pdf.addPage(); y = 30; }
   text('Thanks & Regards', M, y, 8.5);
-  if (sign) { const h = 16, w = Math.min(45, (sign.w / sign.h) * h); pdf.addImage(sign.data, 'PNG', M, y + 1.5, w, h); }
+  if (sign) { const h = 16, w = Math.min(45, (sign.w / sign.h) * h); pdf.addImage(sign.data, fmt(sign), M, y + 1.5, w, h); }
   else { pdf.setDrawColor(0); pdf.line(M, y + 15, M + 45, y + 15); text('Authorized Signature', M, y + 19, 7.5, false, 90); }
   text(`Name:${co.signatory_name ?? ''}`, M, y + 23, 8.5);
   text(`Date:${dmy(inv.inv_date)}`, M, y + 27.5, 8.5);
