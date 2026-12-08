@@ -30,6 +30,9 @@ import { useAuth } from '../lib/auth';
 import { useLookup } from '../lib/data';
 import { useActiveCompany } from '../lib/company';
 
+// Vercel builds use the Supabase cloud database, which is now the test copy.
+const IS_TEST_SITE = /supabase\.co/.test((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '');
+
 export type Region = 'IN' | 'SG';
 interface Item {
   to: string;
@@ -456,6 +459,11 @@ export function Layout() {
             ))}
           </select>}
         </header>
+        {IS_TEST_SITE && (
+          <div className="bg-red-600 px-3 py-1 text-center text-xs font-bold text-white">
+            TEST SITE: practice data only. The real system is admin.amoka.online
+          </div>
+        )}
         <main className="flex-1 overflow-y-auto px-4 py-6 lg:px-8">
           <Outlet />
         </main>

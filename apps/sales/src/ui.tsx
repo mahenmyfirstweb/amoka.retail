@@ -165,6 +165,9 @@ const TABS = [
   { to: '/more', label: 'More', icon: Menu },
 ];
 
+// Vercel builds use the Supabase cloud database, which is now the test copy.
+const IS_TEST_SITE = /supabase\.co/.test((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '');
+
 export function AppShell() {
   const { cart, online, pending, profile, settings } = useStore();
   // Share location for the admin Live Map while the app is open (company setting).
@@ -182,6 +185,11 @@ export function AppShell() {
       {!online && (
         <div className="flex items-center justify-center gap-2 bg-amber-500 px-3 py-1 text-xs font-semibold text-ink-950 safe-top">
           <WifiOff size={13} /> Offline — orders are saved on this device and sent automatically{pending.length ? ` (${pending.length} waiting)` : ''}
+        </div>
+      )}
+      {IS_TEST_SITE && (
+        <div className="bg-red-600 px-3 py-1 text-center text-xs font-bold text-white safe-top">
+          TEST SITE: practice only. Real orders go in sales.amoka.online
         </div>
       )}
       <main className="flex-1 overflow-y-auto">
