@@ -164,6 +164,7 @@ export const MENU: Group[] = [
       { to: '/india/stock', label: 'Stock Balance', need: 'india_stock' },
       { to: '/india/purchases', label: 'Inward (Purchase)', need: 'india_stock' },
       { to: '/india/releases', label: 'Outward (Release)', need: 'india_stock' },
+      { to: '/india/adjustments', label: 'Stock Adjustment', need: 'india_stock' },
       { to: '/india/ledger', label: 'Stock Ledger', need: 'india_stock' },
       { to: '/india/old-stock', label: 'Old Stock (not used)', need: 'india_stock' },
     ],
@@ -363,7 +364,7 @@ export function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const sidebar = (
-    <aside className="relative flex h-full w-64 flex-col overflow-hidden bg-gradient-to-b from-brand-700 via-brand-800 to-brand-900 text-white">
+    <aside className="relative flex h-full w-64 flex-col overflow-hidden bg-gradient-to-b from-brand-600 via-brand-700 to-grape-600 text-white">
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-gold-400/10 blur-3xl" />
       <div className="relative flex flex-col items-center px-5 pb-4 pt-6">
         <BrandLogo className="h-16" light />

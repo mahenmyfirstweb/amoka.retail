@@ -40,8 +40,8 @@ export default function Login() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.2fr_1fr]">
-      <div className="relative hidden overflow-hidden bg-brand-800 lg:block">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_15%,rgba(234,168,58,0.28),transparent_55%),radial-gradient(circle_at_85%_95%,rgba(122,59,37,0.55),transparent_55%)]" />
+      <div className="relative hidden overflow-hidden bg-gradient-to-br from-brand-800 via-brand-600 to-grape-500 lg:block">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_15%,rgba(234,168,58,0.28),transparent_55%),radial-gradient(circle_at_85%_95%,rgba(160,62,230,0.45),transparent_55%)]" />
         <div className="absolute inset-0 opacity-[0.06] [background-image:repeating-linear-gradient(45deg,#fff_0,#fff_1px,transparent_1px,transparent_14px)]" />
         <div className="relative flex h-full flex-col justify-between p-14 text-white">
           <div className="text-[11px] font-medium uppercase tracking-[0.4em] text-gold-300/80">amoka.retail · ERP & POS</div>

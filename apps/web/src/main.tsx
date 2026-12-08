@@ -17,6 +17,7 @@ import ProductBulk from './pages/ProductBulk';
 import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages/ExportInvoice';
 import { EwbSettings } from './pages/EwayBill';
 import { EwayInvoiceEdit, EwayInvoiceList, EwayInvoiceView } from './pages/EwayInvoice';
+import { IndiaAdjustList, IndiaAdjustNew, IndiaAdjustView } from './pages/IndiaAdjust';
 import { IndiaLedger, IndiaPurchaseList, IndiaPurchaseNew, IndiaReleaseList, IndiaReleaseNew, IndiaStockBalance } from './pages/IndiaStock';
 import { IndiaHome, IndiaItemsPage, OldStockPage } from './pages/IndiaItems';
 import { PackingRegister } from './pages/PackingRegister';
@@ -121,6 +122,9 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="india/purchases/new" element={<IndiaPurchaseNew />} />
                   <Route path="india/releases" element={<IndiaReleaseList />} />
                   <Route path="india/releases/new" element={<IndiaReleaseNew />} />
+                  <Route path="india/adjustments" element={<IndiaAdjustList />} />
+                  <Route path="india/adjustments/new" element={<IndiaAdjustNew />} />
+                  <Route path="india/adjustments/:id" element={<IndiaAdjustView />} />
                   <Route path="india/ledger" element={<IndiaLedger />} />
                   <Route path="india/items/:cat" element={<IndiaItemsPage />} />
                   <Route path="india/master/:cat" element={<IndiaItemsPage master />} />

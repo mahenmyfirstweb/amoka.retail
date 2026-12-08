@@ -62,7 +62,7 @@ export function IndiaPurchaseList() {
     queryFn: async () => {
       const { data, error } = await supabase.from('india_purchases')
         .select('*, lines:india_batches(id, qty, rate, value, gst_rate, gst_amount, total, remaining_qty, item:india_items(name, unit, hsn))')
-        .gte('purchase_date', from).lte('purchase_date', to).order('purchase_date', { ascending: false }).order('id', { ascending: false });
+        .is('adjustment_id', null).gte('purchase_date', from).lte('purchase_date', to).order('purchase_date', { ascending: false }).order('id', { ascending: false });
       if (error) throw new Error(errorMessage(error));
       return data as Row[];
     },
@@ -276,7 +276,7 @@ export function IndiaReleaseList() {
     queryFn: async () => {
       const { data, error } = await supabase.from('india_releases')
         .select('*, lines:india_release_lines(id, qty, value, remarks, item:india_items(name, unit), alloc:india_release_alloc(qty, rate, batch:india_batches(purchase:india_purchases(doc_no, purchase_date, supplier))))')
-        .gte('release_date', from).lte('release_date', to).order('release_date', { ascending: false }).order('id', { ascending: false });
+        .is('adjustment_id', null).gte('release_date', from).lte('release_date', to).order('release_date', { ascending: false }).order('id', { ascending: false });
       if (error) throw new Error(errorMessage(error));
       return data as Row[];
     },
@@ -512,7 +512,7 @@ export function IndiaLedger() {
                   <tr key={r.seq} className={r.kind === 'OPENING' ? 'bg-ink-50 font-medium' : ''}>
                     <td>{r.kind === 'OPENING' ? '' : dateFmt(r.tx_date)}</td>
                     <td>{r.kind === 'OPENING' ? 'Opening balance' : r.doc_no}</td>
-                    <td>{r.kind === 'IN' ? <Badge color="green">Purchase</Badge> : r.kind === 'OUT' ? <Badge color="gold">Release</Badge> : ''}</td>
+                    <td>{r.kind === 'IN' ? <Badge color="green">Purchase</Badge> : r.kind === 'OUT' ? <Badge color="gold">Release</Badge> : r.kind === 'ADJ_IN' ? <Badge color="blue">Adjust +</Badge> : r.kind === 'ADJ_OUT' ? <Badge color="red">Adjust −</Badge> : ''}</td>
                     <td>{r.party}</td>
                     <td className="num">{Number(r.qty_in) ? qty(r.qty_in) : ''}</td>
                     <td className="num">{Number(r.qty_out) ? qty(r.qty_out) : ''}</td>

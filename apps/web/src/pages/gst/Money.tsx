@@ -266,7 +266,7 @@ export function LedgersPage() {
     queryFn: async () => {
       const [sup, pur, exp, pay, cus, sal, exi] = await Promise.all([
         supabase.from('india_suppliers').select('id, name, gstin'),
-        supabase.from('india_purchases').select('supplier_id, supplier, total'),
+        supabase.from('india_purchases').select('supplier_id, supplier, total').is('adjustment_id', null),
         supabase.from('india_expenses').select('supplier_id, total'),
         supabase.from('india_payments').select('direction, party_type, supplier_id, customer_id, export_invoice_id, amount, foreign_amount'),
         supabase.from('india_customers').select('id, name, gstin'),

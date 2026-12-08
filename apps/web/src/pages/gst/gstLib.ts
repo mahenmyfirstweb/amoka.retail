@@ -110,7 +110,7 @@ export async function loadSales(from: string, to: string, includeCancelled = fal
 
 export async function loadPurchases(from: string, to: string): Promise<PurchaseRow[]> {
   const [pu, ex] = await Promise.all([
-    supabase.from('india_purchases').select('*, sup:india_suppliers(name, gstin, state)').or(`and(bill_date.gte.${from},bill_date.lte.${to}),and(bill_date.is.null,purchase_date.gte.${from},purchase_date.lte.${to})`),
+    supabase.from('india_purchases').select('*, sup:india_suppliers(name, gstin, state)').is('adjustment_id', null).or(`and(bill_date.gte.${from},bill_date.lte.${to}),and(bill_date.is.null,purchase_date.gte.${from},purchase_date.lte.${to})`),
     supabase.from('india_expenses').select('*, sup:india_suppliers(name, gstin, state)').gte('exp_date', from).lte('exp_date', to),
   ]);
   if (pu.error) throw new Error(errorMessage(pu.error));
