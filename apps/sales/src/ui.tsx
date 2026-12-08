@@ -36,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function TopBar({ title, back, right }: { title: ReactNode; back?: boolean | string; right?: ReactNode }) {
   const nav = useNavigate();
   return (
-    <header className="sticky top-0 z-30 bg-brand-800 text-white safe-top">
+    <header className="sticky top-0 z-30 bg-gradient-to-r from-brand-800 to-brand-600 text-white safe-top">
       <div className="flex h-14 items-center gap-2 px-3">
         {back && (
           <button className="-ml-1 rounded-full p-2 active:bg-white/10" onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))}>
@@ -198,7 +198,7 @@ export function AppShell() {
         <Outlet />
       </main>
       {showCartBar && (
-        <NavLink to="/cart" className="mx-3 mb-2 flex items-center justify-between rounded-2xl bg-gradient-to-r from-brand-700 to-brand-600 px-5 py-3.5 text-white shadow-xl">
+        <NavLink to="/cart" className="mx-3 mb-2 flex items-center justify-between rounded-2xl bg-gradient-to-r from-brand-700 to-sea-600 px-5 py-3.5 text-white shadow-xl">
           <span className="text-sm"><b>{count}</b> item{count === 1 ? '' : 's'}</span>
           <span className="font-semibold">View cart · {price(total)}</span>
         </NavLink>
@@ -342,11 +342,11 @@ export function OutstandingPanel({ status }: { status: Row | null | undefined })
 export function CompanyPicker({ dark = false }: { dark?: boolean }) {
   const { companies, company, setCompanyId, cart } = useStore();
   if (companies.length < 2) return null;
-  const short = (n: string) => String(n).replace(/s*PTE.?s*LTD.?$/i, '');
+  const short = (n: string) => String(n).replace(/\s*PTE\.?\s*LTD\.?$/i, '');
   return (
-    <div className={`flex items-center gap-2 ${dark ? 'text-ink-300' : 'text-ink-500'}`}>
-      <span className="text-[11px] uppercase tracking-wider">Selling for</span>
-      <div className={`inline-flex rounded-full p-0.5 text-xs ${dark ? 'bg-white/10' : 'bg-ink-100'}`}>
+    <div className={`flex items-center gap-2 ${dark ? 'text-white' : 'text-ink-600'}`}>
+      <span className="text-[11px] font-semibold uppercase tracking-wider">Selling for</span>
+      <div className={`inline-flex rounded-full p-0.5 text-xs ${dark ? 'bg-white/20 ring-1 ring-white/30' : 'bg-ink-100'}`}>
         {companies.map((c) => {
           const on = company?.id === c.id;
           return (
@@ -354,7 +354,7 @@ export function CompanyPicker({ dark = false }: { dark?: boolean }) {
               if (on) return;
               if (cart.length && !confirm(`Switch to ${c.name}? The cart stays, prices and GST follow the new company.`)) return;
               setCompanyId(c.id);
-            }} className={`rounded-full px-3 py-1 font-medium ${on ? (dark ? 'bg-gold-400 text-ink-950' : 'bg-white text-ink-900 shadow-sm') : ''}`}>
+            }} className={`rounded-full px-3 py-1 font-semibold ${on ? (dark ? 'bg-gold-400 text-ink-950 shadow' : 'bg-white text-ink-900 shadow-sm') : (dark ? 'text-white' : 'text-ink-600')}`}>
               {short(c.name)}
             </button>
           );

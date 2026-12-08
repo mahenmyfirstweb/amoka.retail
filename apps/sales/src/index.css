@@ -2,36 +2,36 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Amoka theme — from the logo: chocolate brown, orange and sunshine yellow on cream.
-     Text colours are kept dark so screens stay readable outdoors in sunlight. */
+  /* Sales app theme: royal blue to teal, white cards, dark navy text and orange highlights.
+     Built for outdoor use: strong contrast, no faint greys. */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Playfair Display', Georgia, serif;
 
   /* text and neutral surfaces (warm, high contrast) */
-  --color-ink-50: #fffaf4;
-  --color-ink-100: #f7ece0;
-  --color-ink-200: #e7d4c0;
-  --color-ink-300: #a88b74;
-  --color-ink-400: #7a5d4c;
-  --color-ink-500: #614536;
-  --color-ink-600: #4f362a;
-  --color-ink-700: #40291e;
-  --color-ink-800: #321f17;
-  --color-ink-900: #26160f;
-  --color-ink-950: #170d08;
+  --color-ink-50: #f5f8fd;
+  --color-ink-100: #e9eff8;
+  --color-ink-200: #d1dbea;
+  --color-ink-300: #8794ab;
+  --color-ink-400: #566580;
+  --color-ink-500: #435069;
+  --color-ink-600: #333f56;
+  --color-ink-700: #263047;
+  --color-ink-800: #1a2337;
+  --color-ink-900: #0f172a;
+  --color-ink-950: #0a0f1d;
 
-  /* Amoka chocolate (logo outline) — menus, headers, main buttons */
-  --color-brand-50: #fcf3ee;
-  --color-brand-100: #f7e1d5;
-  --color-brand-200: #ecc0a9;
-  --color-brand-300: #dc9677;
-  --color-brand-400: #c46d4b;
-  --color-brand-500: #a85434;
-  --color-brand-600: #8f4429;
-  --color-brand-700: #7a3922;
-  --color-brand-800: #612c1a;
-  --color-brand-900: #4a2114;
-  --color-brand-950: #30140b;
+  /* royal blue — headers, main buttons */
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #d9e8ff;
+  --color-brand-200: #bcd6ff;
+  --color-brand-300: #8ebcff;
+  --color-brand-400: #5c98fb;
+  --color-brand-500: #3576f2;
+  --color-brand-600: #1f5de0;
+  --color-brand-700: #1a4bc4;
+  --color-brand-800: #1b3f9e;
+  --color-brand-900: #1c377d;
+  --color-brand-950: #13224d;
 
   /* Amoka orange and yellow (logo swoosh) — highlights */
   --color-gold-50: #fff9ec;
@@ -44,7 +44,10 @@
   --color-gold-700: #9a4a0b;
   --color-gold-800: #7a3b0c;
 
-  --color-cocoa: #7a3922;
+  --color-cocoa: #0891b2;
+  --color-sea-400: #22c3dd;
+  --color-sea-500: #06a7c4;
+  --color-sea-600: #0891b2;
 }
 
 
@@ -53,13 +56,13 @@
 html.sun {
   font-size: 17px;
   --color-ink-50: #ffffff;
-  --color-ink-100: #f3e6d8;
-  --color-ink-200: #c9ad94;
-  --color-ink-300: #6e5243;
-  --color-ink-400: #4a3226;
-  --color-ink-500: #3b261c;
-  --color-ink-600: #2e1d15;
-  --color-ink-700: #24160f;
+  --color-ink-100: #e6ecf5;
+  --color-ink-200: #aebbd0;
+  --color-ink-300: #4a5873;
+  --color-ink-400: #33405a;
+  --color-ink-500: #263047;
+  --color-ink-600: #1a2337;
+  --color-ink-700: #0f172a;
   --color-gold-600: #a24f08;
   --color-gold-700: #7c3c06;
 }

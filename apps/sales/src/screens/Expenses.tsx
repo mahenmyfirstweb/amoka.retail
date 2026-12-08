@@ -76,7 +76,7 @@ export default function Expenses() {
     <div className="pb-24">
       <TopBar title="My expenses" back />
       <div className="space-y-3 p-3">
-        <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white">
+        <div className="rounded-2xl bg-gradient-to-br from-brand-700 to-sea-500 p-5 text-white">
           <div className="flex items-center justify-between">
             <div className="text-[11px] uppercase tracking-[0.25em] text-gold-300">Claims for</div>
             <input type="month" className="rounded-lg bg-white/10 px-2 py-1 text-sm text-white" value={month} onChange={(e) => setMonth(e.target.value)} />
