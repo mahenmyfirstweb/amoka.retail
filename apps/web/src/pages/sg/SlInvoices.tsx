@@ -210,7 +210,7 @@ export function SlInvoiceEdit() {
             </select>
             <button type="button" className="btn-secondary whitespace-nowrap" onClick={() => setNewCust(true)}><Plus size={14} /> New customer</button>
           </div>
-          {cust && <p className="mt-1 whitespace-pre-line text-xs text-ink-500">{[cust.address, cust.phone && `Phone: ${cust.phone}`, cust.email && `Email: ${cust.email}`].filter(Boolean).join('\n')}</p>}
+          {cust && <p className="mt-1 whitespace-pre-line text-xs text-ink-500">{[cust.uen && `UEN: ${cust.uen}`, cust.address, cust.phone && `Phone: ${cust.phone}`, cust.email && `Email: ${cust.email}`].filter(Boolean).join('\n')}</p>}
         </Field>
         <Field label="Container no"><input className="input" value={f.container_no ?? ''} onChange={(e) => set('container_no', e.target.value)} /></Field>
         <Field label="Subject" className="md:col-span-2"><input className="input" placeholder="e.g. LCL From Madurai to Singapore" value={f.subject ?? ''} onChange={(e) => set('subject', e.target.value)} /></Field>
@@ -312,7 +312,7 @@ export function SlInvoiceView() {
         </>} />
       {isVoid && <div className="mb-4 rounded-lg bg-ink-100 px-4 py-2 text-sm text-ink-600">This invoice was deleted (void){inv.void_reason ? `: ${inv.void_reason}` : ''}. It is not in the accounts or GST F5.</div>}
       <div className="card mb-4 grid gap-4 p-5 text-sm md:grid-cols-3">
-        <div><div className="label">Bill to</div><div className="font-medium">{inv.cust_name}</div><div className="whitespace-pre-line text-ink-500">{inv.cust_address}</div>
+        <div><div className="label">Bill to</div><div className="font-medium">{inv.cust_name}</div>{inv.cust_uen && <div className="text-ink-500">UEN: {inv.cust_uen}</div>}<div className="whitespace-pre-line text-ink-500">{inv.cust_address}</div>
           <div className="text-ink-500">{[inv.cust_phone && `Phone: ${inv.cust_phone}`, inv.cust_email && `Email: ${inv.cust_email}`].filter(Boolean).join(' · ')}</div></div>
         <div className="space-y-0.5"><div><span className="text-ink-400">Customer ID:</span> {inv.cust_code}</div><div><span className="text-ink-400">Terms:</span> {termsText(inv.terms_days)}</div><div><span className="text-ink-400">Due:</span> {dmy(inv.due_date)}</div>{inv.container_no && <div><span className="text-ink-400">Container:</span> {inv.container_no}</div>}</div>
         <div>{inv.subject && <div><span className="text-ink-400">Subject:</span> <b>{inv.subject}</b></div>}{inv.cargo && <div><span className="text-ink-400">Cargo:</span> <b>{inv.cargo}</b></div>}</div>
@@ -378,7 +378,7 @@ function CustomerModal({ open, companyId, customer, onClose, onSaved }: { open: 
   async function save() {
     setErr(null);
     if (!String(f.name ?? '').trim()) return setErr('Enter the customer name');
-    const rec = { company_id: companyId, code: String(f.code ?? '').trim() || nextCode, name: String(f.name).trim(), address: f.address || null, phone: f.phone || null, email: f.email || null, terms_days: Number(f.terms_days) || 0, is_active: f.is_active !== false };
+    const rec = { company_id: companyId, code: String(f.code ?? '').trim() || nextCode, name: String(f.name).trim(), uen: String(f.uen ?? '').trim().toUpperCase() || null, address: f.address || null, phone: f.phone || null, email: f.email || null, terms_days: Number(f.terms_days) || 0, is_active: f.is_active !== false };
     const { data, error } = customer ? await supabase.from('sg_customers').update(rec).eq('id', customer.id).select().single() : await supabase.from('sg_customers').insert(rec).select().single();
     if (error) return setErr(error.code === '23505' ? `Customer ID ${rec.code} is already used` : errorMessage(error));
     toast('ok', 'Customer saved'); qc.invalidateQueries({ queryKey: ['sl-customers'] }); onSaved(data as Row);
@@ -388,6 +388,7 @@ function CustomerModal({ open, companyId, customer, onClose, onSaved }: { open: 
       <div className="grid gap-4 md:grid-cols-2">
         <ErrorBox error={err} />
         <Field label="Customer name *" className="md:col-span-2"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <Field label="UEN (optional)" className="md:col-span-2"><input className="input" placeholder="e.g. 201912345K" value={f.uen ?? ''} onChange={(e) => setF({ ...f, uen: e.target.value })} /></Field>
         <Field label="Customer ID" hint={customer ? undefined : `Leave empty for ${nextCode}`}><input className="input" placeholder={nextCode} value={f.code ?? ''} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
         <Field label="Terms (days)" hint="0 = COD"><input className="input" inputMode="numeric" value={f.terms_days ?? ''} onChange={(e) => setF({ ...f, terms_days: e.target.value.replace(/\D/g, '') })} /></Field>
         <Field label="Address" className="md:col-span-2"><textarea className="input" rows={3} placeholder={'Block / street, #unit\nSingapore 123456'} value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
@@ -417,7 +418,7 @@ export function SlCustomers() {
       return m;
     },
   });
-  const rows = (customers.data ?? []).filter((c) => !q.trim() || [c.name, c.code, c.phone, c.email].some((v) => String(v ?? '').toLowerCase().includes(q.trim().toLowerCase())));
+  const rows = (customers.data ?? []).filter((c) => !q.trim() || [c.name, c.code, c.uen, c.phone, c.email].some((v) => String(v ?? '').toLowerCase().includes(q.trim().toLowerCase())));
   async function remove(c: Row) {
     if (!confirm(`Delete customer ${c.name}?`)) return;
     const { error } = await supabase.from('sg_customers').delete().eq('id', c.id);
@@ -432,10 +433,10 @@ export function SlCustomers() {
       <div className="card overflow-x-auto">
         {customers.isLoading ? <Loading /> : !rows.length ? <Empty>No customers yet.</Empty> : (
           <table className="table">
-            <thead><tr><th>ID</th><th>Customer</th><th>Address</th><th>Phone</th><th>Terms</th><th className="num">Invoices</th><th className="num">Balance owed</th><th /></tr></thead>
+            <thead><tr><th>ID</th><th>Customer</th><th>UEN</th><th>Address</th><th>Phone</th><th>Terms</th><th className="num">Invoices</th><th className="num">Balance owed</th><th /></tr></thead>
             <tbody>{rows.map((c) => { const o = owed.data?.get(c.id); return (
               <tr key={c.id} className={`${can('sg_invoices_edit') ? 'cursor-pointer hover:bg-ink-50' : ''} ${c.is_active ? '' : 'text-ink-300'}`} onClick={() => can('sg_invoices_edit') && setEdit(c)}>
-                <td>{c.code}</td><td className="font-medium">{c.name}</td><td className="whitespace-pre-line text-xs">{c.address}</td><td>{c.phone}</td><td>{termsText(c.terms_days)}</td>
+                <td>{c.code}</td><td className="font-medium">{c.name}</td><td>{c.uen}</td><td className="whitespace-pre-line text-xs">{c.address}</td><td>{c.phone}</td><td>{termsText(c.terms_days)}</td>
                 <td className="num">{o?.n ?? 0}</td><td className="num">{o && o.bal > 0.004 ? sgd(o.bal) : ''}</td>
                 <td>{can('sg_invoices_delete') && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={(e) => { e.stopPropagation(); remove(c); }}><Trash2 size={14} /></button>}</td>
               </tr>); })}</tbody>

@@ -81,6 +81,7 @@ async function build(inv: Row, co: Row) {
   y += 9.5;
   text(String(inv.cust_name ?? ''), M, y, 8.5);
   const by = y;
+  if (inv.cust_uen) { y += 4.6; text(`UEN: ${inv.cust_uen}`, M, y, 8.5); }
   for (const l of String(inv.cust_address ?? '').split('\n').filter(Boolean)) { y += 4.6; text(l, M, y, 8.5); }
   text(`Phone:${inv.cust_phone ?? ''}`, 120, by + 4.6, 8.5);
   text(`Email:${inv.cust_email ?? ''}`, 120, by + 9.2, 8.5);
