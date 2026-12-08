@@ -161,7 +161,7 @@ export function Empty({ icon, title, children }: { icon?: ReactNode; title: stri
 
 const TABS = [
   { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/catalog', label: 'Catalog', icon: LayoutGrid },
+  { to: '/catalog', label: 'Product Catalog', icon: LayoutGrid },
   { to: '/cart', label: 'Cart', icon: ShoppingCart },
   { to: '/orders', label: 'Orders', icon: ClipboardList },
   { to: '/more', label: 'More', icon: Menu },
@@ -205,7 +205,7 @@ export function AppShell() {
       )}
       <nav className="grid grid-cols-5 border-t border-ink-100 bg-white safe-bottom">
         {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive ? 'text-ink-900' : 'text-ink-400'}`}>
+          <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `relative flex flex-col items-center gap-0.5 py-2 text-center text-[11px] font-medium leading-tight ${isActive ? 'text-ink-900' : 'text-ink-400'}`}>
             {({ isActive }) => (
               <>
                 <t.icon size={22} strokeWidth={isActive ? 2.4 : 1.8} className={isActive ? 'text-gold-600' : ''} />

@@ -50,7 +50,7 @@ export function Home() {
       </div>
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
         <div className="grid grid-cols-2 gap-3 p-4">
-          <Tile icon={<LayoutGrid size={22} />} title="Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />
+          <Tile icon={<LayoutGrid size={22} />} title="Product Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />
           <Tile icon={<ClipboardList size={22} />} title="My orders" sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
           <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />
           <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />

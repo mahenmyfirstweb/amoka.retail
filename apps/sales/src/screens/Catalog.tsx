@@ -65,7 +65,7 @@ export default function Catalog() {
   return (
     <div className="pb-4">
       <TopBar
-        title="Catalog"
+        title="Product Catalog"
         back="/"
         right={
           <div className="flex gap-1">
