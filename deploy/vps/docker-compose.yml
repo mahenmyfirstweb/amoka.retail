@@ -12,7 +12,7 @@ services:
       - ./sales:/srv/sales:ro
     labels:
       - traefik.enable=true
-      - "traefik.http.routers.amoka-web.rule=Host(`admin.amoka.shop`) || Host(`sales.amoka.shop`)"
+      - "traefik.http.routers.amoka-web.rule=Host(`admin.amoka.online`) || Host(`sales.amoka.online`)"
       - traefik.http.routers.amoka-web.entrypoints=websecure
       - traefik.http.routers.amoka-web.tls.certresolver=letsencrypt
       - traefik.http.services.amoka-web.loadbalancer.server.port=80

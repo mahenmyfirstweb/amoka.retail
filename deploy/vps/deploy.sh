@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 HOST="${AMOKA_VPS:-root@179.197.242.209}"
 KEY="${AMOKA_VPS_KEY:-$HOME/.ssh/amoka_vps}"
 DIR=/docker/amoka-web
-export VITE_SUPABASE_URL="https://api.amoka.shop"
+export VITE_SUPABASE_URL="https://api.amoka.online"
 export VITE_SUPABASE_ANON_KEY="$(ssh -i "$KEY" -o BatchMode=yes "$HOST" "grep ^ANON_KEY= /docker/amoka-supabase/.env | cut -d= -f2")"
 (cd apps/web && npx vite build --outDir dist-vps --emptyOutDir)
 (cd apps/sales && npx vite build --outDir dist-vps --emptyOutDir)
@@ -17,4 +17,4 @@ scp -q -i "$KEY" -r apps/web/dist-vps/. "$HOST:$DIR/admin.new/"
 scp -q -i "$KEY" -r apps/sales/dist-vps/. "$HOST:$DIR/sales.new/"
 # swap in the new files in one step, then (re)start nginx
 ssh -i "$KEY" -o BatchMode=yes "$HOST" "cd $DIR && rm -rf admin.old sales.old && { [ -d admin ] && mv admin admin.old || true; } && { [ -d sales ] && mv sales sales.old || true; } && mv admin.new admin && mv sales.new sales && docker compose up -d && docker exec amoka-web nginx -s reload"
-echo "Deployed to https://admin.amoka.shop and https://sales.amoka.shop"
+echo "Deployed to https://admin.amoka.online and https://sales.amoka.online"
