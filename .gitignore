@@ -17,3 +17,5 @@ web-build/
 
 # Supabase CLI local state
 supabase/.temp/
+
+dist-vps

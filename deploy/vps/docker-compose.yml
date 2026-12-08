@@ -1,0 +1,18 @@
+# amoka.retail websites on the VPS: admin portal + salesman app, served by nginx behind Traefik.
+# Lives in /docker/amoka-web on the server. Files are uploaded by deploy/vps/deploy.sh.
+name: amoka-web
+services:
+  web:
+    image: nginx:1.27-alpine
+    container_name: amoka-web
+    restart: unless-stopped
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./admin:/srv/admin:ro
+      - ./sales:/srv/sales:ro
+    labels:
+      - traefik.enable=true
+      - "traefik.http.routers.amoka-web.rule=Host(`admin.amoka.shop`) || Host(`sales.amoka.shop`)"
+      - traefik.http.routers.amoka-web.entrypoints=websecure
+      - traefik.http.routers.amoka-web.tls.certresolver=letsencrypt
+      - traefik.http.services.amoka-web.loadbalancer.server.port=80
