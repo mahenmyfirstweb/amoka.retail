@@ -15,6 +15,8 @@ const M = 12;            // margin
 const R = 198;           // right edge
 const sgdFmt = (v: unknown) => `SGD ${Number(v ?? 0).toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const dmy = (d: unknown) => { const s = String(d ?? '').slice(0, 10); const [y, m, dd] = s.split('-'); return y && m && dd ? `${dd}/${m}/${y}` : ''; };
+/** Payment terms as printed: 0 days = COD. */
+export const termsText = (d: unknown) => (Number(d ?? 0) > 0 ? `${Number(d)} days` : 'COD');
 export const TAX_NAMES: Record<string, string> = { ST: 'Standard-rated, GST charged', ZR: 'Zero-rated (0%)', ES: 'Exempt', NT: 'Not taxable / no GST' };
 
 interface Img { data: string; w: number; h: number }
@@ -59,7 +61,7 @@ async function build(inv: Row, co: Row) {
   // ---- details box (right)
   const rows: [string, string][] = [
     ['DATE:', dmy(inv.inv_date)], ['Invoice No', String(inv.invoice_no ?? '')], ['Customer ID', String(inv.cust_code ?? '')],
-    ['Terms', `${inv.terms_days ?? 0} days`],
+    ['Terms', termsText(inv.terms_days)],
   ];
   if (co.bank_account) rows.push([`${String(co.bank_name ?? 'Bank').replace(/ bank$/i, '')} Bank ACC`, String(co.bank_account)]);
   if (co.paynow) rows.push(['Paynow UEN', String(co.paynow)]);

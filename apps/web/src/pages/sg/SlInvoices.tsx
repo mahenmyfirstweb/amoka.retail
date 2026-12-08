@@ -14,7 +14,7 @@ import { useActiveCompany } from '../../lib/company';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, SearchInput, useToast } from '../../components/ui';
 import { ExportButtons } from '../../components/ExportButtons';
 import { num, sgToday, sgd, useSgSettings } from './sgLib';
-import { dmy, downloadSlInvoice, printSlInvoice, TAX_NAMES } from './slInvoicePdf';
+import { dmy, downloadSlInvoice, printSlInvoice, TAX_NAMES, termsText } from './slInvoicePdf';
 
 const amt = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
 const balance = (i: Row) => Math.round((num(i.total) - num(i.paid)) * 100) / 100;
@@ -140,7 +140,7 @@ export function SlInvoiceEdit() {
   const [newCust, setNewCust] = useState(false);
   const [noTouched, setNoTouched] = useState(false);
   const sgSettings = useSgSettings(companyId);
-  const defTerms = String(sgSettings.data?.default_terms_days ?? 45);
+  const defTerms = String(sgSettings.data?.default_terms_days ?? 0);
   const existing = useQuery({
     queryKey: ['sl-invoice', editId],
     enabled: !!editId,
@@ -199,7 +199,7 @@ export function SlInvoiceEdit() {
         <Field label="Invoice no" hint={editId ? undefined : 'Next running number — filled in automatically'}>
           <input className="input" value={f.invoice_no ?? ''} onChange={(e) => { setNoTouched(true); set('invoice_no', e.target.value); }} />
         </Field>
-        <Field label="Terms (days)" hint={cust ? `Customer default: ${cust.terms_days} days` : undefined}>
+        <Field label="Terms (days)" hint={`0 = COD${cust ? ` · customer default: ${termsText(cust.terms_days)}` : ''}`}>
           <input className="input" inputMode="numeric" value={f.terms_days ?? ''} onChange={(e) => set('terms_days', e.target.value.replace(/\D/g, ''))} />
         </Field>
         <Field label="Bill to (customer) *" className="md:col-span-2">
@@ -314,7 +314,7 @@ export function SlInvoiceView() {
       <div className="card mb-4 grid gap-4 p-5 text-sm md:grid-cols-3">
         <div><div className="label">Bill to</div><div className="font-medium">{inv.cust_name}</div><div className="whitespace-pre-line text-ink-500">{inv.cust_address}</div>
           <div className="text-ink-500">{[inv.cust_phone && `Phone: ${inv.cust_phone}`, inv.cust_email && `Email: ${inv.cust_email}`].filter(Boolean).join(' · ')}</div></div>
-        <div className="space-y-0.5"><div><span className="text-ink-400">Customer ID:</span> {inv.cust_code}</div><div><span className="text-ink-400">Terms:</span> {inv.terms_days} days</div><div><span className="text-ink-400">Due:</span> {dmy(inv.due_date)}</div>{inv.container_no && <div><span className="text-ink-400">Container:</span> {inv.container_no}</div>}</div>
+        <div className="space-y-0.5"><div><span className="text-ink-400">Customer ID:</span> {inv.cust_code}</div><div><span className="text-ink-400">Terms:</span> {termsText(inv.terms_days)}</div><div><span className="text-ink-400">Due:</span> {dmy(inv.due_date)}</div>{inv.container_no && <div><span className="text-ink-400">Container:</span> {inv.container_no}</div>}</div>
         <div>{inv.subject && <div><span className="text-ink-400">Subject:</span> <b>{inv.subject}</b></div>}{inv.cargo && <div><span className="text-ink-400">Cargo:</span> <b>{inv.cargo}</b></div>}</div>
       </div>
       <div className="card mb-4 overflow-x-auto">
@@ -373,7 +373,7 @@ function CustomerModal({ open, companyId, customer, onClose, onSaved }: { open: 
   const [f, setF] = useState<Row>({});
   const [err, setErr] = useState<string | null>(null);
   const [key, setKey] = useState<unknown>(null);
-  if (open && key !== (customer ?? 'new')) { setKey(customer ?? 'new'); setErr(null); setF(customer ? { ...customer, terms_days: String(customer.terms_days) } : { code: '', name: '', address: '', phone: '', email: '', terms_days: String(sgSettings.data?.default_terms_days ?? 45), is_active: true }); }
+  if (open && key !== (customer ?? 'new')) { setKey(customer ?? 'new'); setErr(null); setF(customer ? { ...customer, terms_days: String(customer.terms_days) } : { code: '', name: '', address: '', phone: '', email: '', terms_days: String(sgSettings.data?.default_terms_days ?? 0), is_active: true }); }
   if (!open && key !== null) setKey(null);
   async function save() {
     setErr(null);
@@ -389,7 +389,7 @@ function CustomerModal({ open, companyId, customer, onClose, onSaved }: { open: 
         <ErrorBox error={err} />
         <Field label="Customer name *" className="md:col-span-2"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Customer ID" hint={customer ? undefined : `Leave empty for ${nextCode}`}><input className="input" placeholder={nextCode} value={f.code ?? ''} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
-        <Field label="Terms (days)"><input className="input" inputMode="numeric" value={f.terms_days ?? ''} onChange={(e) => setF({ ...f, terms_days: e.target.value.replace(/\D/g, '') })} /></Field>
+        <Field label="Terms (days)" hint="0 = COD"><input className="input" inputMode="numeric" value={f.terms_days ?? ''} onChange={(e) => setF({ ...f, terms_days: e.target.value.replace(/\D/g, '') })} /></Field>
         <Field label="Address" className="md:col-span-2"><textarea className="input" rows={3} placeholder={'Block / street, #unit\nSingapore 123456'} value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
         <Field label="Phone"><input className="input" value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
         <Field label="Email"><input className="input" value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
@@ -435,7 +435,7 @@ export function SlCustomers() {
             <thead><tr><th>ID</th><th>Customer</th><th>Address</th><th>Phone</th><th>Terms</th><th className="num">Invoices</th><th className="num">Balance owed</th><th /></tr></thead>
             <tbody>{rows.map((c) => { const o = owed.data?.get(c.id); return (
               <tr key={c.id} className={`${can('sg_invoices_edit') ? 'cursor-pointer hover:bg-ink-50' : ''} ${c.is_active ? '' : 'text-ink-300'}`} onClick={() => can('sg_invoices_edit') && setEdit(c)}>
-                <td>{c.code}</td><td className="font-medium">{c.name}</td><td className="whitespace-pre-line text-xs">{c.address}</td><td>{c.phone}</td><td>{c.terms_days} days</td>
+                <td>{c.code}</td><td className="font-medium">{c.name}</td><td className="whitespace-pre-line text-xs">{c.address}</td><td>{c.phone}</td><td>{termsText(c.terms_days)}</td>
                 <td className="num">{o?.n ?? 0}</td><td className="num">{o && o.bal > 0.004 ? sgd(o.bal) : ''}</td>
                 <td>{can('sg_invoices_delete') && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={(e) => { e.stopPropagation(); remove(c); }}><Trash2 size={14} /></button>}</td>
               </tr>); })}</tbody>
