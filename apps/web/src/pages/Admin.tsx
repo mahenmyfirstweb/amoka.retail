@@ -332,6 +332,7 @@ export function Settings() {
   const qc = useQueryClient();
   const { data } = useSettings();
   const [s, setS] = useState<Row | null>(null);
+  const [editing, setEditing] = useState(false);
   useEffect(() => { if (data) setS(data); }, [data]);
   if (!s) return <Loading />;
   const f = (k: string, label: string, type = 'text', cls = '') => (
@@ -347,12 +348,15 @@ export function Settings() {
     const { error } = await supabase.from('settings').update({ ...rest, updated_at: new Date().toISOString() }).eq('id', 1);
     if (error) return toast('err', errorMessage(error));
     toast('ok', 'Settings saved');
+    setEditing(false);
     qc.invalidateQueries();
   }
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Company Settings" actions={<button className="btn-primary" onClick={save}>Save</button>} />
-      <div className="card grid gap-4 p-6 md:grid-cols-2">
+      <PageHeader title={editing ? 'Edit Company Settings' : 'Company Settings'} actions={editing
+        ? <><button className="btn-secondary" onClick={() => { setS(data ?? null); setEditing(false); }}>Cancel</button><button className="btn-primary" onClick={save}>Save</button></>
+        : <button className="btn-primary" onClick={() => setEditing(true)}>Edit</button>} />
+      <fieldset disabled={!editing} className="card grid gap-4 p-6 md:grid-cols-2">
         {f('company_name', 'Company name', 'text', 'md:col-span-2')}
         {f('address', 'Address', 'textarea', 'md:col-span-2')}
         {f('phone', 'Phone')}
@@ -369,7 +373,7 @@ export function Settings() {
         <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" checked={s.track_location !== false} onChange={(e) => setS({ ...s, track_location: e.target.checked })} /> Share salesman location with the Live Map while the salesman app is open</label>
         {f('receipt_footer', 'POS receipt footer', 'textarea', 'md:col-span-2')}
         {f('invoice_terms', 'Invoice terms & conditions', 'textarea', 'md:col-span-2')}
-      </div>
+      </fieldset>
     </div>
   );
 }

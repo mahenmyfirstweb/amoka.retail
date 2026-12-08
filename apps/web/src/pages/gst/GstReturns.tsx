@@ -560,6 +560,7 @@ export function GstSettingsPage() {
   const settings = useSettings();
   const periods = useQuery({ queryKey: ['gst-periods'], queryFn: async () => ((await supabase.from('gst_periods').select('*')).data ?? []) as Row[] });
   const [edit, setEdit] = useState<Row | null>(null);
+  const [editing, setEditing] = useState(false);
   const s = edit ?? settings.data ?? {};
   const set = (k: string, v: unknown) => setEdit({ ...s, [k]: v });
   async function save() {
@@ -567,7 +568,7 @@ export function GstSettingsPage() {
     rec.gstin = String(rec.gstin ?? '').toUpperCase().trim() || null;
     const { error } = await supabase.from('gst_settings').upsert({ ...rec, id: 1, updated_at: new Date().toISOString() });
     if (error) return toast('err', errorMessage(error));
-    toast('ok', 'GST settings saved'); setEdit(null); qc.invalidateQueries({ queryKey: ['gst-settings'] });
+    toast('ok', 'GST settings saved'); setEdit(null); setEditing(false); qc.invalidateQueries({ queryKey: ['gst-settings'] });
   }
   async function setPeriod(period: string, patch: Row) {
     const cur = (periods.data ?? []).find((p) => p.period === period) ?? {};
@@ -579,8 +580,10 @@ export function GstSettingsPage() {
   const date = (k: string, label: string) => <Field label={label}><input type="date" className="input" value={(s[k] as string) ?? ''} onChange={(e) => set(k, e.target.value || null)} /></Field>;
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <PageHeader title="GST Settings" subtitle="Company GST details, LUT and filing status" actions={<button className="btn-gold" onClick={save}><CheckCircle2 size={15} /> Save settings</button>} />
-      <div className="card grid gap-4 p-5 md:grid-cols-3">
+      <PageHeader title="GST Settings" subtitle="Company GST details, LUT and filing status" actions={editing
+        ? <><button className="btn-secondary" onClick={() => { setEdit(null); setEditing(false); }}>Cancel</button><button className="btn-gold" onClick={save}><CheckCircle2 size={15} /> Save settings</button></>
+        : <button className="btn-primary" onClick={() => setEditing(true)}>Edit</button>} />
+      <fieldset disabled={!editing} className="card grid gap-4 p-5 md:grid-cols-3">
         {text('legal_name', 'Legal name')}{text('trade_name', 'Trade name')}{text('gstin', 'GSTIN')}
         <Field label="State"><select className="input" value={(s.state as string) ?? HOME_STATE} onChange={(e) => set('state', e.target.value)}>{STATES.map((x) => <option key={x}>{x}</option>)}</select></Field>
         {text('phone', 'Phone')}{text('email', 'Email')}
@@ -588,7 +591,7 @@ export function GstSettingsPage() {
         {text('lut_arn', 'LUT ARN (export without IGST)')}{date('lut_from', 'LUT valid from')}{date('lut_to', 'LUT valid to')}
         {text('bank_name', 'Bank name')}{text('bank_account', 'Account no')}{text('bank_ifsc', 'IFSC')}
         {text('sale_prefix', 'Domestic invoice prefix (info)')}
-      </div>
+      </fieldset>
       <div className="card overflow-x-auto">
         <div className="border-b border-ink-100 px-4 py-3">
           <div className="text-sm font-semibold text-ink-900">Return filing & period lock</div>

@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, FileSpreadsheet, Lock, Plus, Trash2, Unlock } from 'lucide-react';
+import { CheckCircle2, FileSpreadsheet, Lock, Pencil, Plus, Trash2, Unlock } from 'lucide-react';
 import { rpc, supabase, errorMessage } from '../../lib/supabase';
 import type { Row } from '../../lib/data';
 import { dateFmt } from '../../lib/format';
@@ -369,6 +369,8 @@ export function SgSettingsPage() {
   const v = s ?? settings ?? {};
   const [c, setC] = useState<Row | null>(null);
   const cv = c ?? company ?? {};
+  const [editing, setEditing] = useState(false);
+  const cancel = () => { setS(null); setC(null); setEditing(false); };
   async function save() {
     const { error } = await supabase.from('sg_settings').upsert({ company_id: companyId, fye_month: Number(v.fye_month) || 12, gst_quarter_start: Number(v.gst_quarter_start) || 1,
       startup_exemption: !!v.startup_exemption, inv_prefix: String(v.inv_prefix ?? "").trim() || "INV", cit_rebate_pct: n(v.cit_rebate_pct), cit_rebate_cap: n(v.cit_rebate_cap), updated_at: new Date().toISOString() });
@@ -378,13 +380,42 @@ export function SgSettingsPage() {
         gst_reg_no: cv.gst_reg_no, tax_rate: n(cv.tax_rate) || 9, bank_name: cv.bank_name, bank_account: cv.bank_account, paynow: cv.paynow, invoice_terms: cv.invoice_terms, signatory_name: cv.signatory_name ?? null, signature_url: cv.signature_url ?? null, logo_url: cv.logo_url ?? null }).eq('id', companyId!);
       if (e2) return toast('err', errorMessage(e2));
     }
-    toast('ok', 'Saved'); setS(null); setC(null); qc.invalidateQueries({ queryKey: ['sg-settings'] }); qc.invalidateQueries({ queryKey: ['companies'] });
+    toast('ok', 'Saved'); setS(null); setC(null); setEditing(false); qc.invalidateQueries({ queryKey: ['sg-settings'] }); qc.invalidateQueries({ queryKey: ['companies'] });
   }
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const qtrs: Record<number, string> = { 1: 'Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec', 2: 'Feb–Apr, May–Jul, Aug–Oct, Nov–Jan', 3: 'Mar–May, Jun–Aug, Sep–Nov, Dec–Feb' };
+  if (!editing) {
+    const item = (label: string, value: React.ReactNode, extra = '') => (
+      <div className={extra}><div className="label">{label}</div><div className="whitespace-pre-line text-sm text-ink-900">{value === null || value === undefined || value === '' ? <span className="text-ink-300">—</span> : value}</div></div>
+    );
+    const img = (url: unknown, empty: string) => (url ? <img src={String(url)} alt="" className="max-h-20 max-w-[12rem] object-contain" /> : <span className="text-ink-300">{empty}</span>);
+    return (
+      <div className="mx-auto max-w-5xl space-y-5">
+        <Head title="Finance Settings" actions={<button className="btn-primary" onClick={() => setEditing(true)}><Pencil size={15} /> Edit</button>} />
+        {!company?.is_default ? (
+          <div className="card grid gap-5 p-5 md:grid-cols-3">
+            <div className="text-sm font-semibold text-ink-900 md:col-span-3">Company details (printed on invoices)</div>
+            {item('Company name', cv.name)}{item('UEN / Co. Reg. No', cv.reg_no)}{item('GST Reg. No', cv.gst_reg_no)}
+            {item('Address', cv.address, 'md:col-span-3')}
+            {item('Phone', cv.phone)}{item('Email', cv.email)}{item('GST', cv.gst_registered ? `Registered · ${cv.tax_rate ?? 9}%` : 'Not registered')}
+            {item('Bank', cv.bank_name)}{item('Account no', cv.bank_account)}{item('PayNow / UEN', cv.paynow)}
+            {item('Invoice terms', cv.invoice_terms, 'md:col-span-2')}{item('Customer invoice numbers', `${v.inv_prefix ?? 'INV'}YYMM001`)}
+            {item('Signed by', cv.signatory_name)}{item('Company logo', img(cv.logo_url, 'No logo'))}{item('Signature & stamp', img(cv.signature_url, 'No signature'))}
+          </div>
+        ) : <p className="text-sm text-ink-500">{company?.name}: company details are edited in Master → Company.</p>}
+        <div className="card grid gap-5 p-5 md:grid-cols-3">
+          <div className="text-sm font-semibold text-ink-900 md:col-span-3">Year end, GST and corporate tax</div>
+          {item('Financial year ends in', months[(Number(v.fye_month) || 12) - 1])}{item('GST quarters', qtrs[Number(v.gst_quarter_start) || 1])}
+          {item('Start-up tax exemption', v.startup_exemption ? 'Yes (first 3 YAs)' : 'No')}
+          {item('CIT rebate % for this YA', v.cit_rebate_pct)}{item('CIT rebate cap (SGD)', v.cit_rebate_cap)}
+        </div>
+      </div>
+    );
+  }
   const ct = (k: string, label: string, extra = '') => <Field label={label} className={extra}><input className="input" value={(cv[k] as string) ?? ''} onChange={(e) => setC({ ...cv, [k]: e.target.value })} /></Field>;
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <Head title="Finance Settings" actions={<button className="btn-gold" onClick={save}><CheckCircle2 size={15} /> Save</button>} />
+      <Head title="Edit Finance Settings" actions={<><button className="btn-secondary" onClick={cancel}>Cancel</button><button className="btn-gold" onClick={save}><CheckCircle2 size={15} /> Save</button></>} />
       {!company?.is_default ? (
         <div className="card grid gap-4 p-5 md:grid-cols-3">
           <div className="text-sm font-semibold text-ink-900 md:col-span-3">Company details (printed on invoices)</div>
