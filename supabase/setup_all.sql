@@ -6624,3 +6624,13 @@ create trigger sg_invoices_uen before insert or update on sg_invoices for each r
 revoke execute on function trg_sg_invoice_uen() from public, anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- =====================================================================
+-- amoka.retail ERP & POS  |  46 - Footer note printed automatically on every customer invoice
+--   (contact person, thank-you text ...). Typed in Finance Settings.
+-- Run once in Supabase SQL Editor (after 45).
+-- =====================================================================
+
+alter table sg_settings add column if not exists inv_footer text;
+
+notify pgrst, 'reload schema';

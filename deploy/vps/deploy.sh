@@ -15,6 +15,8 @@ ssh -i "$KEY" -o BatchMode=yes "$HOST" "mkdir -p $DIR/admin.new $DIR/sales.new"
 scp -q -i "$KEY" deploy/vps/docker-compose.yml deploy/vps/nginx.conf "$HOST:$DIR/"
 scp -q -i "$KEY" -r apps/web/dist-vps/. "$HOST:$DIR/admin.new/"
 scp -q -i "$KEY" -r apps/sales/dist-vps/. "$HOST:$DIR/sales.new/"
+# keep the previous versions' code files (up to 30 days), so pages opened before this update still work
+ssh -i "$KEY" -o BatchMode=yes "$HOST" "cd $DIR && for s in admin sales; do [ -d \$s/assets ] && find \$s/assets -type f -mtime +30 -delete; [ -d \$s/assets ] && cp -rn \$s/assets/. \$s.new/assets/ || true; done"
 # swap in the new files in one step, then (re)start nginx
 ssh -i "$KEY" -o BatchMode=yes "$HOST" "cd $DIR && rm -rf admin.old sales.old && { [ -d admin ] && mv admin admin.old || true; } && { [ -d sales ] && mv sales sales.old || true; } && mv admin.new admin && mv sales.new sales && docker compose up -d && docker exec amoka-web nginx -s reload"
 echo "Deployed to https://admin.amoka.online and https://sales.amoka.online"

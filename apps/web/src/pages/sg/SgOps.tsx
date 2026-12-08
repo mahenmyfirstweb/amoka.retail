@@ -12,6 +12,7 @@ import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, useToast } f
 import { ExportButtons } from '../../components/ExportButtons';
 import { corporateTax, finYear, lastQuarters, num, sgToday, sgd, taxForm, useAccounts, useSgBooks, useTrialBalance } from './sgLib';
 import { termsText } from './slInvoicePdf';
+import { TermsInput } from './SlInvoices';
 
 const n = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
 function Head({ title, sub, actions }: { title: string; sub?: string; actions?: React.ReactNode }) {
@@ -375,7 +376,7 @@ export function SgSettingsPage() {
   const cancel = () => { setS(null); setC(null); setEditing(false); };
   async function save() {
     const { error } = await supabase.from('sg_settings').upsert({ company_id: companyId, fye_month: Number(v.fye_month) || 12, gst_quarter_start: Number(v.gst_quarter_start) || 1,
-      startup_exemption: !!v.startup_exemption, inv_prefix: String(v.inv_prefix ?? "").trim() || "INV", default_terms_days: Number(v.default_terms_days ?? 0) || 0, cit_rebate_pct: n(v.cit_rebate_pct), cit_rebate_cap: n(v.cit_rebate_cap), updated_at: new Date().toISOString() });
+      startup_exemption: !!v.startup_exemption, inv_prefix: String(v.inv_prefix ?? "").trim() || "INV", inv_footer: String(v.inv_footer ?? "").trim() || null, default_terms_days: Number(v.default_terms_days ?? 0) || 0, cit_rebate_pct: n(v.cit_rebate_pct), cit_rebate_cap: n(v.cit_rebate_cap), updated_at: new Date().toISOString() });
     if (error) return toast('err', errorMessage(error));
     if (c && !company?.is_default) {
       const { error: e2 } = await supabase.from('companies').update({ name: cv.name, address: cv.address, phone: cv.phone, email: cv.email, reg_no: cv.reg_no, gst_registered: !!cv.gst_registered,
@@ -401,7 +402,7 @@ export function SgSettingsPage() {
             {item('Address', cv.address, 'md:col-span-3')}
             {item('Phone', cv.phone)}{item('Email', cv.email)}{item('GST', cv.gst_registered ? `Registered · ${cv.tax_rate ?? 9}%` : 'Not registered')}
             {item('Bank', cv.bank_name)}{item('Account no', cv.bank_account)}{item('PayNow / UEN', cv.paynow)}
-            {item('Invoice terms', cv.invoice_terms, 'md:col-span-2')}{item('Next customer invoice no', nextNo.data ?? `${v.inv_prefix ?? 'INV'}YYMM001`)}{item('Default payment terms', termsText(v.default_terms_days ?? 0))}
+            {item('Invoice terms', cv.invoice_terms, 'md:col-span-2')}{item('Footer note on every customer invoice', v.inv_footer, 'md:col-span-3')}{item('Next customer invoice no', nextNo.data ?? `${v.inv_prefix ?? 'INV'}YYMM001`)}{item('Default payment terms', termsText(v.default_terms_days ?? 0))}
             {item('Signed by', cv.signatory_name)}{item('Company logo', img(cv.logo_url, 'No logo'))}{item('Signature & stamp', img(cv.signature_url, 'No signature'))}
           </div>
         ) : <p className="text-sm text-ink-500">{company?.name}: company details are edited in Master → Company.</p>}
@@ -428,7 +429,8 @@ export function SgSettingsPage() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!cv.gst_registered} onChange={(e) => setC({ ...cv, gst_registered: e.target.checked })} /> GST registered</label>
           {ct('invoice_terms', 'Invoice terms', 'md:col-span-2')}
           <Field label="Customer invoice prefix (letters only)" hint={`Year + month + running number are added: ${String(v.inv_prefix ?? 'INV').trim() || 'INV'}${sgToday().slice(2, 4)}${sgToday().slice(5, 7)}001, 002 …`}><input className="input" value={(v.inv_prefix as string) ?? ''} onChange={(e) => setS({ ...v, inv_prefix: e.target.value })} /></Field>
-          <Field label="Default payment terms (days)" hint="0 = COD (cash on delivery). For new customers and new invoices"><input className="input" inputMode="numeric" value={String(v.default_terms_days ?? 0)} onChange={(e) => setS({ ...v, default_terms_days: e.target.value.replace(/\D/g, '') })} /></Field>
+          <Field label="Footer note on every customer invoice" className="md:col-span-3" hint="Printed automatically at the bottom of all customer invoices"><textarea className="input" rows={4} value={(v.inv_footer as string) ?? ''} onChange={(e) => setS({ ...v, inv_footer: e.target.value })} /></Field>
+          <Field label="Default payment terms" hint="For new customers and new invoices"><TermsInput value={v.default_terms_days ?? 0} onChange={(d) => setS({ ...v, default_terms_days: d })} /></Field>
           {ct('signatory_name', 'Signed by (name on invoices)')}
           <ImageUpload label="Company logo (printed on customer invoices)" empty="No logo" value={(cv.logo_url as string) ?? null} onChange={(url) => setC({ ...cv, logo_url: url })} />
           <ImageUpload label="Signature & stamp (printed on customer invoices)" empty="No signature" value={(cv.signature_url as string) ?? null} onChange={(url) => setC({ ...cv, signature_url: url })} />

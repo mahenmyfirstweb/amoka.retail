@@ -49,6 +49,22 @@ async function loadInvoice(id: number) {
   return r;
 }
 
+/** Payment terms: COD (cash on delivery, stored as 0 days) or a number of days. */
+export function TermsInput({ value, onChange }: { value: unknown; onChange: (v: string) => void }) {
+  const n = Number(value ?? 0) || 0;
+  const days = n > 0 || String(value ?? '0') === '';   // '' = days being typed
+  return (
+    <div className="flex gap-2">
+      <select className="input w-56" value={days ? 'DAYS' : 'COD'} onChange={(e) => onChange(e.target.value === 'DAYS' ? String(n > 0 ? n : 30) : '0')}>
+        <option value="COD">COD (Cash on Delivery)</option>
+        <option value="DAYS">Credit (number of days)</option>
+      </select>
+      {days && <input className="input w-24" inputMode="numeric" value={n > 0 ? String(n) : ''} onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))} />}
+      {days && <span className="self-center text-sm text-ink-500">days</span>}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 // List
 // ---------------------------------------------------------------------------------------------
@@ -199,8 +215,8 @@ export function SlInvoiceEdit() {
         <Field label="Invoice no" hint={editId ? undefined : 'Next running number — filled in automatically'}>
           <input className="input" value={f.invoice_no ?? ''} onChange={(e) => { setNoTouched(true); set('invoice_no', e.target.value); }} />
         </Field>
-        <Field label="Terms (days)" hint={`0 = COD${cust ? ` · customer default: ${termsText(cust.terms_days)}` : ''}`}>
-          <input className="input" inputMode="numeric" value={f.terms_days ?? ''} onChange={(e) => set('terms_days', e.target.value.replace(/\D/g, ''))} />
+        <Field label="Payment terms" hint={cust ? `Customer default: ${termsText(cust.terms_days)}` : undefined}>
+          <TermsInput value={f.terms_days} onChange={(v) => set('terms_days', v)} />
         </Field>
         <Field label="Bill to (customer) *" className="md:col-span-2">
           <div className="flex gap-2">
@@ -268,7 +284,8 @@ export function SlInvoiceView() {
   const qc = useQueryClient();
   const toast = useToast();
   const { data: inv, isLoading, error } = useQuery({ queryKey: ['sl-invoice', id], queryFn: () => loadInvoice(id) });
-  const co = companies.find((c) => c.id === inv?.company_id) ?? {};
+  const sgSet = useSgSettings(inv?.company_id ?? null);
+  const co = { ...(companies.find((c) => c.id === inv?.company_id) ?? {}), inv_footer: sgSet.data?.inv_footer };
   const money = useQuery({
     queryKey: ['sl-money-accs', inv?.company_id],
     enabled: !!inv?.company_id,
@@ -330,6 +347,7 @@ export function SlInvoiceView() {
           </tbody>
         </table>
         {inv.notes && <p className="whitespace-pre-line border-t border-ink-100 p-4 text-sm text-ink-600">{inv.notes}</p>}
+        {co.inv_footer && <p className="whitespace-pre-line border-t border-ink-100 p-4 text-xs text-ink-500">{co.inv_footer}</p>}
       </div>
       <div className="card p-5">
         <h3 className="mb-2 font-semibold">Payments received</h3>
@@ -390,7 +408,7 @@ function CustomerModal({ open, companyId, customer, onClose, onSaved }: { open: 
         <Field label="Customer name *" className="md:col-span-2"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="UEN (optional)" className="md:col-span-2"><input className="input" placeholder="e.g. 201912345K" value={f.uen ?? ''} onChange={(e) => setF({ ...f, uen: e.target.value })} /></Field>
         <Field label="Customer ID" hint={customer ? undefined : `Leave empty for ${nextCode}`}><input className="input" placeholder={nextCode} value={f.code ?? ''} onChange={(e) => setF({ ...f, code: e.target.value })} /></Field>
-        <Field label="Terms (days)" hint="0 = COD"><input className="input" inputMode="numeric" value={f.terms_days ?? ''} onChange={(e) => setF({ ...f, terms_days: e.target.value.replace(/\D/g, '') })} /></Field>
+        <Field label="Payment terms"><TermsInput value={f.terms_days} onChange={(v) => setF({ ...f, terms_days: v })} /></Field>
         <Field label="Address" className="md:col-span-2"><textarea className="input" rows={3} placeholder={'Block / street, #unit\nSingapore 123456'} value={f.address ?? ''} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
         <Field label="Phone"><input className="input" value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
         <Field label="Email"><input className="input" value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>

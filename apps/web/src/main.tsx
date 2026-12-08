@@ -86,6 +86,12 @@ function RequireAuth() {
   return <Outlet />;
 }
 
+// A new version was published while this page was open, so its old code files are gone: reload once to get the new version.
+window.addEventListener('vite:preloadError', (e) => {
+  const k = 'amoka.reloadedAt';
+  if (Date.now() - Number(sessionStorage.getItem(k) || 0) > 30_000) { sessionStorage.setItem(k, String(Date.now())); e.preventDefault(); location.reload(); }
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

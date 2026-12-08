@@ -141,6 +141,13 @@ async function build(inv: Row, co: Row) {
   if (inv.notes) {
     for (const l of pdf.splitTextToSize(String(inv.notes), R - M) as string[]) { text(l, M, y, 8.5); y += 4.4; }
   }
+  // company footer note (Finance Settings), on every invoice
+  if (co.inv_footer) {
+    y += 2;
+    for (const l of String(co.inv_footer).split('\n')) {
+      for (const w of (l.trim() ? pdf.splitTextToSize(l.trim(), R - M) : ['']) as string[]) { text(w, M, y, 8.5); y += 4.4; }
+    }
+  }
 
   // ---- signature
   y = Math.max(y + 8, 240);
