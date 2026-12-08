@@ -157,16 +157,20 @@ export function SlInvoiceEdit() {
   const [noTouched, setNoTouched] = useState(false);
   const sgSettings = useSgSettings(companyId);
   const defTerms = String(sgSettings.data?.default_terms_days ?? 0);
+  // Always load fresh for editing (own key, no cache), then fill the form once
   const existing = useQuery({
-    queryKey: ['sl-invoice', editId],
+    queryKey: ['sl-invoice-edit', editId],
     enabled: !!editId,
-    queryFn: async () => {
-      const r = await loadInvoice(editId!);
-      setF({ ...r, terms_days: String(r.terms_days ?? '') });
-      setLines((r.lines as Row[]).map((l) => ({ description: l.description, tax_code: l.tax_code, amount: String(l.amount), account_id: l.account_id })));
-      return r;
-    },
+    gcTime: 0,
+    staleTime: 0,
+    queryFn: () => loadInvoice(editId!),
   });
+  useEffect(() => {
+    const r = existing.data;
+    if (!r) return;
+    setF({ ...r, terms_days: String(r.terms_days ?? '') });
+    setLines((r.lines as Row[]).map((l) => ({ description: l.description, tax_code: l.tax_code, amount: String(l.amount), account_id: l.account_id })));
+  }, [existing.data]);
   const nextNo = useQuery({
     queryKey: ['sl-next-no', companyId, f?.inv_date],
     enabled: !editId && !!companyId && !!f?.inv_date,
@@ -205,6 +209,7 @@ export function SlInvoiceEdit() {
     } catch (e) { setErr(errorMessage(e)); } finally { setBusy(false); }
   }
 
+  if (editId && existing.error) return <ErrorBox error={existing.error} />;
   if (editId && (existing.isLoading || !f)) return <Loading />;
   if (!f) return null;
   return (
