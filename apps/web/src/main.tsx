@@ -21,7 +21,7 @@ import { GstDashboard, GstSettingsPage, Gstr1Page, Gstr2bPage, Gstr3bPage, Purch
 import { IndiaSaleNew, IndiaSalesList } from './pages/gst/IndiaSales';
 import { SgAging, SgBalanceSheet, SgFinanceDashboard, SgJournals, SgLedger, SgProfitLoss, SgTrialBalance } from './pages/sg/SgReports';
 import { SgBankRec, SgBills, SgChart, SgCorporateTax, SgGstF5, SgSettingsPage } from './pages/sg/SgOps';
-import { SlCustomers, SlInvoiceEdit, SlInvoiceList, SlInvoiceView } from './pages/sg/SlInvoices';
+import { SlCustomers, SlInternalInvoices, SlInvoiceEdit, SlInvoiceList, SlInvoiceView } from './pages/sg/SlInvoices';
 import { BankBookPage, ExpensesPage, LedgersPage, PaymentsPage, ProfitLossPage } from './pages/gst/Money';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
@@ -151,6 +151,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="sl/invoices/:id" element={<SlInvoiceView />} />
                   <Route path="sl/invoices/:id/edit" element={<SlInvoiceEdit />} />
                   <Route path="sl/customers" element={<SlCustomers />} />
+                  <Route path="sl/internal-invoices" element={<SlInternalInvoices />} />
                   <Route path="intake/new" element={<IntakeEdit />} />
                   <Route path="intake/:id" element={<IntakeView />} />
                   <Route path="intake/:id/edit" element={<IntakeEdit />} />

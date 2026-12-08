@@ -438,3 +438,78 @@ export function SlCustomers() {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Internal invoices: containers sold to the group company (Amoka) — made from an approved stock intake
+// ---------------------------------------------------------------------------------------------
+export function SlInternalInvoices() {
+  const { company, companyId } = useActiveCompany();
+  const nav = useNavigate();
+  const [from, setFrom] = useState(`${sgToday().slice(0, 4)}-01-01`);
+  const [to, setTo] = useState(sgToday());
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['sl-internal', companyId, from, to],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const [docs, ready] = await Promise.all([
+        supabase.from('sales_docs').select('id, doc_no, doc_date, total, tax, paid, credited, status, customer:customers(name)')
+          .eq('company_id', companyId!).eq('type', 'INVOICE').not('linked_purchase_id', 'is', null)
+          .gte('doc_date', `${from}T00:00:00+08:00`).lte('doc_date', `${to}T23:59:59+08:00`).order('doc_date', { ascending: false }),
+        supabase.from('stock_intakes').select('id, intake_no, container_no, arrival_date, sold_invoice_id, status').eq('status', 'APPROVED').order('arrival_date', { ascending: false }),
+      ]);
+      const err = docs.error ?? ready.error;
+      if (err) throw err;
+      const intakes = (ready.data ?? []) as Row[];
+      const byInv = new Map(intakes.filter((i) => i.sold_invoice_id).map((i) => [i.sold_invoice_id, i]));
+      const voided = new Set(((docs.data ?? []) as Row[]).filter((d) => d.status === 'VOID').map((d) => d.id));
+      return {
+        docs: ((docs.data ?? []) as Row[]).map((d): Row => ({ ...d, intake: byInv.get(d.id) })),
+        pending: intakes.filter((i) => !i.sold_invoice_id || voided.has(i.sold_invoice_id)),
+      };
+    },
+  });
+  const docs = data?.docs ?? [];
+  const live = docs.filter((d) => d.status !== 'VOID');
+  const sum = (k: string) => live.reduce((s, d) => s + num(d[k]), 0);
+  return (
+    <div className="mx-auto max-w-7xl">
+      <PageHeader title="Internal Invoices" subtitle={`${company?.name ?? ''} · containers sold to the group company`}
+        actions={<ExportButtons title="Internal Invoices" subtitle={`${dmy(from)} – ${dmy(to)}`} landscape />} />
+      {company?.is_default && <div className="mb-4 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-800">Switch the working location (top right) to Star Lucents Pte Ltd to see its internal invoices.</div>}
+      <ErrorBox error={error} />
+      {!!data?.pending.length && (
+        <div className="card mb-4 p-4">
+          <div className="mb-2 text-sm font-semibold text-ink-900">Containers received, not invoiced yet</div>
+          <div className="flex flex-wrap gap-2">
+            {data.pending.map((i) => (
+              <Link key={i.id} to={`/intake/${i.id}`} className="btn-secondary">{i.intake_no}{i.container_no ? ` · ${i.container_no}` : ''} → Invoice</Link>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-ink-400">Open the container and click “Invoice container to Amoka”.</p>
+        </div>
+      )}
+      <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
+        <Field label="From"><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <Field label="To"><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+      </div>
+      <div className="card overflow-x-auto" data-report>
+        {isLoading ? <Loading /> : !docs.length ? <Empty>No internal invoices in this period.</Empty> : (
+          <table className="table">
+            <thead><tr><th>Date</th><th>Invoice no</th><th>Sold to</th><th>Container</th><th className="num">Before GST</th><th className="num">GST</th><th className="num">Total</th><th className="num">Paid</th><th className="num">Balance</th><th>Status</th></tr></thead>
+            <tbody>
+              {docs.map((d) => { const bal = num(d.total) - num(d.paid) - num(d.credited); return (
+                <tr key={d.id} className={`cursor-pointer hover:bg-ink-50 ${d.status === 'VOID' ? 'text-ink-300 line-through' : ''}`} onClick={() => nav(`/sales/INVOICE/${d.id}`)}>
+                  <td>{dmy(d.doc_date)}</td><td className="font-medium">{d.doc_no}</td><td>{d.customer?.name}</td>
+                  <td>{d.intake ? `${d.intake.intake_no}${d.intake.container_no ? ` · ${d.intake.container_no}` : ''}` : ''}</td>
+                  <td className="num">{sgd(num(d.total) - num(d.tax))}</td><td className="num">{sgd(d.tax)}</td><td className="num font-medium">{sgd(d.total)}</td>
+                  <td className="num">{sgd(d.paid)}</td><td className="num">{d.status === 'VOID' ? '' : sgd(bal)}</td>
+                  <td><Badge color={d.status === 'VOID' ? 'gray' : bal <= 0.004 ? 'green' : 'amber'}>{d.status === 'VOID' ? 'Deleted' : bal <= 0.004 ? 'Paid' : 'Unpaid'}</Badge></td>
+                </tr>); })}
+              <tr className="font-semibold"><td colSpan={4}>Total ({live.length})</td><td className="num">{sgd(sum('total') - sum('tax'))}</td><td className="num">{sgd(sum('tax'))}</td><td className="num">{sgd(sum('total'))}</td><td className="num">{sgd(sum('paid'))}</td><td className="num">{sgd(sum('total') - sum('paid') - sum('credited'))}</td><td /></tr>
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
