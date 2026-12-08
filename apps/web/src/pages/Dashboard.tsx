@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CalendarDays, Clock4, Package, ShoppingBag, TrendingUp, Truck, Wallet } from 'lucide-react';
 import { rpc, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { useActiveCompany } from '../lib/company';
 import { useSettings, type Row } from '../lib/data';
 import { dateFmt, longDate, money, qtyFmt } from '../lib/format';
 import { Empty, Loading, PageHeader, Stat, StatusBadge } from '../components/ui';
@@ -34,16 +35,17 @@ function BarChart({ data }: { data: { date: string; total: number }[] }) {
 }
 
 export default function Dashboard() {
+  const { companyId } = useActiveCompany();
   const { profile, locationId } = useAuth();
   const { data: settings } = useSettings();
   const { data: d, isLoading } = useQuery({
-    queryKey: ['dashboard', locationId],
-    queryFn: () => rpc<Row>('dashboard_summary', { p_location: null }),
+    queryKey: ['dashboard', locationId, companyId],
+    queryFn: () => rpc<Row>('dashboard_summary', { p_location: null, p_company: companyId }),
   });
   const { data: recent = [] } = useQuery({
-    queryKey: ['recent-invoices'],
+    queryKey: ['recent-invoices', companyId],
     queryFn: async () =>
-      (await supabase.from('sales_docs').select('id, doc_no, doc_date, total, paid, credited, status, customer:customers(name)').eq('type', 'INVOICE').order('id', { ascending: false }).limit(8)).data ?? [],
+      (await supabase.from('sales_docs').select('id, doc_no, doc_date, total, paid, credited, status, customer:customers(name)').eq('type', 'INVOICE').eq('company_id', companyId ?? 0).order('id', { ascending: false }).limit(8)).data ?? [],
   });
   const cur = settings?.currency ?? '';
   const hour = new Date().getHours();

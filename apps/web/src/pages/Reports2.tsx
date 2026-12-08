@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
 import { rpc, supabase } from '../lib/supabase';
+import { useActiveCompany } from '../lib/company';
 import { useLookup, usePaymodes, useSettings, type Row } from '../lib/data';
 import { dateFmt, isoDate, money } from '../lib/format';
 import { Empty, ErrorBox, Field, Loading, PageHeader } from '../components/ui';
@@ -30,14 +31,15 @@ function useSalesmen() {
 // 1. Customer outstanding
 // =====================================================================
 export function CustomerOutstandingReport() {
+  const { companyId } = useActiveCompany();
   const { data: areas } = useLookup('areas');
   const { data: salesmen } = useSalesmen();
   const [asOf, setAsOf] = useState(isoDate());
   const [salesman, setSalesman] = useState('');
   const [area, setArea] = useState('');
   const { data = [], isLoading, error } = useQuery({
-    queryKey: ['rep-cust-out', asOf, salesman, area],
-    queryFn: () => rpc<Row[]>('report_customer_outstanding', { p_as_of: asOf, p_salesman: salesman || null, p_area: area ? Number(area) : null }),
+    queryKey: ['rep-cust-out', asOf, salesman, area, companyId],
+    queryFn: () => rpc<Row[]>('report_customer_outstanding', { p_as_of: asOf, p_salesman: salesman || null, p_area: area ? Number(area) : null, p_company: companyId }),
   });
   const sum = (k: string) => data.reduce((s, r) => s + Number(r[k] ?? 0), 0);
   return (
@@ -90,6 +92,7 @@ export function CustomerOutstandingReport() {
 // 3. Receipt report
 // =====================================================================
 export function ReceiptReport() {
+  const { companyId } = useActiveCompany();
   const { data: paymodes } = usePaymodes();
   const { data: salesmen } = useSalesmen();
   const [from, setFrom] = useState(isoDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
@@ -97,11 +100,12 @@ export function ReceiptReport() {
   const [paymode, setPaymode] = useState('');
   const [user, setUser] = useState('');
   const { data = [], isLoading, error } = useQuery({
-    queryKey: ['rep-receipts', from, to, paymode, user],
+    queryKey: ['rep-receipts', from, to, paymode, user, companyId],
     queryFn: async () => {
       let q = supabase.from('receipts')
         .select('id, receipt_no, receipt_date, amount, reference, cheque_no, status, customer:customers(name), paymode:paymodes(name), user:profiles(full_name), allocations:receipt_allocations(amount, doc:sales_docs(doc_no))')
         .gte('receipt_date', `${from}T00:00:00`).lte('receipt_date', `${to}T23:59:59`).eq('status', 'ACTIVE').order('receipt_date');
+      if (companyId) q = q.eq('company_id', companyId);
       if (paymode) q = q.eq('paymode_id', Number(paymode));
       if (user) q = q.eq('user_id', user);
       const { data, error } = await q.limit(5000);
@@ -157,13 +161,15 @@ export function ReceiptReport() {
 // 2b. Invoice list (used as a tab of the Sales Report)
 // =====================================================================
 export function InvoiceRegister({ from, to, location }: { from: string; to: string; location: string }) {
+  const { companyId } = useActiveCompany();
   const { data = [], isLoading, error } = useQuery({
-    queryKey: ['rep-invoices', from, to, location],
+    queryKey: ['rep-invoices', from, to, location, companyId],
     queryFn: async () => {
       let q = supabase.from('sales_docs')
         .select('id, doc_no, type, doc_date, subtotal, tax, total, paid, credited, is_pos, customer:customers(name), user:profiles(full_name)')
         .in('type', ['INVOICE', 'RETURN']).neq('status', 'VOID')
         .gte('doc_date', `${from}T00:00:00`).lte('doc_date', `${to}T23:59:59`).order('doc_date');
+      if (companyId) q = q.eq('company_id', companyId);
       if (location) q = q.eq('location_id', Number(location));
       const { data, error } = await q.limit(5000);
       if (error) throw new Error(error.message);

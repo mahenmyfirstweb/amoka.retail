@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
 import { rpc, supabase } from '../lib/supabase';
+import { useActiveCompany } from '../lib/company';
 import { useLookup, useSettings, type Row } from '../lib/data';
 import { dateFmt, isoDate, money, qtyFmt } from '../lib/format';
 import { Empty, ErrorBox, Field, Loading, PageHeader, Tabs } from '../components/ui';
@@ -17,15 +18,16 @@ function monthStart() {
 }
 
 export function SalesReport({ profit }: { profit?: boolean }) {
+  const { companyId } = useActiveCompany();
   const { data: locations } = useLookup('locations');
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(isoDate());
   const [group, setGroup] = useState(profit ? 'product' : 'day');
   const [loc, setLoc] = useState('');
   const { data = [], isLoading, error } = useQuery({
-    queryKey: ['report-sales', from, to, group, loc],
+    queryKey: ['report-sales', from, to, group, loc, companyId],
     enabled: group !== 'invoices',
-    queryFn: () => rpc<Row[]>('report_sales', { p_from: from, p_to: to, p_group: group, p_location: loc ? Number(loc) : null }),
+    queryFn: () => rpc<Row[]>('report_sales', { p_from: from, p_to: to, p_group: group, p_location: loc ? Number(loc) : null, p_company: companyId }),
   });
   const tot = data.reduce((t, r) => ({ qty: t.qty + Number(r.qty), amount: t.amount + Number(r.amount), cost: t.cost + Number(r.cost), profit: t.profit + Number(r.profit), invoices: t.invoices + Number(r.invoices) }), { qty: 0, amount: 0, cost: 0, profit: 0, invoices: 0 });
 
@@ -96,9 +98,10 @@ export function SalesReport({ profit }: { profit?: boolean }) {
 }
 
 export function AgingReport({ kind }: { kind: 'CUSTOMER' | 'SUPPLIER' }) {
+  const { companyId } = useActiveCompany();
   const { data = [], isLoading, error } = useQuery({
-    queryKey: ['aging', kind],
-    queryFn: () => rpc<Row[]>('report_aging', { p_kind: kind }),
+    queryKey: ['aging', kind, companyId],
+    queryFn: () => rpc<Row[]>('report_aging', { p_kind: kind, p_company: companyId }),
   });
   const cols = [['current_amt', 'Current'], ['d30', '1–30'], ['d60', '31–60'], ['d90', '61–90'], ['over90', '90+'], ['total', 'Total']] as const;
   const sum = (k: string) => data.reduce((s, r) => s + Number(r[k] ?? 0), 0);
@@ -131,6 +134,7 @@ export function AgingReport({ kind }: { kind: 'CUSTOMER' | 'SUPPLIER' }) {
 }
 
 export function CustomerStatement() {
+  const { companyId } = useActiveCompany();
   const { data: settings } = useSettings();
   const params = new URLSearchParams(location.search);
   const [customer, setCustomer] = useState<Row | null>(params.get('customer') ? { id: Number(params.get('customer')), name: '…' } : null);
@@ -142,9 +146,9 @@ export function CustomerStatement() {
     queryFn: async () => (await supabase.from('customers').select('*').eq('id', customer!.id).single()).data,
   });
   const { data = [], isLoading } = useQuery({
-    queryKey: ['statement', customer?.id, from, to],
+    queryKey: ['statement', customer?.id, from, to, companyId],
     enabled: !!customer,
-    queryFn: () => rpc<Row[]>('customer_statement', { p_customer: customer!.id, p_from: from, p_to: to }),
+    queryFn: () => rpc<Row[]>('customer_statement', { p_customer: customer!.id, p_from: from, p_to: to, p_company: companyId }),
   });
   const closing = data.length ? Number(data[data.length - 1].balance) : 0;
   return (

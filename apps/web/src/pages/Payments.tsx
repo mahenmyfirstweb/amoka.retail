@@ -89,6 +89,8 @@ export function PaymentNew({ kind }: { kind: Kind }) {
   const qc = useQueryClient();
   const toast = useToast();
   const { locationId } = useAuth();
+  const { companyId: activeCompany } = useActiveCompany();
+  const [docCompany, setDocCompany] = useState<number | null>(null);   // editing: the receipt's own company
   const { data: paymodes } = usePaymodes();
   const { data: banks } = useBanks();
   const [party, setParty] = useState<Row | null>(null);
@@ -122,12 +124,12 @@ export function PaymentNew({ kind }: { kind: Kind }) {
       for (const x of r.allocations ?? []) a[x.doc_id] = round2((a[x.doc_id] ?? 0) + Number(x.amount));
       setEditNo(r.receipt_no); setParty(r.customer); setPaymodeId(r.paymode_id ?? ''); setBankId(r.bank_id ?? '');
       setAmount(Number(r.amount)); setDate(isoDate(new Date(r.receipt_date))); setReference(r.reference ?? '');
-      setChequeNo(r.cheque_no ?? ''); setChequeDate(r.cheque_date ?? ''); setNotes(r.notes ?? ''); setOrig(a); setAlloc(a);
+      setChequeNo(r.cheque_no ?? ''); setChequeDate(r.cheque_date ?? ''); setNotes(r.notes ?? ''); setOrig(a); setAlloc(a); setDocCompany(r.company_id ?? null);
     });
   }, [editId]);
 
   const { data: openDocs = [] } = useQuery({
-    queryKey: ['open-docs', kind, party?.id, orig],
+    queryKey: ['open-docs', kind, party?.id, orig, docCompany ?? activeCompany],
     enabled: !!party,
     queryFn: async () => {
       const { data } = await supabase
@@ -136,6 +138,7 @@ export function PaymentNew({ kind }: { kind: Kind }) {
         .eq('type', c.docType)
         .eq(`${c.party}_id`, party!.id)
         .neq('status', 'VOID')
+        .eq('company_id', docCompany ?? activeCompany ?? 0)   // only this company's invoices
         .order('doc_date');
       // when editing, this receipt's own allocations count as still open
       return (data ?? []).map((d) => ({ ...d, outstanding: round2(d.total - d.paid - d.credited + (orig[d.id] ?? 0)) })).filter((d) => d.outstanding > 0.004);
