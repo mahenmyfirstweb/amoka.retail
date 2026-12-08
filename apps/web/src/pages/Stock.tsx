@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Printer, Trash2 } from 'lucide-react';
+import { Plus, Printer, Trash2, XCircle } from 'lucide-react';
 import { supabase, rpc } from '../lib/supabase';
 import { useLookup, useSettings, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -324,7 +324,7 @@ export function StockAdjustNew() {
   const [type, setType] = useState('');
   const [remarks, setRemarks] = useState('');
   const [lines, setLines] = useState<AdjLine[]>([]);
-  const [picking, setPicking] = useState(true);
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -336,7 +336,6 @@ export function StockAdjustNew() {
       inHand = Number(data?.qty ?? 0);
     }
     setLines((ls) => [...ls, { product_id: p.id, code: p.code, name: p.name, pcs: perCarton(p), pcs0: perCarton(p), inHand, sign: 1, c: 0, l: 0 }]);
-    setPicking(false);
   }
   const set = (i: number, patch: Partial<AdjLine>) => setLines(lines.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
@@ -397,10 +396,10 @@ export function StockAdjustNew() {
 
         <div className="card overflow-visible p-5">
           <div className="mb-4 inline-block rounded-lg bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white">Products Info</div>
-          <div className="mb-3 flex items-center gap-3">
-            <button className="flex h-11 w-11 items-center justify-center rounded-full bg-ink-900 text-gold-300 shadow" onClick={() => setPicking(true)} title="Add product" disabled={!loc}><Plus size={20} /></button>
-            {picking && loc && <div className="flex-1"><ProductPicker onPick={add} locationId={loc} autoFocus placeholder="Search product name / code / barcode…" /></div>}
-            {!loc && <span className="text-sm text-ink-400">Select the location first</span>}
+          <div className="mb-3">
+            {loc
+              ? <ProductPicker onPick={add} locationId={loc} autoFocus placeholder="+ Search product name / code / barcode to add…" />
+              : <span className="text-sm text-ink-400">Select the location first</span>}
           </div>
           <div className="overflow-x-auto">
             <table className="table">
@@ -416,7 +415,7 @@ export function StockAdjustNew() {
                 </tr>
               </thead>
               <tbody>
-                {!lines.length && <tr><td colSpan={13} className="py-10 text-center text-ink-400">Click + and search a product</td></tr>}
+                {!lines.length && <tr><td colSpan={13} className="py-10 text-center text-ink-400">Search a product above, or click + below</td></tr>}
                 {lines.map((l, i) => {
                   const adj = l.sign * joinQty(l.c, l.l, l.pcs);
                   return (
@@ -439,6 +438,15 @@ export function StockAdjustNew() {
               </tbody>
             </table>
           </div>
+          {loc && (
+            <div className="mt-3 flex items-center gap-3">
+              <button type="button" title="Add product" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-500 text-white shadow hover:bg-gold-600"
+                onClick={() => setPicking((a) => !a)}>{picking ? <XCircle size={18} /> : <Plus size={18} />}</button>
+              {picking
+                ? <div className="flex-1"><ProductPicker onPick={add} locationId={loc} placeholder="Search product to add…" autoFocus /></div>
+                : <button type="button" className="text-sm font-medium text-ink-500 hover:text-ink-800" onClick={() => setPicking(true)}>Add product</button>}
+            </div>
+          )}
         </div>
       </div>
     </div>
