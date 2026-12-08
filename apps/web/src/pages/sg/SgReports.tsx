@@ -376,16 +376,18 @@ export function SgAging() {
     queryKey: ['sg-aging', companyId],
     enabled: !!companyId,
     queryFn: async () => {
-      const [inv, grn, bills] = await Promise.all([
+      const [inv, grn, bills, cinv] = await Promise.all([
         supabase.from('sales_docs').select('doc_no, doc_date, due_date, total, paid, credited, party:customers(name)').eq('company_id', companyId!).eq('type', 'INVOICE').neq('status', 'VOID'),
         supabase.from('purchase_docs').select('doc_no, doc_date, due_date, total, paid, credited, party:suppliers(name)').eq('company_id', companyId!).eq('type', 'GRN').neq('status', 'VOID'),
         supabase.from('sg_bills').select('bill_no, bill_date, total, supplier_name, paid_account_id, sup:suppliers(name)').eq('company_id', companyId!).is('paid_account_id', null),
+        supabase.from('sg_invoices').select('invoice_no, inv_date, due_date, total, paid, cust_name').eq('company_id', companyId!).eq('status', 'ACTIVE'),
       ]);
       const err = inv.error ?? grn.error ?? bills.error;
       if (err) throw new Error(errorMessage(err));
       const open = (rows: Row[]) => rows.map((r) => ({ party: r.party?.name ?? '—', no: r.doc_no, due: String(r.due_date ?? r.doc_date).slice(0, 10), bal: num(r.total) - num(r.paid) - num(r.credited) })).filter((r) => r.bal > 0.004);
       return {
-        debtors: open((inv.data ?? []) as Row[]),
+        debtors: [...open((inv.data ?? []) as Row[]),
+          ...((cinv.data ?? []) as Row[]).map((r) => ({ party: r.cust_name ?? '—', no: r.invoice_no, due: String(r.due_date ?? r.inv_date).slice(0, 10), bal: num(r.total) - num(r.paid) })).filter((r) => r.bal > 0.004)],
         creditors: [...open((grn.data ?? []) as Row[]), ...((bills.data ?? []) as Row[]).map((b) => ({ party: b.sup?.name ?? b.supplier_name ?? '—', no: b.bill_no ?? 'Bill', due: b.bill_date, bal: num(b.total) }))],
       };
     },

@@ -272,7 +272,7 @@ export function Users() {
 }
 
 const AREAS: [string, string][] = [
-  ['web_portal', 'Can log in to web portal'], ['export_invoice', 'Export invoice & packing list'], ['india_stock', 'Product inventory (India)'], ['india_packing', 'Sticker & cover inventory'], ['india_accounts', 'India accounts & GST'], ['sg_accounts', 'Singapore finance & GST (F5, corporate tax)'], ['gst_lock', 'GST filing / period lock'], ['mobile_app', 'Can log in to salesman app'],
+  ['web_portal', 'Can log in to web portal'], ['export_invoice', 'Export invoice & packing list'], ['india_stock', 'Product inventory (India)'], ['india_packing', 'Sticker & cover inventory'], ['india_accounts', 'India accounts & GST'], ['sg_accounts', 'Singapore finance & GST (F5, corporate tax)'], ['sg_invoices', 'Customer invoices (cargo / freight) – add'], ['sg_invoices_edit', 'Customer invoices – edit'], ['sg_invoices_delete', 'Customer invoices – delete (void)'],['gst_lock', 'GST filing / period lock'], ['mobile_app', 'Can log in to salesman app'],
   ['settings', 'Company settings'], ['users', 'Users & roles'], ['masters', 'General masters'], ['products', 'Products'],
   ['prices', 'Customer / supplier prices'], ['customers', 'Customers – add'], ['customers_edit', 'Customers – edit'], ['customers_delete', 'Customers – delete'], ['suppliers', 'Suppliers'], ['stock', 'Stock adjust / take / transfer'],
   ['pos', 'Web POS'], ['sales_quote', 'Sales quote'], ['sales_order', 'Sales order'], ['sales_invoice', 'Sales invoice – add'], ['sales_invoice_edit', 'Sales invoice – edit'], ['sales_invoice_delete', 'Sales invoice – delete (void)'],

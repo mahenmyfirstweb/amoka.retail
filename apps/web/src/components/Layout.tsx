@@ -202,6 +202,17 @@ export const MENU: Group[] = [
     ],
   },
   {
+    label: 'Customer Invoices',
+    region: 'SG',
+    icon: <FileText size={17} />,
+    need: 'sg_invoices',
+    items: [
+      { to: '/sl/invoices', label: 'Customer Invoices', need: 'sg_invoices' },
+      { to: '/sl/invoices/new', label: 'New Invoice', need: 'sg_invoices' },
+      { to: '/sl/customers', label: 'Invoice Customers', need: 'sg_invoices' },
+    ],
+  },
+  {
     label: 'Finance & GST (SG)',
     region: 'SG',
     icon: <Landmark size={17} />,

@@ -371,11 +371,11 @@ export function SgSettingsPage() {
   const cv = c ?? company ?? {};
   async function save() {
     const { error } = await supabase.from('sg_settings').upsert({ company_id: companyId, fye_month: Number(v.fye_month) || 12, gst_quarter_start: Number(v.gst_quarter_start) || 1,
-      startup_exemption: !!v.startup_exemption, cit_rebate_pct: n(v.cit_rebate_pct), cit_rebate_cap: n(v.cit_rebate_cap), updated_at: new Date().toISOString() });
+      startup_exemption: !!v.startup_exemption, inv_prefix: String(v.inv_prefix ?? "").trim() || "INV-", cit_rebate_pct: n(v.cit_rebate_pct), cit_rebate_cap: n(v.cit_rebate_cap), updated_at: new Date().toISOString() });
     if (error) return toast('err', errorMessage(error));
     if (c && !company?.is_default) {
       const { error: e2 } = await supabase.from('companies').update({ name: cv.name, address: cv.address, phone: cv.phone, email: cv.email, reg_no: cv.reg_no, gst_registered: !!cv.gst_registered,
-        gst_reg_no: cv.gst_reg_no, tax_rate: n(cv.tax_rate) || 9, bank_name: cv.bank_name, bank_account: cv.bank_account, paynow: cv.paynow, invoice_terms: cv.invoice_terms }).eq('id', companyId!);
+        gst_reg_no: cv.gst_reg_no, tax_rate: n(cv.tax_rate) || 9, bank_name: cv.bank_name, bank_account: cv.bank_account, paynow: cv.paynow, invoice_terms: cv.invoice_terms, signatory_name: cv.signatory_name ?? null, signature_url: cv.signature_url ?? null }).eq('id', companyId!);
       if (e2) return toast('err', errorMessage(e2));
     }
     toast('ok', 'Saved'); setS(null); setC(null); qc.invalidateQueries({ queryKey: ['sg-settings'] }); qc.invalidateQueries({ queryKey: ['companies'] });
@@ -394,6 +394,9 @@ export function SgSettingsPage() {
           {ct('bank_name', 'Bank')}{ct('bank_account', 'Account no')}{ct('paynow', 'PayNow / UEN')}
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!cv.gst_registered} onChange={(e) => setC({ ...cv, gst_registered: e.target.checked })} /> GST registered</label>
           {ct('invoice_terms', 'Invoice terms', 'md:col-span-2')}
+          <Field label="Customer invoice number starts with" hint="Followed by the date, e.g. STAR/INV-15082026"><input className="input" value={(v.inv_prefix as string) ?? ''} onChange={(e) => setS({ ...v, inv_prefix: e.target.value })} /></Field>
+          {ct('signatory_name', 'Signed by (name on invoices)')}
+          <SignatureUpload value={(cv.signature_url as string) ?? null} onChange={(url) => setC({ ...cv, signature_url: url })} />
         </div>
       ) : <p className="text-sm text-ink-500">{company?.name}: company details are edited in Master → Company.</p>}
       <div className="card grid gap-4 p-5 md:grid-cols-3">
@@ -406,6 +409,29 @@ export function SgSettingsPage() {
         <Field label="CIT rebate cap (SGD)"><input className="input" inputMode="decimal" value={v.cit_rebate_cap ?? ''} onChange={(e) => setS({ ...v, cit_rebate_cap: e.target.value })} /></Field>
       </div>
       <p className="text-xs text-ink-400">GST F5 quarters are locked from the GST F5 page after filing. Opening balances: Journals → Manual journal → tick “Opening balances”.</p>
+    </div>
+  );
+}
+
+/** Signature + company stamp image for customer invoices. Kept in the database (only logged-in staff can read it), not as a public file. */
+function SignatureUpload({ value, onChange }: { value: string | null; onChange: (url: string | null) => void }) {
+  const toast = useToast();
+  function pick(file: File) {
+    if (file.size > 400_000) return toast('err', 'Image is too large — use one under 400 KB');
+    const fr = new FileReader();
+    fr.onload = () => { onChange(String(fr.result)); toast('ok', 'Signature added — click Save'); };
+    fr.readAsDataURL(file);
+  }
+  return (
+    <div className="md:col-span-3">
+      <span className="label">Signature & stamp (printed on customer invoices)</span>
+      <div className="flex items-center gap-4 rounded-xl border border-dashed border-ink-200 p-3">
+        <div className="flex h-20 w-48 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-ink-100">
+          {value ? <img src={value} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-ink-400">No signature</span>}
+        </div>
+        <label className="btn-secondary cursor-pointer">Upload image<input type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => e.target.files?.[0] && pick(e.target.files[0])} /></label>
+        {value && <button type="button" className="btn-ghost text-rose-600" onClick={() => onChange(null)}>Remove</button>}
+      </div>
     </div>
   );
 }
