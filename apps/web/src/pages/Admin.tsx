@@ -190,6 +190,25 @@ export function Users() {
   const [editing, setEditing] = useState<Row | null>(null);
   const [adding, setAdding] = useState<Row | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [newPw, setNewPw] = useState('');
+  const { data: resets = [] } = useQuery({
+    queryKey: ['password-resets'],
+    queryFn: async () => ((await supabase.from('password_reset_requests').select('*').eq('status', 'OPEN').order('created_at', { ascending: false })).data ?? []) as Row[],
+  });
+
+  async function setPassword(userId: string) {
+    if (newPw.length < 8) return toast('err', 'New password must be at least 8 characters');
+    const { data, error } = await supabase.functions.invoke('admin-users', { body: { action: 'set_password', user_id: userId, password: newPw } });
+    if (error || data?.error) return toast('err', data?.error ?? error?.message ?? 'Failed');
+    toast('ok', 'New password set. Tell the user the new password.');
+    setNewPw('');
+    qc.invalidateQueries({ queryKey: ['password-resets'] });
+  }
+  async function dismissReset(id: number) {
+    const { error } = await supabase.from('password_reset_requests').update({ status: 'DISMISSED', done_at: new Date().toISOString(), done_by: profile?.id }).eq('id', id);
+    if (error) return toast('err', errorMessage(error));
+    qc.invalidateQueries({ queryKey: ['password-resets'] });
+  }
 
   async function saveUser() {
     const { id, username, full_name, phone, role, location_id, is_active } = editing!;
@@ -219,6 +238,26 @@ export function Users() {
   return (
     <div>
       <PageHeader title="User Master" subtitle="New sign-ups are inactive until you activate them" actions={<button className="btn-primary" onClick={() => setAdding({ role: 'SALESMAN', location_id: locations?.[0]?.id })}><UserPlus size={16} /> New user</button>} />
+      {resets.length > 0 && (
+        <div className="card mb-4 border-amber-300 bg-amber-50 p-4">
+          <div className="mb-2 font-semibold text-amber-900">Password reset requests ({resets.length})</div>
+          <div className="divide-y divide-amber-200">
+            {resets.map((r) => {
+              const u = users.find((x: Row) => x.id === r.user_id);
+              return (
+                <div key={r.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium text-ink-900">{u?.full_name ?? r.email} <span className="font-normal text-ink-500">· {r.email}{r.app ? ` · from ${r.app}` : ''}</span></div>
+                    <div className="text-xs text-ink-500">{new Date(r.created_at).toLocaleString('en-GB')}{r.note ? ` · “${r.note}”` : ''}</div>
+                  </div>
+                  {u && <button className="btn-primary btn-sm" onClick={() => { setNewPw(''); setEditing({ ...u }); }}>Set new password</button>}
+                  <button className="btn-ghost btn-sm" onClick={() => dismissReset(r.id)}>Dismiss</button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="card overflow-hidden">
         {isLoading ? <Loading /> : (
           <table className="table">
@@ -248,6 +287,14 @@ export function Users() {
             <Field label="Role"><select className="input" value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
             <Field label="Default location"><select className="input" value={editing.location_id ?? ''} onChange={(e) => setEditing({ ...editing, location_id: Number(e.target.value) || null })}><option value="">—</option>{locations?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} /> Active (can log in)</label>
+            <div className="rounded-xl border border-ink-200 bg-ink-50 p-3 sm:col-span-2">
+              <div className="label">Set new password (forgot password)</div>
+              <div className="flex gap-2">
+                <input className="input" type="text" placeholder="At least 8 characters" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+                <button type="button" className="btn-gold shrink-0" onClick={() => setPassword(editing.id)}>Set password</button>
+              </div>
+              <div className="mt-1 text-xs text-ink-500">Then tell the user the new password. They can change it later in My account.</div>
+            </div>
           </div>
         )}
       </Modal>

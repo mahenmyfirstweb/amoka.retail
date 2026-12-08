@@ -21,16 +21,16 @@
   --color-ink-950: #110f1a;
 
   /* violet — menus, headers, main buttons */
-  --color-brand-50: #f5f1ff;
-  --color-brand-100: #ebe2ff;
-  --color-brand-200: #d7c6ff;
-  --color-brand-300: #b99bff;
-  --color-brand-400: #9a6cf7;
-  --color-brand-500: #7c45ea;
-  --color-brand-600: #6630d6;
-  --color-brand-700: #5522b8;
-  --color-brand-800: #451c95;
-  --color-brand-900: #351672;
+  --color-brand-50: #f6f2ff;
+  --color-brand-100: #ede5ff;
+  --color-brand-200: #dccbff;
+  --color-brand-300: #c2a6ff;
+  --color-brand-400: #a57ffb;
+  --color-brand-500: #8b5cf6;
+  --color-brand-600: #7c4ff0;
+  --color-brand-700: #6d42e3;
+  --color-brand-800: #5b35c4;
+  --color-brand-900: #4a2b9e;
   --color-brand-950: #220c4d;
 
   /* Amoka orange and yellow (logo swoosh) — highlights */
@@ -45,9 +45,9 @@
   --color-gold-800: #7a3b0c;
 
   --color-cocoa: #8e2ad6;
-  --color-grape-400: #b45cf0;
-  --color-grape-500: #a03ee6;
-  --color-grape-600: #8e2ad6;
+  --color-grape-400: #c38bf5;
+  --color-grape-500: #b06ef0;
+  --color-grape-600: #a05ae8;
 }
 
 

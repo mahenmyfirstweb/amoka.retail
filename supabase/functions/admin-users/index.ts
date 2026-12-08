@@ -27,8 +27,24 @@ Deno.serve(async (req) => {
   const { data: allowed, error: permErr } = await asCaller.rpc('can', { p_area: 'users' });
   if (permErr || !allowed) return json({ error: 'Only administrators can create users' }, 403);
 
-  // 2. Validate input.
   const body = await req.json().catch(() => ({}));
+
+  // Set a new password for an existing user (forgot-password requests in User Master).
+  if (body.action === 'set_password') {
+    const userId = String(body.user_id ?? '');
+    const newPassword = String(body.password ?? '');
+    if (!userId) return json({ error: 'Select the user' }, 400);
+    if (newPassword.length < 8) return json({ error: 'Password must be at least 8 characters' }, 400);
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { error } = await admin.auth.admin.updateUserById(userId, { password: newPassword });
+    if (error) return json({ error: error.message }, 400);
+    const { data: me } = await asCaller.auth.getUser();
+    await admin.from('password_reset_requests').update({ status: 'DONE', done_at: new Date().toISOString(), done_by: me?.user?.id ?? null })
+      .eq('user_id', userId).eq('status', 'OPEN');
+    return json({ ok: true });
+  }
+
+  // 2. Validate input.
   const email = String(body.email ?? '').trim().toLowerCase();
   const password = String(body.password ?? '');
   const fullName = String(body.full_name ?? '').trim();

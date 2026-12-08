@@ -2,12 +2,13 @@ import { BrandLogo } from '../Brand';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bluetooth, ChevronRight, ClipboardList, CloudUpload, Fuel as FuelIcon, HandCoins, LayoutGrid, LogOut, Printer, Receipt, RefreshCw, ScrollText, Store as StoreIcon, Undo2, Wallet } from 'lucide-react';
+import { ArrowRight, Bluetooth, CheckCircle2, ChevronRight, Eye, EyeOff, KeyRound, Lock, Mail, ClipboardList, CloudUpload, Fuel as FuelIcon, HandCoins, LayoutGrid, LogOut, Printer, Receipt, RefreshCw, ScrollText, Store as StoreIcon, Undo2, Wallet } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { dateTimeFmt, longDate, money } from '../lib/format';
 import { bluetoothSupported, connectPrinter, forgetPrinter, paperWidth, printReceipt, printerName, setPaperWidth } from '../lib/printer';
 import { SunToggle } from '../lib/sun';
+import { LoginScene } from './LoginScene';
 import { Sheet, TopBar, useToast, CompanyPicker } from '../ui';
 
 export function Home() {
@@ -86,6 +87,9 @@ export function More() {
   const [auto, setAuto] = useState(localStorage.getItem('amoka.sales.autoprint') === '1');
 
   const [printerHelp, setPrinterHelp] = useState<string | null>(null);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pw, setPw] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
   async function pair() {
     try {
       setPrinter(await connectPrinter());
@@ -105,6 +109,15 @@ export function More() {
     setPrinter(null);
     setPrinterHelp(null);
     toast('ok', 'Print will use the phone print screen (choose RawBT / your printer there)');
+  }
+  async function changePw() {
+    if (pw.length < 8) return toast("err", "Password must be at least 8 characters");
+    setPwBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    setPwBusy(false);
+    if (error) return toast("err", error.message);
+    toast("ok", "Password changed");
+    setPwOpen(false);
   }
   async function test() {
     try {
@@ -141,6 +154,10 @@ export function More() {
           <Item icon={<Printer size={18} />} label="Use phone print (no pairing)" sub={printer ? "Forget paired printer and use RawBT / Android print" : "Active — prints via the phone print screen"} onClick={usePhonePrint} />
         </Section>
 
+        <Section title="Account">
+          <Item icon={<KeyRound size={18} />} label="Change password" sub="Set a new password for this login" onClick={() => { setPw(""); setPwOpen(true); }} />
+        </Section>
+
         <Section title="Data">
           <Item icon={<RefreshCw size={18} className={syncing ? 'animate-spin' : ''} />} label="Refresh catalog & shops" sub={lastSync ? `Last: ${dateTimeFmt(lastSync)}` : undefined} onClick={() => refreshData(true).then(() => toast('ok', 'Updated')).catch((e) => toast('err', e.message))} />
           <Item icon={<CloudUpload size={18} />} label="Send offline orders" sub={`${pending.length} waiting${online ? '' : ' · offline'}`} onClick={() => syncPending()} />
@@ -153,6 +170,10 @@ export function More() {
           </p>
         </Section>
 
+        <Sheet open={pwOpen} onClose={() => setPwOpen(false)} title="Change password"
+          footer={<button className="btn-primary w-full" disabled={pwBusy} onClick={changePw}>{pwBusy ? "Saving…" : "Save new password"}</button>}>
+          <input className="input" type="text" autoComplete="new-password" placeholder="New password (at least 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
+        </Sheet>
         <PrinterHelp reason={printerHelp} onClose={() => setPrinterHelp(null)} onRetry={() => { setPrinterHelp(null); pair(); }} onPhonePrint={usePhonePrint} />
         <button className="btn-secondary w-full text-rose-600" onClick={() => (pending.length && !confirm(`${pending.length} offline orders are not sent yet. Sign out anyway?`) ? null : signOut())}><LogOut size={17} /> Sign out</button>
       </div>
@@ -177,38 +198,103 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showPw, setShowPw] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotNote, setForgotNote] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
+  const toast = useToast();
   if (ready && session && profile?.is_active && permissions.has('mobile_app')) return <Navigate to="/" replace />;
   const blocked = ready && session && profile && (!profile.is_active || !permissions.has('mobile_app'));
 
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Good morning!' : hour < 17 ? 'Good afternoon!' : 'Good evening!';
+
   return (
-    <div className="flex min-h-full flex-col bg-gradient-to-br from-brand-800 via-brand-600 to-sea-500 px-6 text-white safe-top">
-      <div className="flex flex-1 flex-col justify-center">
-        <div className="mx-auto w-full max-w-sm">
-          <div className="mb-10 text-center">
-            <BrandLogo className="mx-auto mb-5 h-32 drop-shadow-[0_16px_36px_rgba(0,0,0,0.5)]" light />
-            <div className="mt-1 text-xs uppercase tracking-[0.3em] text-gold-300">Sales</div>
+    <div className="relative flex min-h-full flex-col overflow-hidden bg-white text-ink-900">
+      <LoginScene />
+      <div className="relative z-10 flex flex-1 flex-col px-6 safe-top">
+        <div className="flex h-[30vh] min-h-[190px] items-end justify-center pb-2">
+          <div className="login-pop rounded-full bg-white p-2 shadow-[0_12px_40px_-8px_rgba(26,75,196,0.45)]">
+            <BrandLogo className="h-24" />
+          </div>
+        </div>
+        <div className="mx-auto w-full max-w-sm pt-3">
+          <div className="mb-6 text-center">
+            <h1 className="text-[26px] font-bold tracking-tight text-ink-900">{hello} Let's get started</h1>
+            <p className="mt-1 text-sm font-medium text-ink-500">Sign in to take orders and collect payments</p>
           </div>
           <form className="space-y-4" onSubmit={async (e) => {
             e.preventDefault(); setBusy(true); setError(null);
             try { await signIn(email.trim(), password); } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
           }}>
-            {!supabaseConfigured && <div className="rounded-xl bg-rose-600/20 p-3 text-sm text-rose-200">Supabase is not configured (apps/sales/.env).</div>}
-            {error && <div className="rounded-xl bg-rose-600/20 p-3 text-sm text-rose-200">{error}</div>}
+            {!supabaseConfigured && <div className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">Supabase is not configured (apps/sales/.env).</div>}
+            {error && <div className="rounded-xl bg-rose-50 p-3 text-sm font-medium text-rose-700 ring-1 ring-rose-200">{error}</div>}
             {blocked && (
-              <div className="rounded-xl bg-amber-500/20 p-3 text-sm text-amber-100">
+              <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
                 {!profile!.is_active ? 'Your account is waiting for activation by the office.' : 'Your role does not have access to the sales app. Ask the admin to enable "salesman app" for your role.'}
                 <button type="button" className="mt-2 block font-semibold underline" onClick={signOut}>Use another account</button>
               </div>
             )}
-            <input className="input border-white bg-white text-ink-900 placeholder:text-ink-400" type="email" placeholder="Email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <input className="input border-white bg-white text-ink-900 placeholder:text-ink-400" type="password" placeholder="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            <button className="btn-gold w-full py-3.5 text-base" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            <div className="relative">
+              <Mail size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-600" />
+              <input className="input rounded-2xl border-2 border-brand-100 bg-white py-3.5 pl-11 shadow-sm focus:border-brand-500 focus:ring-brand-100" type="email" placeholder="Email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </div>
+            <div className="relative">
+              <Lock size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-600" />
+              <input className="input rounded-2xl border-2 border-brand-100 bg-white py-3.5 pl-11 pr-12 shadow-sm focus:border-brand-500 focus:ring-brand-100" type={showPw ? 'text' : 'password'} placeholder="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-ink-500" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'}>
+                {showPw ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            <div className="flex justify-end">
+              <button type="button" className="text-sm font-semibold text-brand-700" onClick={() => { setForgotEmail(email); setForgotSent(false); setForgot(true); }}>Forgot password?</button>
+            </div>
+            <button className="btn w-full rounded-2xl bg-gradient-to-r from-brand-700 to-sea-500 py-3.5 text-base text-white shadow-lg shadow-brand-500/30" disabled={busy}>
+              {busy ? 'Signing in…' : <>Sign in <ArrowRight size={18} /></>}
+            </button>
           </form>
         </div>
+        <div className="mt-auto pb-6 pt-8 text-center text-xs font-medium text-ink-500 safe-bottom">
+          © {new Date().getFullYear()} AMOKA TRADING PTE LTD · All rights reserved
+        </div>
       </div>
-      <div className="pb-6 text-center text-xs text-brand-200 safe-bottom">© {new Date().getFullYear()} AMOKA TRADING PTE LTD</div>
+
+      <Sheet open={forgot} onClose={() => setForgot(false)} title="Forgot password"
+        footer={forgotSent
+          ? <button className="btn-primary w-full" onClick={() => setForgot(false)}>OK</button>
+          : <button className="btn-primary w-full" disabled={forgotBusy} onClick={sendForgot}>{forgotBusy ? 'Sending…' : 'Send request to office'}</button>}>
+        {forgotSent ? (
+          <div className="space-y-2 py-2 text-center">
+            <CheckCircle2 size={44} className="mx-auto text-emerald-600" />
+            <div className="text-base font-semibold">Request sent</div>
+            <p className="text-sm text-ink-600">The office will set a new password for you and tell you. Then sign in with the new password.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-ink-600">Enter your login email. The office gets your request and sets a new password for you.</p>
+            <input className="input" type="email" placeholder="Your login email" value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
+            <input className="input" placeholder="Message (optional, e.g. your phone number)" value={forgotNote} onChange={(e) => setForgotNote(e.target.value)} />
+          </div>
+        )}
+      </Sheet>
     </div>
   );
+
+  async function sendForgot() {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(forgotEmail.trim())) return toast('err', 'Enter your login email');
+    setForgotBusy(true);
+    try {
+      const { error } = await supabase.rpc('request_password_reset', { p_email: forgotEmail.trim(), p_note: forgotNote.trim() || null, p_app: 'sales app' });
+      if (error) throw error;
+      setForgotSent(true);
+    } catch (e) {
+      toast('err', navigator.onLine ? (e as Error).message : 'You are offline. Connect to the internet and try again.');
+    } finally {
+      setForgotBusy(false);
+    }
+  }
 }
 
 /** Shown when pairing fails: what to check, and the phone-print (RawBT) alternative. */

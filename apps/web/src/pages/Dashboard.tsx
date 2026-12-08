@@ -53,7 +53,7 @@ export default function Dashboard() {
   if (isLoading || !d) return <Loading />;
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-800 via-brand-600 to-grape-500 p-8 text-white shadow-xl">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-500 to-grape-400 p-8 text-white shadow-xl">
         <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-gold-400/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cocoa/50 blur-3xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-6">
