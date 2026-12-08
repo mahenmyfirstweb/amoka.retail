@@ -8,8 +8,8 @@ services:
     restart: unless-stopped
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./admin:/srv/admin:ro
-      - ./sales:/srv/sales:ro
+      # whole folder, so the admin/ and sales/ folders swapped in by deploy.sh are seen at once
+      - ./:/srv:ro
     labels:
       - traefik.enable=true
       - "traefik.http.routers.amoka-web.rule=Host(`admin.amoka.online`) || Host(`sales.amoka.online`)"
