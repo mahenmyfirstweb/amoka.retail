@@ -720,8 +720,8 @@ function LogoUpload({ value, onChange }: { value: string | null; onChange: (url:
     <div>
       <span className="label">Company logo (PNG with transparent background looks best)</span>
       <div className="flex items-center gap-4 rounded-xl border border-dashed border-ink-200 p-3">
-        <div className="flex h-20 w-36 items-center justify-center rounded-lg bg-ink-950 p-2">
-          {value ? <img src={value} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-ink-400">No logo</span>}
+        <div className="flex h-20 w-36 items-center justify-center rounded-lg bg-brand-800 p-2">
+          {value ? <img src={value} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-brand-200">No logo</span>}
         </div>
         <div className="flex gap-2">
           <label className="btn-secondary cursor-pointer">{busy ? 'Uploading…' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} /></label>

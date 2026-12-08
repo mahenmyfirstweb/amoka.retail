@@ -6,6 +6,7 @@ import { supabase } from './lib/supabase';
 import { price } from './lib/format';
 import { daysSince, overdueAge } from '../../../packages/shared/receipts';
 import { startTracking, stopTracking } from './lib/location';
+import { SunToggle } from './lib/sun';
 
 // ---------- toast ----------
 const ToastCtx = createContext<(kind: 'ok' | 'err', text: string) => void>(() => {});
@@ -22,7 +23,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="pointer-events-none fixed inset-x-0 top-3 z-[70] flex flex-col items-center gap-2 px-4 safe-top">
         {t.map((x) => (
-          <div key={x.id} className={`flex max-w-md items-start gap-2 rounded-2xl px-4 py-3 text-sm font-medium shadow-xl ${x.kind === 'ok' ? 'bg-ink-900 text-white' : 'bg-rose-600 text-white'}`}>
+          <div key={x.id} className={`flex max-w-md items-start gap-2 rounded-2xl px-4 py-3 text-sm font-medium shadow-xl ${x.kind === 'ok' ? 'bg-brand-700 text-white' : 'bg-rose-600 text-white'}`}>
             {x.kind === 'ok' ? <CheckCircle2 size={18} className="text-gold-300" /> : <AlertCircle size={18} />}
             {x.text}
           </div>
@@ -35,7 +36,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function TopBar({ title, back, right }: { title: ReactNode; back?: boolean | string; right?: ReactNode }) {
   const nav = useNavigate();
   return (
-    <header className="sticky top-0 z-30 bg-ink-950 text-white safe-top">
+    <header className="sticky top-0 z-30 bg-brand-800 text-white safe-top">
       <div className="flex h-14 items-center gap-2 px-3">
         {back && (
           <button className="-ml-1 rounded-full p-2 active:bg-white/10" onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))}>
@@ -43,6 +44,7 @@ export function TopBar({ title, back, right }: { title: ReactNode; back?: boolea
           </button>
         )}
         <div className="min-w-0 flex-1 truncate font-display text-lg tracking-wide">{title}</div>
+        <SunToggle />
         {right}
       </div>
     </header>
@@ -128,7 +130,7 @@ function QtyInput({ value, onChange, full }: { value: number; onChange: (v: numb
 export function Stepper({ value, onChange, step = 1, size = 'md', full = false }: { value: number; onChange: (v: number) => void; step?: number; size?: 'sm' | 'md'; full?: boolean }) {
   const s = size === 'sm' ? 'h-8 w-8' : 'h-10 w-10';
   return (
-    <div className={`flex items-center rounded-full bg-ink-900 text-white shadow-sm ${full ? 'w-full justify-between' : ''}`} onClick={(e) => e.stopPropagation()}>
+    <div className={`flex items-center rounded-full bg-brand-700 text-white shadow-sm ${full ? 'w-full justify-between' : ''}`} onClick={(e) => e.stopPropagation()}>
       <button className={`${s} flex shrink-0 items-center justify-center rounded-full text-lg active:bg-white/10`} onClick={(e) => { e.stopPropagation(); onChange(Math.max(0, value - step)); }}>−</button>
       <QtyInput value={value} onChange={onChange} full={full} />
       <button className={`${s} flex shrink-0 items-center justify-center rounded-full text-lg active:bg-white/10`} onClick={(e) => { e.stopPropagation(); onChange(value + step); }}>+</button>
@@ -196,7 +198,7 @@ export function AppShell() {
         <Outlet />
       </main>
       {showCartBar && (
-        <NavLink to="/cart" className="mx-3 mb-2 flex items-center justify-between rounded-2xl bg-gradient-to-r from-ink-900 to-ink-800 px-5 py-3.5 text-white shadow-xl">
+        <NavLink to="/cart" className="mx-3 mb-2 flex items-center justify-between rounded-2xl bg-gradient-to-r from-brand-700 to-brand-600 px-5 py-3.5 text-white shadow-xl">
           <span className="text-sm"><b>{count}</b> item{count === 1 ? '' : 's'}</span>
           <span className="font-semibold">View cart · {price(total)}</span>
         </NavLink>
@@ -310,7 +312,7 @@ export function OutstandingPanel({ status }: { status: Row | null | undefined })
   if (!status) return null;
   const overdue = Number(status.overdue_amount) > 0.004;
   return (
-    <div className={`overflow-hidden rounded-2xl ring-1 ${overdue ? 'bg-rose-50 ring-rose-200' : 'bg-ink-900 ring-ink-900'}`}>
+    <div className={`overflow-hidden rounded-2xl ring-1 ${overdue ? 'bg-rose-50 ring-rose-200' : 'bg-brand-700 ring-brand-700'}`}>
       <div className={`flex items-end justify-between px-4 py-3 ${overdue ? 'bg-rose-600 text-white' : 'text-white'}`}>
         <div>
           <div className="text-[11px] uppercase tracking-wider opacity-80">Shop total outstanding</div>

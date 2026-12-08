@@ -50,7 +50,7 @@ export default function Orders() {
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pt-3">
         <button className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${todayOnly ? 'bg-gold-400 text-ink-950' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setTodayOnly(!todayOnly)}>Today{todayOnly ? ' ✕' : ''}</button>
         {[['', 'All'], ['ORDER', 'Orders'], ['INVOICE', 'Invoices'], ['RETURN', 'Returns'], ['QUOTE', 'Quotes']].map(([k, l]) => (
-          <button key={k} className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${type === k ? 'bg-ink-900 text-white' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setType(k)}>{l}</button>
+          <button key={k} className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${type === k ? 'bg-brand-700 text-white' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setType(k)}>{l}</button>
         ))}
       </div>
 

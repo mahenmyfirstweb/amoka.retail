@@ -288,7 +288,7 @@ export default function DocView({ kind }: { kind: DocKind }) {
                 </>
               )}
               {showBalance && customerBalance !== undefined && (
-                <div className="mt-3 flex justify-between rounded-lg bg-ink-900 px-3 py-2 font-semibold text-white">
+                <div className="mt-3 flex justify-between rounded-lg bg-brand-700 px-3 py-2 font-semibold text-white">
                   <span>Total outstanding (all invoices)</span>
                   <span className="tabular-nums">{settings?.currency} {money(Number(customerBalance))}</span>
                 </div>

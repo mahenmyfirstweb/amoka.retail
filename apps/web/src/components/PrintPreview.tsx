@@ -60,7 +60,7 @@ export function OutstandingPanel({ status, currency = 'SGD' }: { status: Row | n
   const overdue = Number(status.overdue_amount) > 0.004;
   return (
     <div className={`no-print mb-5 overflow-hidden rounded-2xl ring-1 ${overdue ? 'ring-rose-200' : 'ring-ink-100'}`}>
-      <div className={`flex flex-wrap items-end justify-between gap-4 px-5 py-4 text-white ${overdue ? 'bg-gradient-to-r from-rose-700 to-rose-500' : 'bg-gradient-to-r from-ink-900 to-ink-700'}`}>
+      <div className={`flex flex-wrap items-end justify-between gap-4 px-5 py-4 text-white ${overdue ? 'bg-gradient-to-r from-rose-700 to-rose-500' : 'bg-gradient-to-r from-brand-700 to-brand-500'}`}>
         <div>
           <div className="text-[11px] uppercase tracking-wider opacity-80">Shop total outstanding</div>
           <div className="font-display text-3xl font-semibold tabular-nums">{currency} {money(status.outstanding)}</div>

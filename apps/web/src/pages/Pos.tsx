@@ -130,7 +130,7 @@ export default function Pos() {
         >
           <Play size={16} /> Start shift
         </button>
-        <Link to="/" className="mt-3 block text-xs text-ink-400 hover:text-white">← Back to portal</Link>
+        <Link to="/" className="mt-3 block text-xs text-brand-100 hover:text-white">← Back to portal</Link>
       </Gate>
     );
   }
@@ -138,8 +138,8 @@ export default function Pos() {
   return (
     <div className="flex h-screen flex-col bg-ink-50">
       {/* Top bar */}
-      <header className="flex h-14 shrink-0 items-center gap-3 bg-ink-950 px-4 text-white">
-        <Link to="/" className="rounded-lg p-1.5 text-ink-300 hover:bg-white/10 hover:text-white" title="Back to portal"><ArrowLeft size={18} /></Link>
+      <header className="flex h-14 shrink-0 items-center gap-3 bg-brand-800 px-4 text-white">
+        <Link to="/" className="rounded-lg p-1.5 text-brand-100 hover:bg-white/10 hover:text-white" title="Back to portal"><ArrowLeft size={18} /></Link>
         <BrandLogo className="h-9" light /><span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold-300">POS</span>
         <div className="ml-4 hidden flex-1 md:block"><div className="max-w-xl"><ProductPicker onPick={addProduct} locationId={locationId} autoFocus placeholder="Scan barcode or search… (Enter)" /></div></div>
         <div className="ml-auto flex items-center gap-1">
@@ -284,15 +284,15 @@ export default function Pos() {
 
 function Gate({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink-950 p-6">
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 p-8 text-center text-ink-200 backdrop-blur [&_.label]:text-left [&_.label]:text-ink-300">{children}</div>
+    <div className="flex min-h-screen items-center justify-center bg-brand-800 p-6">
+      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 p-8 text-center text-brand-50 backdrop-blur [&_.label]:text-left [&_.label]:text-brand-100">{children}</div>
     </div>
   );
 }
 
 function TopBtn({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-300 hover:bg-white/10 hover:text-white">
+    <button onClick={onClick} className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-brand-100 hover:bg-white/10 hover:text-white">
       {icon}<span className="hidden lg:inline">{label}</span>
     </button>
   );
@@ -300,7 +300,7 @@ function TopBtn({ icon, label, onClick }: { icon: React.ReactNode; label: string
 
 function Chip({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${active ? 'bg-ink-900 text-white' : 'bg-ink-50 text-ink-600 hover:bg-ink-100'}`}>
+    <button onClick={onClick} className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${active ? 'bg-brand-700 text-white' : 'bg-ink-50 text-ink-600 hover:bg-ink-100'}`}>
       {children}
     </button>
   );
@@ -336,7 +336,7 @@ function PayModal({ total, paymodes, hasCustomer, onClose, onConfirm }: {
   return (
     <Modal open onClose={onClose} title="Payment" size="md"
       footer={<><button className="btn-secondary" onClick={onClose}>Back</button><button className="btn-gold px-8" onClick={confirm} disabled={busy}>{busy ? 'Saving…' : 'Complete sale'}</button></>}>
-      <div className="mb-4 rounded-2xl bg-ink-950 p-5 text-center text-white">
+      <div className="mb-4 rounded-2xl bg-brand-800 p-5 text-center text-white">
         <div className="text-xs uppercase tracking-[0.2em] text-gold-300">Amount due</div>
         <div className="font-display text-4xl font-semibold tabular-nums">{money(total)}</div>
       </div>

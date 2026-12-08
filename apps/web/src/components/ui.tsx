@@ -172,7 +172,7 @@ export function Stat({ label, value, sub, icon }: { label: string; value: ReactN
           <div className="mt-2 text-2xl font-semibold tabular-nums text-ink-900">{value}</div>
           {sub && <div className="mt-1 text-xs text-ink-400">{sub}</div>}
         </div>
-        {icon && <div className="rounded-xl bg-ink-900 p-2.5 text-gold-300">{icon}</div>}
+        {icon && <div className="rounded-xl bg-brand-700 p-2.5 text-gold-300">{icon}</div>}
       </div>
     </div>
   );
@@ -198,7 +198,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             className={`flex items-start gap-2 rounded-xl px-4 py-3 text-sm shadow-lg ${
-              t.kind === 'ok' ? 'bg-ink-900 text-white' : 'bg-rose-600 text-white'
+              t.kind === 'ok' ? 'bg-brand-700 text-white' : 'bg-rose-600 text-white'
             }`}
           >
             {t.kind === 'ok' ? <CheckCircle2 size={16} className="mt-0.5 text-gold-300" /> : <AlertCircle size={16} className="mt-0.5" />}

@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
+import { applySun } from './lib/sun';
+
+applySun();
 import { AuthProvider, useAuth } from './lib/auth';
 import { Loading, ToastProvider } from './components/ui';
 import { Layout } from './components/Layout';

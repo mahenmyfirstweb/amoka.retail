@@ -458,7 +458,7 @@ export function StockMovements() {
 
       {product && (
         <div className="card no-print mb-4 overflow-hidden">
-          <div className="flex items-center justify-between bg-ink-900 px-4 py-2.5 text-white">
+          <div className="flex items-center justify-between bg-brand-700 px-4 py-2.5 text-white">
             <span className="font-semibold">Current stock balance · {product.code} {product.name}</span>
             <span className="text-xs text-gold-300">PcsPerCarton: {pcs}</span>
           </div>

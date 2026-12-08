@@ -2,34 +2,70 @@
 @import 'tailwindcss';
 
 @theme {
-  /* amoka.retail luxury theme — espresso & chocolate (from the logo) with warm amber-gold */
+  /* Amoka theme — from the logo: chocolate brown, orange and sunshine yellow on cream.
+     Text colours are kept dark so screens stay readable outdoors in sunlight. */
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Playfair Display', Georgia, serif;
 
-  --color-ink-50: #fbf8f4;
-  --color-ink-100: #f3ece4;
-  --color-ink-200: #e5d7c8;
-  --color-ink-300: #c9b19b;
-  --color-ink-400: #a2846c;
-  --color-ink-500: #7d604b;
-  --color-ink-600: #5e4535;
-  --color-ink-700: #453126;
-  --color-ink-800: #2f211a;
-  --color-ink-900: #211611;
-  --color-ink-950: #140c09;
+  /* text and neutral surfaces (warm, high contrast) */
+  --color-ink-50: #fffaf4;
+  --color-ink-100: #f7ece0;
+  --color-ink-200: #e7d4c0;
+  --color-ink-300: #a88b74;
+  --color-ink-400: #7a5d4c;
+  --color-ink-500: #614536;
+  --color-ink-600: #4f362a;
+  --color-ink-700: #40291e;
+  --color-ink-800: #321f17;
+  --color-ink-900: #26160f;
+  --color-ink-950: #170d08;
 
-  --color-gold-50: #fff8ec;
-  --color-gold-100: #fdedcc;
-  --color-gold-200: #f9d995;
-  --color-gold-300: #f3c15e;
-  --color-gold-400: #eaa83a;
-  --color-gold-500: #d98b22;
-  --color-gold-600: #b86d18;
-  --color-gold-700: #8f5216;
+  /* Amoka chocolate (logo outline) — menus, headers, main buttons */
+  --color-brand-50: #fcf3ee;
+  --color-brand-100: #f7e1d5;
+  --color-brand-200: #ecc0a9;
+  --color-brand-300: #dc9677;
+  --color-brand-400: #c46d4b;
+  --color-brand-500: #a85434;
+  --color-brand-600: #8f4429;
+  --color-brand-700: #7a3922;
+  --color-brand-800: #612c1a;
+  --color-brand-900: #4a2114;
+  --color-brand-950: #30140b;
 
-  --color-cocoa: #7a3b25;
+  /* Amoka orange and yellow (logo swoosh) — highlights */
+  --color-gold-50: #fff9ec;
+  --color-gold-100: #fff0cc;
+  --color-gold-200: #ffdf94;
+  --color-gold-300: #ffc94d;
+  --color-gold-400: #fdb022;
+  --color-gold-500: #f7941d;
+  --color-gold-600: #c9640c;
+  --color-gold-700: #9a4a0b;
+  --color-gold-800: #7a3b0c;
+
+  --color-cocoa: #7a3922;
 }
 
+
+
+/* Sunlight mode (switch in the app): strongest contrast, bigger text, no faint greys */
+html.sun {
+  font-size: 17px;
+  --color-ink-50: #ffffff;
+  --color-ink-100: #f3e6d8;
+  --color-ink-200: #c9ad94;
+  --color-ink-300: #6e5243;
+  --color-ink-400: #4a3226;
+  --color-ink-500: #3b261c;
+  --color-ink-600: #2e1d15;
+  --color-ink-700: #24160f;
+  --color-gold-600: #a24f08;
+  --color-gold-700: #7c3c06;
+}
+html.sun body { font-weight: 500; }
+html.sun .card { border-color: var(--color-ink-200); box-shadow: none; }
+html.sun .input { border-width: 2px; border-color: var(--color-ink-300); }
 
 @layer base {
   html, body, #root { height: 100%; }
@@ -46,7 +82,7 @@
 }
 
 @layer components {
-  .btn-primary { @apply btn bg-ink-900 text-white shadow-sm; }
+  .btn-primary { @apply btn bg-brand-700 text-white shadow-sm active:bg-brand-800; }
   .btn-gold { @apply btn bg-gradient-to-r from-gold-400 to-gold-300 text-ink-950 shadow; }
   .btn-secondary { @apply btn border border-ink-200 bg-white text-ink-700; }
   .btn-ghost { @apply btn text-ink-600; }
@@ -55,7 +91,7 @@
       placeholder:text-ink-300 focus:border-gold-400 focus:ring-2 focus:ring-gold-100;
   }
   .label { @apply mb-1 block text-xs font-medium text-ink-500; }
-  .card { @apply rounded-2xl border border-ink-100 bg-white shadow-[0_1px_2px_rgba(14,21,39,0.04),0_8px_24px_-14px_rgba(14,21,39,0.12)]; }
+  .card { @apply rounded-2xl border border-ink-200/70 bg-white shadow-[0_1px_2px_rgba(14,21,39,0.04),0_8px_24px_-14px_rgba(14,21,39,0.12)]; }
   .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
   .safe-top { padding-top: env(safe-area-inset-top); }
   .no-scrollbar::-webkit-scrollbar { display: none; }

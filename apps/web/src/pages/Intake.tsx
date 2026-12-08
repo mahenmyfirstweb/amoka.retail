@@ -47,7 +47,7 @@ export function IntakeList() {
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-ink-100 p-3">
           {[['', 'All'], ['DRAFT', 'Draft'], ['SUBMITTED', 'Waiting approval'], ['APPROVED', 'Approved'], ['REJECTED', 'Rejected']].map(([k, l]) => (
-            <button key={k} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${status === k ? 'bg-ink-900 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => setStatus(k)}>{l}</button>
+            <button key={k} className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${status === k ? 'bg-brand-700 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => setStatus(k)}>{l}</button>
           ))}
         </div>
         {isLoading ? <Loading /> : error ? <div className="p-4"><ErrorBox error={error} /></div> : !data.length ? <Empty>No stock intakes yet</Empty> : (
@@ -161,7 +161,7 @@ export function IntakeEdit() {
       <div className="space-y-4">
         <ErrorBox error={error} />
         <div className="card p-5">
-          <div className="mb-3 inline-block rounded-lg bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white">Stock Intake</div>
+          <div className="mb-3 inline-block rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white">Stock Intake</div>
           <div className="grid gap-4 md:grid-cols-4">
             <Field label="Intake No"><input className="input" disabled value={id ? '' : 'Auto'} /></Field>
             <Field label="Goods ready date"><input type="date" className="input" value={readyDate} onChange={(e) => setReadyDate(e.target.value)} /></Field>
@@ -171,7 +171,7 @@ export function IntakeEdit() {
           </div>
         </div>
         <div className="card overflow-visible p-5">
-          <div className="mb-3 inline-block rounded-lg bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white">Products Info</div>
+          <div className="mb-3 inline-block rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white">Products Info</div>
           <div className="mb-3"><ProductPicker onPick={add} placeholder="+ Search product to add…" autoFocus={!id} /></div>
           <div className="overflow-x-auto">
             <table className="table">

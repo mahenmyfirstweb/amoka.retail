@@ -57,12 +57,12 @@ export default function Fuel() {
     <div className="pb-24">
       <TopBar title="Diesel top-up" back />
       <div className="space-y-3 p-3">
-        <div className="rounded-2xl bg-gradient-to-br from-ink-800 to-ink-950 p-5 text-white">
+        <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white">
           <div className="text-[11px] uppercase tracking-[0.25em] text-gold-300">This month</div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-            <div><div className="text-xs text-ink-400">Top-ups</div><div className="text-xl font-semibold">{thisMonth.length}</div></div>
-            <div><div className="text-xs text-ink-400">Litres</div><div className="text-xl font-semibold tabular-nums">{litres.toFixed(1)}</div></div>
-            <div><div className="text-xs text-ink-400">Amount</div><div className="text-xl font-semibold tabular-nums">{price(amount)}</div></div>
+            <div><div className="text-xs text-brand-100">Top-ups</div><div className="text-xl font-semibold">{thisMonth.length}</div></div>
+            <div><div className="text-xs text-brand-100">Litres</div><div className="text-xl font-semibold tabular-nums">{litres.toFixed(1)}</div></div>
+            <div><div className="text-xs text-brand-100">Amount</div><div className="text-xl font-semibold tabular-nums">{price(amount)}</div></div>
           </div>
         </div>
 
@@ -172,7 +172,7 @@ export function FuelForm({ init, vehicles, onClose, onSaved }: { init: Row; vehi
           <span className="label">Paid by</span>
           <div className="grid grid-cols-2 gap-2">
             {PAID_BY.map(([k, l]) => (
-              <button key={k} type="button" className={`rounded-xl py-2.5 text-xs font-semibold ${f.paid_by === k ? 'bg-ink-900 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => setF((prev) => ({ ...prev, paid_by: k, claim: k !== 'COMPANY_CARD' }))}>{l}</button>
+              <button key={k} type="button" className={`rounded-xl py-2.5 text-xs font-semibold ${f.paid_by === k ? 'bg-brand-700 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => setF((prev) => ({ ...prev, paid_by: k, claim: k !== 'COMPANY_CARD' }))}>{l}</button>
             ))}
           </div>
           {ownMoney && (

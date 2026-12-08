@@ -7,6 +7,7 @@ import { useStore } from '../lib/store';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { dateTimeFmt, longDate, money } from '../lib/format';
 import { bluetoothSupported, connectPrinter, forgetPrinter, paperWidth, printReceipt, printerName, setPaperWidth } from '../lib/printer';
+import { SunToggle } from '../lib/sun';
 import { Sheet, TopBar, useToast, CompanyPicker } from '../ui';
 
 export function Home() {
@@ -34,11 +35,11 @@ export function Home() {
   const hour = new Date().getHours();
   return (
     <div className="pb-6">
-      <div className="relative overflow-hidden bg-gradient-to-br from-ink-800 via-ink-900 to-ink-950 px-5 pb-8 pt-6 text-white safe-top">
+      <div className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-5 pb-8 pt-6 text-white safe-top">
         <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-gold-400/20 blur-3xl" />
-        <div className="flex items-start justify-between gap-3"><div className="min-w-0 pt-1 text-[11px] font-medium uppercase tracking-[0.25em] text-gold-300">{longDate()}</div><div className="shrink-0"><BrandLogo className="h-14 min-w-[80px]" light /></div></div>
+        <div className="flex items-start justify-between gap-3"><div className="min-w-0 pt-1 text-[11px] font-medium uppercase tracking-[0.25em] text-gold-300">{longDate()}</div><div className="flex shrink-0 items-center gap-2"><SunToggle /><BrandLogo className="h-14 min-w-[80px]" light /></div></div>
         <h1 className="mt-2 font-display text-3xl">Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'},<br />{profile?.full_name?.split(' ')[0]}</h1>
-        <div className="mt-1 text-sm text-ink-400">{profile?.location?.name ?? 'No location set'}</div>
+        <div className="mt-1 text-sm text-brand-100">{profile?.location?.name ?? 'No location set'}</div>
         <div className="mt-3"><CompanyPicker dark /></div>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <Stat label="Today's sales" value={money(stats?.sales ?? 0)} onClick={() => nav('/orders?day=today')} />
@@ -68,11 +69,11 @@ export function Home() {
 }
 
 const Stat = ({ label, value, onClick }: { label: string; value: string; onClick?: () => void }) => (
-  <button onClick={onClick} className="rounded-2xl bg-white/5 p-3 text-left ring-1 ring-white/10 active:bg-white/10"><div className="flex items-center justify-between text-[11px] text-ink-400">{label}{onClick && <span className="text-gold-300">›</span>}</div><div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div></button>
+  <button onClick={onClick} className="rounded-2xl bg-white/5 p-3 text-left ring-1 ring-white/10 active:bg-white/10"><div className="flex items-center justify-between text-[11px] text-brand-100">{label}{onClick && <span className="text-gold-300">›</span>}</div><div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div></button>
 );
 const Tile = ({ icon, title, sub, onClick }: { icon: React.ReactNode; title: string; sub: string; onClick: () => void }) => (
   <button onClick={onClick} className="card flex flex-col items-start gap-3 p-4 text-left active:scale-[0.98]">
-    <div className="rounded-xl bg-ink-900 p-2.5 text-gold-300">{icon}</div>
+    <div className="rounded-xl bg-brand-700 p-2.5 text-gold-300">{icon}</div>
     <div><div className="font-semibold text-ink-900">{title}</div><div className="truncate text-xs text-ink-400">{sub}</div></div>
   </button>
 );
@@ -120,7 +121,7 @@ export function More() {
       <TopBar title="More" />
       <div className="space-y-4 p-3">
         <div className="card flex items-center gap-3 p-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ink-900 font-display text-xl text-gold-300">{profile?.full_name?.slice(0, 1)}</div>
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-700 font-display text-xl text-gold-300">{profile?.full_name?.slice(0, 1)}</div>
           <div><div className="font-semibold">{profile?.full_name}</div><div className="text-xs text-ink-400">{profile?.role} · {profile?.location?.name}</div></div>
         </div>
 
@@ -180,7 +181,7 @@ export function Login() {
   const blocked = ready && session && profile && (!profile.is_active || !permissions.has('mobile_app'));
 
   return (
-    <div className="flex min-h-full flex-col bg-ink-950 bg-[radial-gradient(circle_at_30%_10%,rgba(234,168,58,0.25),transparent_55%),radial-gradient(circle_at_90%_100%,rgba(122,59,37,0.6),transparent_55%)] px-6 text-white safe-top">
+    <div className="flex min-h-full flex-col bg-brand-800 bg-[radial-gradient(circle_at_30%_10%,rgba(234,168,58,0.25),transparent_55%),radial-gradient(circle_at_90%_100%,rgba(122,59,37,0.6),transparent_55%)] px-6 text-white safe-top">
       <div className="flex flex-1 flex-col justify-center">
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-10 text-center">
@@ -199,13 +200,13 @@ export function Login() {
                 <button type="button" className="mt-2 block font-semibold underline" onClick={signOut}>Use another account</button>
               </div>
             )}
-            <input className="input border-white/10 bg-white/5 text-white placeholder:text-ink-400" type="email" placeholder="Email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <input className="input border-white/10 bg-white/5 text-white placeholder:text-ink-400" type="password" placeholder="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input className="input border-white bg-white text-ink-900 placeholder:text-ink-400" type="email" placeholder="Email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input className="input border-white bg-white text-ink-900 placeholder:text-ink-400" type="password" placeholder="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             <button className="btn-gold w-full py-3.5 text-base" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
         </div>
       </div>
-      <div className="pb-6 text-center text-xs text-ink-500 safe-bottom">© {new Date().getFullYear()} AMOKA TRADING PTE LTD</div>
+      <div className="pb-6 text-center text-xs text-brand-200 safe-bottom">© {new Date().getFullYear()} AMOKA TRADING PTE LTD</div>
     </div>
   );
 }

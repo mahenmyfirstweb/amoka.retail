@@ -40,7 +40,7 @@ export default function Login() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.2fr_1fr]">
-      <div className="relative hidden overflow-hidden bg-ink-950 lg:block">
+      <div className="relative hidden overflow-hidden bg-brand-800 lg:block">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_15%,rgba(234,168,58,0.28),transparent_55%),radial-gradient(circle_at_85%_95%,rgba(122,59,37,0.55),transparent_55%)]" />
         <div className="absolute inset-0 opacity-[0.06] [background-image:repeating-linear-gradient(45deg,#fff_0,#fff_1px,transparent_1px,transparent_14px)]" />
         <div className="relative flex h-full flex-col justify-between p-14 text-white">
@@ -51,12 +51,12 @@ export default function Login() {
               Tasty, healthy — and <span className="bg-gradient-to-r from-gold-200 to-gold-400 bg-clip-text text-transparent">beautifully run</span>.
             </h1>
             <GoldRule className="my-6 max-w-sm" />
-            <p className="max-w-md text-ink-300">
+            <p className="max-w-md text-brand-100">
               Point of sale, inventory, purchasing, sales and accounts — one refined platform for every outlet and every
               salesman on the road.
             </p>
           </div>
-          <div className="text-xs text-ink-400">© {new Date().getFullYear()} AMOKA TRADING PTE LTD</div>
+          <div className="text-xs text-brand-200">© {new Date().getFullYear()} AMOKA TRADING PTE LTD</div>
         </div>
       </div>
 

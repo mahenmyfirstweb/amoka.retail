@@ -182,7 +182,7 @@ export function CustomerStatement() {
               </tbody>
             </table>
           )}
-          <div className="mt-6 flex justify-end"><div className="rounded-xl bg-ink-900 px-6 py-3 text-right text-white"><div className="text-[11px] uppercase tracking-wider text-gold-300">Balance due</div><div className="text-2xl font-semibold tabular-nums">{settings?.currency} {money(closing)}</div></div></div>
+          <div className="mt-6 flex justify-end"><div className="rounded-xl bg-brand-700 px-6 py-3 text-right text-white"><div className="text-[11px] uppercase tracking-wider text-gold-300">Balance due</div><div className="text-2xl font-semibold tabular-nums">{settings?.currency} {money(closing)}</div></div></div>
         </div>
       )}
     </div>

@@ -374,7 +374,7 @@ export function StockAdjustNew() {
       <div className="space-y-5">
         <ErrorBox error={error} />
         <div className="card p-5">
-          <div className="mb-4 inline-block rounded-lg bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white">Stock Adjustment</div>
+          <div className="mb-4 inline-block rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white">Stock Adjustment</div>
           <div className="grid gap-4 md:grid-cols-4">
             <Field label="StockAdj No"><input className="input" disabled value="Auto" /></Field>
             <Field label="StockAdj Date"><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
@@ -395,7 +395,7 @@ export function StockAdjustNew() {
         </div>
 
         <div className="card overflow-visible p-5">
-          <div className="mb-4 inline-block rounded-lg bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white">Products Info</div>
+          <div className="mb-4 inline-block rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white">Products Info</div>
           <div className="mb-3">
             {loc
               ? <ProductPicker onPick={add} locationId={loc} autoFocus placeholder="+ Search product name / code / barcode to add…" />
@@ -403,7 +403,7 @@ export function StockAdjustNew() {
           </div>
           <div className="overflow-x-auto">
             <table className="table">
-              <thead className="[&_th]:bg-ink-900 [&_th]:text-white">
+              <thead className="[&_th]:bg-brand-700 [&_th]:text-white">
                 <tr>
                   <th className="align-bottom">SNo</th>
                   <th className="align-bottom">Product Name</th>

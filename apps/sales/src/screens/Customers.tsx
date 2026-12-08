@@ -40,8 +40,8 @@ export default function Customers() {
         </div>
         {hasAssigned && (
           <div className="flex gap-2 text-xs font-semibold">
-            <button className={`rounded-full px-3 py-1.5 ${!mine ? 'bg-ink-900 text-white' : 'bg-white text-ink-500'}`} onClick={() => setMine(false)}>All shops</button>
-            <button className={`rounded-full px-3 py-1.5 ${mine ? 'bg-ink-900 text-white' : 'bg-white text-ink-500'}`} onClick={() => setMine(true)}>My shops</button>
+            <button className={`rounded-full px-3 py-1.5 ${!mine ? 'bg-brand-700 text-white' : 'bg-white text-ink-500'}`} onClick={() => setMine(false)}>All shops</button>
+            <button className={`rounded-full px-3 py-1.5 ${mine ? 'bg-brand-700 text-white' : 'bg-white text-ink-500'}`} onClick={() => setMine(true)}>My shops</button>
           </div>
         )}
       </div>
@@ -50,7 +50,7 @@ export default function Customers() {
           {list.map((c) => (
             <div key={c.id} className={`flex items-center gap-3 px-4 py-3 ${customer?.id === c.id ? 'bg-gold-50' : ''}`}>
               <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => choose(c)}>
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink-900 font-display text-lg text-gold-300">{c.name.slice(0, 1)}</div>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-700 font-display text-lg text-gold-300">{c.name.slice(0, 1)}</div>
                 <div className="min-w-0">
                   <div className="truncate font-semibold text-ink-900">{c.name}</div>
                   <div className="truncate text-xs text-ink-400">{[c.code, c.area?.name, c.phone].filter(Boolean).join(' · ')}</div>
@@ -102,7 +102,7 @@ function CustomerInfo({ c, onClose, onChoose }: { c: Row | null; onClose: () => 
       </div>
       {data && (
         <>
-          <div className="mt-4 flex items-center justify-between rounded-2xl bg-ink-900 p-4 text-white">
+          <div className="mt-4 flex items-center justify-between rounded-2xl bg-brand-700 p-4 text-white">
             <div><div className="text-xs text-gold-300">Outstanding</div><div className="text-xl font-semibold tabular-nums">{money(data.outstanding)}</div></div>
             {data.outstanding > 0 && <button className="btn-gold py-2 text-xs" onClick={() => { onClose(); nav(`/collect/${c.id}`); }}>Receive payment</button>}
           </div>

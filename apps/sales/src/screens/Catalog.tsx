@@ -128,7 +128,7 @@ export default function Catalog() {
                   ) : (
                     <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
                       <div className="min-w-0 truncate font-semibold tabular-nums text-ink-900">{price(priceFor(p))}</div>
-                      <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink-900 text-lg text-white active:scale-90" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>+</button>
+                      <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 text-lg text-white active:scale-90" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>+</button>
                     </div>
                   )}
                 </div>
@@ -150,7 +150,7 @@ export default function Catalog() {
                   <div className="text-sm font-semibold tabular-nums">{price(priceFor(p))}</div>
                 </div>
                 {qty ? <Stepper size="sm" value={qty} onChange={(v) => setQty(p.id, v)} /> : (
-                  <button className="flex h-9 w-9 items-center justify-center rounded-full bg-ink-900 text-lg text-white" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>+</button>
+                  <button className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-700 text-lg text-white" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>+</button>
                 )}
               </div>
             );
@@ -166,7 +166,7 @@ export default function Catalog() {
 
 function CatChip({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`shrink-0 rounded-xl px-4 py-2.5 text-[15px] font-extrabold tracking-tight transition ${active ? 'bg-ink-900 text-gold-300 shadow-md' : 'bg-white text-ink-900 ring-2 ring-ink-200'}`}>
+    <button onClick={onClick} className={`shrink-0 rounded-xl px-4 py-2.5 text-[15px] font-extrabold tracking-tight transition ${active ? 'bg-brand-700 text-gold-300 shadow-md' : 'bg-white text-ink-900 ring-2 ring-ink-200'}`}>
       {children}
     </button>
   );

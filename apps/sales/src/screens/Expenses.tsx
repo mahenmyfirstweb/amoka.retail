@@ -76,16 +76,16 @@ export default function Expenses() {
     <div className="pb-24">
       <TopBar title="My expenses" back />
       <div className="space-y-3 p-3">
-        <div className="rounded-2xl bg-gradient-to-br from-ink-800 to-ink-950 p-5 text-white">
+        <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white">
           <div className="flex items-center justify-between">
             <div className="text-[11px] uppercase tracking-[0.25em] text-gold-300">Claims for</div>
             <input type="month" className="rounded-lg bg-white/10 px-2 py-1 text-sm text-white" value={month} onChange={(e) => setMonth(e.target.value)} />
           </div>
           <div className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{price(claimable)}</div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-            <div className="rounded-xl bg-white/5 py-2"><div className="text-ink-400">Waiting</div><div className="font-semibold">{price(totals.SUBMITTED)}</div></div>
-            <div className="rounded-xl bg-white/5 py-2"><div className="text-ink-400">Approved</div><div className="font-semibold">{price(totals.APPROVED)}</div></div>
-            <div className="rounded-xl bg-white/5 py-2"><div className="text-ink-400">Refunded</div><div className="font-semibold text-emerald-300">{price(totals.PAID)}</div></div>
+            <div className="rounded-xl bg-white/5 py-2"><div className="text-brand-100">Waiting</div><div className="font-semibold">{price(totals.SUBMITTED)}</div></div>
+            <div className="rounded-xl bg-white/5 py-2"><div className="text-brand-100">Approved</div><div className="font-semibold">{price(totals.APPROVED)}</div></div>
+            <div className="rounded-xl bg-white/5 py-2"><div className="text-brand-100">Refunded</div><div className="font-semibold text-emerald-300">{price(totals.PAID)}</div></div>
           </div>
         </div>
 
@@ -213,7 +213,7 @@ function ClaimForm({ claim, onClose, onSaved }: { claim: Row | null; onClose: ()
           <span className="label">Expense type</span>
           <div className="grid grid-cols-2 gap-2">
             {EXPENSE_CATEGORIES.map(([k, l, i]) => (
-              <button key={k} type="button" className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium ${f.category === k ? 'bg-ink-900 text-white' : 'bg-ink-50 text-ink-700'}`} onClick={() => setF((prev) => ({ ...prev, category: k }))}>
+              <button key={k} type="button" className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] font-medium ${f.category === k ? 'bg-brand-700 text-white' : 'bg-ink-50 text-ink-700'}`} onClick={() => setF((prev) => ({ ...prev, category: k }))}>
                 <span className="text-base">{i}</span>{l}
               </button>
             ))}
@@ -228,7 +228,7 @@ function ClaimForm({ claim, onClose, onSaved }: { claim: Row | null; onClose: ()
           <span className="label">I paid by</span>
           <div className="grid grid-cols-4 gap-2">
             {PAID_BY.map(([k, l]) => (
-              <button key={k} type="button" className={`rounded-xl py-2 text-xs font-semibold ${f.paid_by === k ? 'bg-ink-900 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => setF((prev) => ({ ...prev, paid_by: k }))}>{l}</button>
+              <button key={k} type="button" className={`rounded-xl py-2 text-xs font-semibold ${f.paid_by === k ? 'bg-brand-700 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => setF((prev) => ({ ...prev, paid_by: k }))}>{l}</button>
             ))}
           </div>
         </div>

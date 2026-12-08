@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
+import { applySun } from './lib/sun';
+
+applySun();
 import { StoreProvider, useStore } from './lib/store';
 import { AppShell, ToastProvider } from './ui';
 import Catalog from './screens/Catalog';
@@ -33,7 +36,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 
 function RequireAuth() {
   const { ready, session, profile, permissions } = useStore();
-  if (!ready) return <div className="flex h-full items-center justify-center bg-ink-950 font-display text-2xl text-gold-300">amoka</div>;
+  if (!ready) return <div className="flex h-full items-center justify-center bg-gradient-to-b from-white to-gold-100"><img src="/icon-512.png" alt="Amoka" className="h-40 w-40 animate-pulse rounded-3xl shadow-xl" /></div>;
   // Offline start: allow if a profile was cached from a previous login.
   if (!session && navigator.onLine) return <Navigate to="/login" replace />;
   if (!profile?.is_active || !permissions.has('mobile_app')) return <Navigate to="/login" replace />;

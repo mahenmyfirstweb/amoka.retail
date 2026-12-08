@@ -129,7 +129,7 @@ export function ReceiptReport() {
         {byPaymode.length > 0 && (
           <div className="flex flex-wrap gap-3 border-b border-ink-100 p-3">
             {byPaymode.map(([n, a]) => <div key={n} className="rounded-xl bg-ink-50 px-4 py-2 text-sm"><span className="text-ink-500">{n}</span> <b className="tabular-nums">{money(a)}</b></div>)}
-            <div className="rounded-xl bg-ink-900 px-4 py-2 text-sm text-white">Total <b className="tabular-nums">{money(total)}</b></div>
+            <div className="rounded-xl bg-brand-700 px-4 py-2 text-sm text-white">Total <b className="tabular-nums">{money(total)}</b></div>
           </div>
         )}
         {isLoading ? <Loading /> : error ? <div className="p-4"><ErrorBox error={error} /></div> : !data.length ? <Empty>No receipts in this period</Empty> : (

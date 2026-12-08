@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useLookup } from '../lib/data';
+import { SunToggle } from '../lib/sun';
 import { useActiveCompany } from '../lib/company';
 
 // Vercel builds use the Supabase cloud database, which is now the test copy.
@@ -301,7 +302,7 @@ function NavGroup({ g, onNavigate, region }: { g: Group; onNavigate: () => void;
       <button
         onClick={() => setOpen(!open)}
         className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
-          active ? 'text-white' : 'text-ink-300 hover:bg-white/5 hover:text-white'
+          active ? 'text-white' : 'text-brand-100 hover:bg-white/5 hover:text-white'
         }`}
       >
         <span className={active ? 'text-gold-300' : ''}>{g.icon}</span>
@@ -317,7 +318,7 @@ function NavGroup({ g, onNavigate, region }: { g: Group; onNavigate: () => void;
               onClick={onNavigate}
               className={({ isActive }) =>
                 `block rounded-md px-2.5 py-1.5 text-[13px] transition ${
-                  isActive ? 'bg-gold-400/15 font-medium text-gold-200' : 'text-ink-300 hover:text-white'
+                  isActive ? 'bg-gold-400/15 font-medium text-gold-200' : 'text-brand-100 hover:text-white'
                 }`
               }
             >
@@ -362,7 +363,7 @@ export function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const sidebar = (
-    <aside className="relative flex h-full w-64 flex-col overflow-hidden bg-gradient-to-b from-ink-900 via-ink-950 to-ink-950 text-white">
+    <aside className="relative flex h-full w-64 flex-col overflow-hidden bg-gradient-to-b from-brand-700 via-brand-800 to-brand-900 text-white">
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-gold-400/10 blur-3xl" />
       <div className="relative flex flex-col items-center px-5 pb-4 pt-6">
         <BrandLogo className="h-16" light />
@@ -381,7 +382,7 @@ export function Layout() {
           onClick={() => setMobileOpen(false)}
           className={({ isActive }) =>
             `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
-              isActive ? 'bg-white/10 text-white' : 'text-ink-300 hover:bg-white/5 hover:text-white'
+              isActive ? 'bg-white/10 text-white' : 'text-brand-100 hover:bg-white/5 hover:text-white'
             }`
           }
         >
@@ -406,12 +407,12 @@ export function Layout() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{profile?.full_name}</div>
-            <div className="text-[11px] uppercase tracking-wider text-ink-400">{profile?.role}</div>
+            <div className="text-[11px] uppercase tracking-wider text-brand-200">{profile?.role}</div>
           </div>
-          <NavLink to="/account" className="rounded-lg p-1.5 text-ink-400 hover:bg-white/10 hover:text-white" title="My account">
+          <NavLink to="/account" className="rounded-lg p-1.5 text-brand-200 hover:bg-white/10 hover:text-white" title="My account">
             <Settings2 size={16} />
           </NavLink>
-          <button onClick={signOut} className="rounded-lg p-1.5 text-ink-400 hover:bg-white/10 hover:text-white" title="Sign out">
+          <button onClick={signOut} className="rounded-lg p-1.5 text-brand-200 hover:bg-white/10 hover:text-white" title="Sign out">
             <LogOut size={16} />
           </button>
         </div>
@@ -434,6 +435,7 @@ export function Layout() {
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="flex-1" />
+          <SunToggle className="text-ink-700" />
           {(regions.length > 1 || companies.length > 1) && (
             <div className="inline-flex rounded-xl bg-ink-100 p-1 text-sm" role="tablist" aria-label="Company">
               {regions.includes('IN') && (

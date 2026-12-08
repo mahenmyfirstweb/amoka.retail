@@ -19,11 +19,11 @@ function BarChart({ data }: { data: { date: string; total: number }[] }) {
         const day = new Date(d.date);
         return (
           <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end">
-            <div className="pointer-events-none absolute -top-8 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-ink-900 px-2 py-1 text-[11px] text-white group-hover:block">
+            <div className="pointer-events-none absolute -top-8 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-brand-700 px-2 py-1 text-[11px] text-white group-hover:block">
               {dateFmt(d.date)} · {money(d.total)}
             </div>
             <div
-              className="rounded-t-md bg-gradient-to-t from-ink-800 to-ink-600 transition group-hover:from-gold-500 group-hover:to-gold-300"
+              className="rounded-t-md bg-gradient-to-t from-brand-700 to-brand-400 transition group-hover:from-gold-500 group-hover:to-gold-300"
               style={{ height: `${Math.max(h, Number(d.total) > 0 ? 3 : 1)}%` }}
             />
             <div className="mt-1 text-center text-[9px] text-ink-300">{day.getDate() % 5 === 0 ? day.getDate() : ''}</div>
@@ -53,7 +53,7 @@ export default function Dashboard() {
   if (isLoading || !d) return <Loading />;
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink-800 via-ink-900 to-ink-950 p-8 text-white shadow-xl">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-8 text-white shadow-xl">
         <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-gold-400/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cocoa/50 blur-3xl" />
         <div className="relative flex flex-wrap items-center justify-between gap-6">

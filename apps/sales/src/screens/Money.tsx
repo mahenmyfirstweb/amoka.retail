@@ -117,8 +117,8 @@ export function Receipt() {
     <div className="pb-6">
       <TopBar title="Receive payment" back />
       <div className="space-y-3 p-3">
-        <div className="rounded-2xl bg-ink-900 p-5 text-white">
-          <div className="text-sm text-ink-300">{customer?.name}</div>
+        <div className="rounded-2xl bg-brand-700 p-5 text-white">
+          <div className="text-sm text-brand-100">{customer?.name}</div>
           <div className="mt-1 text-xs uppercase tracking-wider text-gold-300">Total outstanding</div>
           <div className="text-3xl font-bold tracking-tight tabular-nums">{settings?.currency} {money(Number(balance ?? totalDue))}</div>
         </div>
@@ -158,7 +158,7 @@ export function Receipt() {
           <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">Payment method</div>
           <div className="grid grid-cols-3 gap-2">
             {paymodes.map((p) => (
-              <button key={p.id} className={`rounded-xl px-2 py-2.5 text-xs font-semibold ${pm?.id === p.id ? 'bg-ink-900 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => setPaymodeId(p.id)}>{p.name}</button>
+              <button key={p.id} className={`rounded-xl px-2 py-2.5 text-xs font-semibold ${pm?.id === p.id ? 'bg-brand-700 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => setPaymodeId(p.id)}>{p.name}</button>
             ))}
           </div>
           {pm?.code === 'CHEQUE' && <label className="block"><span className="label">Cheque no.</span><input className="input" value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} /></label>}
@@ -292,7 +292,7 @@ export function SalesReturn() {
           <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-400">Reason</div>
           <div className="grid grid-cols-2 gap-2">
             {REASONS.map(([k, l, rs]) => (
-              <button key={k} className={`rounded-xl px-3 py-3 text-sm font-semibold ${reason === k ? 'bg-ink-900 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => { setReason(k); setRestock(rs); }}>{l}</button>
+              <button key={k} className={`rounded-xl px-3 py-3 text-sm font-semibold ${reason === k ? 'bg-brand-700 text-white' : 'bg-ink-50 text-ink-600'}`} onClick={() => { setReason(k); setRestock(rs); }}>{l}</button>
             ))}
           </div>
           <label className="mt-3 flex items-center justify-between text-sm">
@@ -425,7 +425,7 @@ export function Statement() {
           </div>
         )}
 
-        <div className="flex items-center justify-between rounded-2xl bg-ink-900 p-4 text-white">
+        <div className="flex items-center justify-between rounded-2xl bg-brand-700 p-4 text-white">
           <span className="text-sm text-gold-300">Balance due</span>
           <span className="text-2xl font-bold tracking-tight tabular-nums">{settings?.currency} {money(closing)}</span>
         </div>
@@ -505,7 +505,7 @@ export function ReceiptsList() {
                 <div className="text-xs text-ink-400">{r.receipt_no} · {dateTimeFmt(r.receipt_date)} · {r.paymode?.name}</div>
               </button>
               <div className="text-right"><div className="font-semibold tabular-nums">{money(r.amount)}</div>{r.status === 'VOID' && <div className="text-[10px] font-semibold text-rose-600">VOID</div>}</div>
-              {r.status !== 'VOID' && <button className="rounded-full bg-ink-900 p-2 text-gold-300" title="Print / PDF / WhatsApp" onClick={() => setMenu(r.id)}><Printer size={16} /></button>}
+              {r.status !== 'VOID' && <button className="rounded-full bg-brand-700 p-2 text-gold-300" title="Print / PDF / WhatsApp" onClick={() => setMenu(r.id)}><Printer size={16} /></button>}
             </div>
           ))}
         </div>
