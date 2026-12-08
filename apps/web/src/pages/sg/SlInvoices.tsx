@@ -3,7 +3,7 @@
  * Free-text lines with a GST code per line, own customers, payments received, print in the company's format.
  * Every invoice / payment posts to the Singapore ledger and is counted in GST F5.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Pencil, Plus, Printer, Trash2, Wallet, X } from 'lucide-react';
@@ -13,7 +13,7 @@ import { useAuth } from '../../lib/auth';
 import { useActiveCompany } from '../../lib/company';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, SearchInput, useToast } from '../../components/ui';
 import { ExportButtons } from '../../components/ExportButtons';
-import { num, sgToday, sgd } from './sgLib';
+import { num, sgToday, sgd, useSgSettings } from './sgLib';
 import { dmy, downloadSlInvoice, printSlInvoice, TAX_NAMES } from './slInvoicePdf';
 
 const amt = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
@@ -138,6 +138,9 @@ export function SlInvoiceEdit() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [newCust, setNewCust] = useState(false);
+  const [noTouched, setNoTouched] = useState(false);
+  const sgSettings = useSgSettings(companyId);
+  const defTerms = String(sgSettings.data?.default_terms_days ?? 45);
   const existing = useQuery({
     queryKey: ['sl-invoice', editId],
     enabled: !!editId,
@@ -152,7 +155,11 @@ export function SlInvoiceEdit() {
     queryKey: ['sl-next-no', companyId, f?.inv_date],
     enabled: !editId && !!companyId && !!f?.inv_date,
     queryFn: () => rpc<string>('sg_next_invoice_no', { p_company: companyId, p_date: f!.inv_date }),
+    staleTime: 0,
   });
+  // New invoice: fill in the next running number and the default payment terms (both can be changed)
+  useEffect(() => { if (!editId && !noTouched && nextNo.data) setF((p) => (p ? { ...p, invoice_no: nextNo.data } : p)); }, [editId, noTouched, nextNo.data]);
+  useEffect(() => { if (!editId && sgSettings.isSuccess) setF((p) => (p && p.terms_days === '' && !p.customer_id ? { ...p, terms_days: defTerms } : p)); }, [editId, sgSettings.isSuccess, defTerms]);
   const rate = company?.gst_registered === false ? 0 : num(company?.tax_rate) || 9;
   const sub = lines.reduce((s, l) => s + amt(l.amount), 0);
   const stBase = lines.filter((l) => l.tax_code === 'ST').reduce((s, l) => s + amt(l.amount), 0);
@@ -177,7 +184,7 @@ export function SlInvoiceEdit() {
         lines: ls.map((l) => ({ description: l.description, tax_code: l.tax_code, amount: amt(l.amount), account_id: l.account_id })),
       } });
       toast('ok', `Invoice ${r.invoice_no} saved`);
-      qc.invalidateQueries({ queryKey: ['sl-invoices'] }); qc.invalidateQueries({ queryKey: ['sl-invoice'] }); qc.invalidateQueries({ queryKey: ['sg-sync'] });
+      qc.invalidateQueries({ queryKey: ['sl-invoices'] }); qc.invalidateQueries({ queryKey: ['sl-invoice'] }); qc.invalidateQueries({ queryKey: ['sl-next-no'] }); qc.invalidateQueries({ queryKey: ['sg-sync'] });
       nav(`/sl/invoices/${r.id}`, { replace: true });
     } catch (e) { setErr(errorMessage(e)); } finally { setBusy(false); }
   }
@@ -189,15 +196,15 @@ export function SlInvoiceEdit() {
       <PageHeader title={editId ? `Edit invoice ${f.invoice_no}` : 'New customer invoice'} subtitle={company?.name} back={editId ? `/sl/invoices/${editId}` : '/sl/invoices'} />
       <div className="card mb-4 grid gap-4 p-5 md:grid-cols-3">
         <Field label="Invoice date"><input type="date" className="input" value={f.inv_date} onChange={(e) => set('inv_date', e.target.value)} /></Field>
-        <Field label="Invoice no" hint={editId ? undefined : 'Leave empty for the next number'}>
-          <input className="input" placeholder={nextNo.data ?? ''} value={f.invoice_no ?? ''} onChange={(e) => set('invoice_no', e.target.value)} />
+        <Field label="Invoice no" hint={editId ? undefined : 'Next running number — filled in automatically'}>
+          <input className="input" value={f.invoice_no ?? ''} onChange={(e) => { setNoTouched(true); set('invoice_no', e.target.value); }} />
         </Field>
         <Field label="Terms (days)" hint={cust ? `Customer default: ${cust.terms_days} days` : undefined}>
-          <input className="input" inputMode="numeric" placeholder={cust ? String(cust.terms_days) : '45'} value={f.terms_days ?? ''} onChange={(e) => set('terms_days', e.target.value.replace(/\D/g, ''))} />
+          <input className="input" inputMode="numeric" value={f.terms_days ?? ''} onChange={(e) => set('terms_days', e.target.value.replace(/\D/g, ''))} />
         </Field>
         <Field label="Bill to (customer) *" className="md:col-span-2">
           <div className="flex gap-2">
-            <select className="input flex-1" value={f.customer_id ?? ''} onChange={(e) => set('customer_id', Number(e.target.value) || null)}>
+            <select className="input flex-1" value={f.customer_id ?? ''} onChange={(e) => { const id = Number(e.target.value) || null; const c = (customers.data ?? []).find((x) => x.id === id); setF((p) => ({ ...p, customer_id: id, terms_days: c ? String(c.terms_days) : (p?.terms_days ?? defTerms) })); }}>
               <option value="">Choose…</option>
               {(customers.data ?? []).filter((c) => c.is_active || c.id === f.customer_id).map((c) => <option key={c.id} value={c.id}>{c.name} (ID {c.code})</option>)}
             </select>
@@ -246,7 +253,7 @@ export function SlInvoiceEdit() {
         <button className="btn-secondary" onClick={() => nav(editId ? `/sl/invoices/${editId}` : '/sl/invoices')}>Cancel</button>
         <button className="btn-gold" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save invoice'}</button>
       </div>
-      <CustomerModal open={newCust} companyId={companyId} onClose={() => setNewCust(false)} onSaved={(c) => { set('customer_id', c.id); setNewCust(false); }} />
+      <CustomerModal open={newCust} companyId={companyId} onClose={() => setNewCust(false)} onSaved={(c) => { setF((p) => ({ ...p, customer_id: c.id, terms_days: String(c.terms_days ?? defTerms) })); setNewCust(false); }} />
     </div>
   );
 }
@@ -361,11 +368,12 @@ function CustomerModal({ open, companyId, customer, onClose, onSaved }: { open: 
   const qc = useQueryClient();
   const toast = useToast();
   const customers = useSgCustomers(companyId);
+  const sgSettings = useSgSettings(companyId);
   const nextCode = useMemo(() => String(Math.max(0, ...(customers.data ?? []).map((c) => Number(c.code) || 0)) + 1), [customers.data]);
   const [f, setF] = useState<Row>({});
   const [err, setErr] = useState<string | null>(null);
   const [key, setKey] = useState<unknown>(null);
-  if (open && key !== (customer ?? 'new')) { setKey(customer ?? 'new'); setErr(null); setF(customer ? { ...customer, terms_days: String(customer.terms_days) } : { code: '', name: '', address: '', phone: '', email: '', terms_days: '45', is_active: true }); }
+  if (open && key !== (customer ?? 'new')) { setKey(customer ?? 'new'); setErr(null); setF(customer ? { ...customer, terms_days: String(customer.terms_days) } : { code: '', name: '', address: '', phone: '', email: '', terms_days: String(sgSettings.data?.default_terms_days ?? 45), is_active: true }); }
   if (!open && key !== null) setKey(null);
   async function save() {
     setErr(null);

@@ -370,17 +370,18 @@ export function SgSettingsPage() {
   const [c, setC] = useState<Row | null>(null);
   const cv = c ?? company ?? {};
   const [editing, setEditing] = useState(false);
+  const nextNo = useQuery({ queryKey: ['sl-next-no', companyId, 'settings', settings?.inv_prefix], enabled: !!companyId, queryFn: () => rpc<string>('sg_next_invoice_no', { p_company: companyId, p_date: sgToday() }) });
   const cancel = () => { setS(null); setC(null); setEditing(false); };
   async function save() {
     const { error } = await supabase.from('sg_settings').upsert({ company_id: companyId, fye_month: Number(v.fye_month) || 12, gst_quarter_start: Number(v.gst_quarter_start) || 1,
-      startup_exemption: !!v.startup_exemption, inv_prefix: String(v.inv_prefix ?? "").trim() || "INV", cit_rebate_pct: n(v.cit_rebate_pct), cit_rebate_cap: n(v.cit_rebate_cap), updated_at: new Date().toISOString() });
+      startup_exemption: !!v.startup_exemption, inv_prefix: String(v.inv_prefix ?? "").trim() || "INV", default_terms_days: Number(v.default_terms_days ?? 45) || 0, cit_rebate_pct: n(v.cit_rebate_pct), cit_rebate_cap: n(v.cit_rebate_cap), updated_at: new Date().toISOString() });
     if (error) return toast('err', errorMessage(error));
     if (c && !company?.is_default) {
       const { error: e2 } = await supabase.from('companies').update({ name: cv.name, address: cv.address, phone: cv.phone, email: cv.email, reg_no: cv.reg_no, gst_registered: !!cv.gst_registered,
         gst_reg_no: cv.gst_reg_no, tax_rate: n(cv.tax_rate) || 9, bank_name: cv.bank_name, bank_account: cv.bank_account, paynow: cv.paynow, invoice_terms: cv.invoice_terms, signatory_name: cv.signatory_name ?? null, signature_url: cv.signature_url ?? null, logo_url: cv.logo_url ?? null }).eq('id', companyId!);
       if (e2) return toast('err', errorMessage(e2));
     }
-    toast('ok', 'Saved'); setS(null); setC(null); setEditing(false); qc.invalidateQueries({ queryKey: ['sg-settings'] }); qc.invalidateQueries({ queryKey: ['companies'] });
+    toast('ok', 'Saved'); setS(null); setC(null); setEditing(false); qc.invalidateQueries({ queryKey: ['sg-settings'] }); qc.invalidateQueries({ queryKey: ['sl-next-no'] }); qc.invalidateQueries({ queryKey: ['companies'] });
   }
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const qtrs: Record<number, string> = { 1: 'Jan–Mar, Apr–Jun, Jul–Sep, Oct–Dec', 2: 'Feb–Apr, May–Jul, Aug–Oct, Nov–Jan', 3: 'Mar–May, Jun–Aug, Sep–Nov, Dec–Feb' };
@@ -399,7 +400,7 @@ export function SgSettingsPage() {
             {item('Address', cv.address, 'md:col-span-3')}
             {item('Phone', cv.phone)}{item('Email', cv.email)}{item('GST', cv.gst_registered ? `Registered · ${cv.tax_rate ?? 9}%` : 'Not registered')}
             {item('Bank', cv.bank_name)}{item('Account no', cv.bank_account)}{item('PayNow / UEN', cv.paynow)}
-            {item('Invoice terms', cv.invoice_terms, 'md:col-span-2')}{item('Customer invoice numbers', `${v.inv_prefix ?? 'INV'}YYMM001`)}
+            {item('Invoice terms', cv.invoice_terms, 'md:col-span-2')}{item('Next customer invoice no', nextNo.data ?? `${v.inv_prefix ?? 'INV'}YYMM001`)}{item('Default payment terms', `${v.default_terms_days ?? 45} days`)}
             {item('Signed by', cv.signatory_name)}{item('Company logo', img(cv.logo_url, 'No logo'))}{item('Signature & stamp', img(cv.signature_url, 'No signature'))}
           </div>
         ) : <p className="text-sm text-ink-500">{company?.name}: company details are edited in Master → Company.</p>}
@@ -425,7 +426,8 @@ export function SgSettingsPage() {
           {ct('bank_name', 'Bank')}{ct('bank_account', 'Account no')}{ct('paynow', 'PayNow / UEN')}
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!cv.gst_registered} onChange={(e) => setC({ ...cv, gst_registered: e.target.checked })} /> GST registered</label>
           {ct('invoice_terms', 'Invoice terms', 'md:col-span-2')}
-          <Field label="Customer invoice number starts with" hint="Then year, month and a running number, e.g. STARINV2608001"><input className="input" value={(v.inv_prefix as string) ?? ''} onChange={(e) => setS({ ...v, inv_prefix: e.target.value })} /></Field>
+          <Field label="Customer invoice prefix (letters only)" hint={`Year + month + running number are added: ${String(v.inv_prefix ?? 'INV').trim() || 'INV'}${sgToday().slice(2, 4)}${sgToday().slice(5, 7)}001, 002 …`}><input className="input" value={(v.inv_prefix as string) ?? ''} onChange={(e) => setS({ ...v, inv_prefix: e.target.value })} /></Field>
+          <Field label="Default payment terms (days)" hint="For new customers and new invoices"><input className="input" inputMode="numeric" value={String(v.default_terms_days ?? 45)} onChange={(e) => setS({ ...v, default_terms_days: e.target.value.replace(/D/g, '') })} /></Field>
           {ct('signatory_name', 'Signed by (name on invoices)')}
           <ImageUpload label="Company logo (printed on customer invoices)" empty="No logo" value={(cv.logo_url as string) ?? null} onChange={(url) => setC({ ...cv, logo_url: url })} />
           <ImageUpload label="Signature & stamp (printed on customer invoices)" empty="No signature" value={(cv.signature_url as string) ?? null} onChange={(url) => setC({ ...cv, signature_url: url })} />
