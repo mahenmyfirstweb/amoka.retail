@@ -2,7 +2,7 @@ import { BrandLogo } from '../Brand';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Bluetooth, CheckCircle2, ChevronRight, Eye, EyeOff, KeyRound, Lock, Mail, ClipboardList, CloudUpload, Fuel as FuelIcon, HandCoins, LayoutGrid, LogOut, Printer, Receipt, RefreshCw, ScrollText, Store as StoreIcon, Undo2, UserRound, Wallet } from 'lucide-react';
+import { ArrowRight, Bluetooth, CalendarDays, CheckCircle2, ChevronRight, Eye, EyeOff, KeyRound, Lock, Mail, ClipboardList, CloudUpload, Fuel as FuelIcon, HandCoins, LayoutGrid, LogOut, Printer, Receipt, RefreshCw, ScrollText, Store as StoreIcon, Undo2, UserRound, Wallet } from 'lucide-react';
 import { forgotPassword } from '../../../../packages/shared/login';
 import { useStore } from '../lib/store';
 import { supabase, supabaseConfigured } from '../lib/supabase';
@@ -53,6 +53,7 @@ export function Home() {
         <div className="grid grid-cols-2 gap-3 p-4">
           <Tile icon={<LayoutGrid size={22} />} title="Product Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />
           <Tile icon={<ClipboardList size={22} />} title="My orders" sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
+          <Tile icon={<CalendarDays size={22} />} title="Today orders" sub="All salesmen · by date" onClick={() => nav('/orders?scope=day')} />
           <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />
           <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />
           <Tile icon={<Undo2 size={22} />} title="Sales return" sub="Expired / damaged goods" onClick={() => nav('/pick/return')} />

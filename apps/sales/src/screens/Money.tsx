@@ -489,9 +489,9 @@ export function ReceiptsList() {
     } catch (e) { toast('err', (e as Error).message); }
   }
   const { data = [] } = useQuery({
-    queryKey: ['my-receipts'],
-    enabled: online,
-    queryFn: async () => (await supabase.from('receipts').select('id, receipt_no, receipt_date, amount, status, customer:customers(id, name), paymode:paymodes(name)').order('id', { ascending: false }).limit(100)).data ?? [],
+    queryKey: ['my-receipts', profile?.id],
+    enabled: online && !!profile?.id,
+    queryFn: async () => (await supabase.from('receipts').select('id, receipt_no, receipt_date, amount, status, customer:customers(id, name), paymode:paymodes(name)').eq('user_id', profile!.id).order('id', { ascending: false }).limit(100)).data ?? [],
   });
   return (
     <div>

@@ -29,16 +29,24 @@ export default function Orders() {
   const [sp] = useSearchParams();
   const [type, setType] = useState(sp.get('type') ?? '');
   const [todayOnly, setTodayOnly] = useState(sp.get('day') === 'today');
+  // "My orders" = this salesman's documents; "Day orders" = every salesman's documents of one date
+  const [scope, setScope] = useState<'mine' | 'day'>(sp.get('scope') === 'day' ? 'day' : 'mine');
+  const [day, setDay] = useState(() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; });
   const { data = [], isLoading, refetch, isFetching } = useQuery({
-    queryKey: ['my-docs', type, todayOnly],
-    enabled: online,
+    queryKey: ['my-docs', scope, type, todayOnly, day, profile?.id],
+    enabled: online && !!profile?.id,
     queryFn: async () => {
-      let q = supabase.from('sales_docs').select('id, doc_no, type, status, doc_date, total, paid, credited, customer:customers(name)').order('id', { ascending: false }).limit(150);
+      let q = supabase.from('sales_docs').select('id, doc_no, type, status, doc_date, total, paid, credited, customer:customers(name), user:profiles(full_name)').order('id', { ascending: false }).limit(scope === 'day' ? 500 : 150);
       if (type) q = q.eq('type', type);
-      if (todayOnly) {
-        const start = new Date(); start.setHours(0, 0, 0, 0);
-        q = q.gte('doc_date', start.toISOString()).neq('status', 'VOID');
-        if (profile?.id) q = q.eq('user_id', profile.id);
+      if (scope === 'day') {
+        const start = new Date(`${day}T00:00:00`); const end = new Date(start); end.setDate(end.getDate() + 1);
+        q = q.gte('doc_date', start.toISOString()).lt('doc_date', end.toISOString()).neq('status', 'VOID');
+      } else {
+        q = q.eq('user_id', profile!.id);
+        if (todayOnly) {
+          const start = new Date(); start.setHours(0, 0, 0, 0);
+          q = q.gte('doc_date', start.toISOString()).neq('status', 'VOID');
+        }
       }
       return (await q).data ?? [];
     },
@@ -46,9 +54,20 @@ export default function Orders() {
 
   return (
     <div>
-      <TopBar title="My orders" back="/" right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => refetch()}><RefreshCw size={19} className={isFetching ? 'animate-spin' : ''} /></button>} />
+      <TopBar title={scope === 'day' ? 'Day orders · all salesmen' : 'My orders'} back="/" right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => refetch()}><RefreshCw size={19} className={isFetching ? 'animate-spin' : ''} /></button>} />
+      <div className="mx-3 mt-3 grid grid-cols-2 rounded-2xl bg-white p-1 ring-1 ring-ink-100">
+        {([['mine', 'My orders'], ['day', 'Day orders (all)']] as const).map(([k, l]) => (
+          <button key={k} className={`rounded-xl py-2 text-sm font-semibold ${scope === k ? 'bg-brand-700 text-white shadow' : 'text-ink-600'}`} onClick={() => setScope(k)}>{l}</button>
+        ))}
+      </div>
+      {scope === 'day' && (
+        <div className="mx-3 mt-2 flex items-center gap-2">
+          <input type="date" className="input flex-1" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+          <div className="shrink-0 text-right text-xs text-ink-500">{data.length} docs<br /><b className="text-sm text-ink-900">{price(data.reduce((n: number, d: Row) => n + (d.type === 'RETURN' ? -1 : d.type === 'QUOTE' ? 0 : 1) * Number(d.total), 0))}</b></div>
+        </div>
+      )}
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pt-3">
-        <button className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${todayOnly ? 'bg-gold-400 text-ink-950' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setTodayOnly(!todayOnly)}>Today{todayOnly ? ' ✕' : ''}</button>
+        {scope === 'mine' && <button className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${todayOnly ? 'bg-gold-400 text-ink-950' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setTodayOnly(!todayOnly)}>Today{todayOnly ? ' ✕' : ''}</button>}
         {[['', 'All'], ['ORDER', 'Orders'], ['INVOICE', 'Invoices'], ['RETURN', 'Returns'], ['QUOTE', 'Quotes']].map(([k, l]) => (
           <button key={k} className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${type === k ? 'bg-brand-700 text-white' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setType(k)}>{l}</button>
         ))}
@@ -82,6 +101,7 @@ export default function Orders() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold text-ink-900">{d.customer?.name ?? 'Walk-in'}</div>
                     <div className="text-xs text-ink-400">{d.doc_no} · {LABEL[d.type]} · {dateFmt(d.doc_date)}</div>
+                    {scope === 'day' && <div className="text-xs font-medium text-brand-700">by {d.user?.full_name ?? '—'}</div>}
                   </div>
                   <div className="text-right">
                     <div className="font-semibold tabular-nums">{price(d.total)}</div>
@@ -228,7 +248,7 @@ export function OrderView() {
             <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> PDF</button>
             <button className="btn-secondary !text-emerald-700" disabled={busy} onClick={share}><MessageCircle size={17} /> WhatsApp</button>
           </div>
-          {d.type === 'ORDER' && d.status === 'OPEN' && permissions.has('sales_invoice') && (
+          {d.type === 'ORDER' && d.status === 'OPEN' && permissions.has('sales_invoice') && d.user_id === profile?.id && (
             <button className="btn-gold col-span-2" disabled={busy} onClick={convert}><FileText size={17} /> Convert to invoice</button>
           )}
           {d.type === 'INVOICE' && d.status !== 'VOID' && bal > 0.004 && permissions.has('receipts') && d.customer && (
