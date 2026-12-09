@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from './lib/auth';
 import { Loading, ToastProvider } from './components/ui';
 import { Layout } from './components/Layout';
 import Login from './pages/Login';
+import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import MasterPage from './pages/MasterPage';
 import Products, { PriceChanges, ProductStock, StockMovements } from './pages/Products';
@@ -107,6 +108,7 @@ createRoot(document.getElementById('root')!).render(
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route element={<RequireAuth />}>
                 <Route path="/pos" element={<Pos />} />
                 <Route element={<Layout />}>

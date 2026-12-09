@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
-import { supabaseConfigured } from '../lib/supabase';
+import { supabase, supabaseConfigured } from '../lib/supabase';
+import { forgotPassword } from '../../../../packages/shared/login';
 import { ErrorBox } from '../components/ui';
 
 export default function Login() {
@@ -12,6 +13,11 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [forgot, setForgot] = useState(false);
+  const [forgotName, setForgotName] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
+  const [forgotErr, setForgotErr] = useState<string | null>(null);
 
   const [noProfile, setNoProfile] = useState(false);
   // Signed in but no profile row (login created before the database scripts were run).
@@ -86,8 +92,8 @@ export default function Login() {
           )}
           <ErrorBox error={error} />
           <label className="block">
-            <span className="label">Email</span>
-            <input className="input py-2.5" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            <span className="label">Username</span>
+            <input className="input py-2.5" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
           </label>
           <label className="block">
             <span className="label">Password</span>
@@ -96,7 +102,37 @@ export default function Login() {
           <button className="btn-primary w-full py-2.5" disabled={busy}>
             {busy && <Loader2 size={16} className="animate-spin" />} Sign in
           </button>
+          <div className="text-center">
+            <button type="button" className="text-sm font-semibold text-brand-700 hover:underline" onClick={() => { setForgotName(email); setForgotSent(false); setForgotErr(null); setForgot(true); }}>Forgot password?</button>
+          </div>
         </form>
+        {forgot && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4" onClick={() => setForgot(false)}>
+            <div className="card w-full max-w-sm space-y-4 p-6" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-lg font-semibold text-ink-900">{forgotSent ? 'Check your email' : 'Forgot password'}</h3>
+              {forgotSent ? (
+                <p className="text-sm text-ink-600">We sent a password reset link to the email of <b>{forgotName.trim()}</b>. Open the link and set a new password. No email in a few minutes? Check spam, or contact the administrator.</p>
+              ) : (
+                <>
+                  <p className="text-sm text-ink-600">Enter your username. A link to set a new password is sent to your registered email.</p>
+                  <ErrorBox error={forgotErr} />
+                  <input className="input" placeholder="Username" autoCapitalize="none" spellCheck={false} value={forgotName} onChange={(e) => setForgotName(e.target.value)} autoFocus />
+                </>
+              )}
+              <div className="flex justify-end gap-2">
+                {forgotSent ? <button className="btn-primary" onClick={() => setForgot(false)}>OK</button> : (
+                  <>
+                    <button className="btn-secondary" onClick={() => setForgot(false)}>Cancel</button>
+                    <button className="btn-primary" disabled={forgotBusy || !forgotName.trim()} onClick={async () => {
+                      setForgotBusy(true); setForgotErr(null);
+                      try { await forgotPassword(supabase, forgotName, 'admin'); setForgotSent(true); } catch (e) { setForgotErr((e as Error).message); } finally { setForgotBusy(false); }
+                    }}>{forgotBusy && <Loader2 size={16} className="animate-spin" />} Send reset link</button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

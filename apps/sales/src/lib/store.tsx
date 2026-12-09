@@ -10,6 +10,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase, rpc } from './supabase';
 import { round2 } from './format';
 import { companySettings } from '../../../../packages/shared/company';
+import { signInWithUsername } from '../../../../packages/shared/login';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
@@ -41,7 +42,7 @@ interface Store {
   profile: Row | null;
   permissions: Set<string>;
   online: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 
   settings: Row | null;
@@ -310,11 +311,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(
     () => ({
       ready, session, profile: workProfile, permissions, online,
-      signIn: async (email, password) => {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Invalid email or password' : error.message);
-        setSession(data.session);
-        await loadProfile(data.session); // go to Home as soon as the profile is in
+      signIn: async (username, password) => {
+        const s = await signInWithUsername<Session>(supabase, username, password);
+        setSession(s);
+        await loadProfile(s); // go to Home as soon as the profile is in
       },
       signOut: async () => {
         await supabase.auth.signOut();

@@ -13,7 +13,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-const ROLES = ['ADMIN', 'ACCOUNTS', 'MANAGER', 'CASHIER', 'SALESMAN', 'STOREKEEPER', 'EXPORTER'];
+const ROLES = ['ADMIN', 'ACCOUNTS', 'MANAGER', 'CASHIER', 'SALESMAN', 'STOREKEEPER', 'EXPORTER', 'FINANCE', 'OPERATIONS'];
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -53,14 +53,18 @@ Deno.serve(async (req) => {
   if (password.length < 8) return json({ error: 'Password must be at least 8 characters' }, 400);
   if (!fullName) return json({ error: 'Enter the full name' }, 400);
   if (!ROLES.includes(role)) return json({ error: 'Invalid role' }, 400);
+  const username = String(body.username ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username)) return json({ error: 'Username: 3–30 characters — small letters, numbers, dot, dash or underscore' }, 400);
 
   // 3. Create the auth user (the database trigger creates the profile), then set role & activate.
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { data: taken } = await admin.from('profiles').select('id').eq('username', username).maybeSingle();
+  if (taken) return json({ error: `Username "${username}" is already used — choose another` }, 400);
   const { data: created, error } = await admin.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
-    user_metadata: { full_name: fullName, username: email.split('@')[0] },
+    user_metadata: { full_name: fullName, username },
   });
   if (error || !created.user) return json({ error: error?.message ?? 'Could not create user' }, 400);
 
@@ -68,6 +72,7 @@ Deno.serve(async (req) => {
     .from('profiles')
     .update({
       full_name: fullName,
+      username,
       role,
       phone: body.phone ?? null,
       location_id: body.location_id ?? null,

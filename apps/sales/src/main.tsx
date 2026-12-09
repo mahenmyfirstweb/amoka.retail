@@ -13,7 +13,7 @@ import Customers from './screens/Customers';
 import Cart from './screens/Cart';
 import Orders, { OrderView } from './screens/Orders';
 import { PickShop, Receipt, ReceiptsList, SalesReturn, Statement } from './screens/Money';
-import { Home, Login, More } from './screens/Misc';
+import { Home, Login, More, ResetPassword } from './screens/Misc';
 import Expenses from './screens/Expenses';
 import Fuel from './screens/Fuel';
 
@@ -60,6 +60,7 @@ createRoot(document.getElementById('root')!).render(
             <BrowserRouter>
               <Routes>
                 <Route path="/login" element={<Login />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
                 <Route element={<RequireAuth />}>
                   <Route element={<AppShell />}>
                     <Route index element={<Home />} />

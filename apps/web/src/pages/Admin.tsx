@@ -177,6 +177,9 @@ export function VoucherView() {
 // Users & roles
 // =====================================================================
 const ROLES = ['ADMIN', 'ACCOUNTS', 'MANAGER', 'CASHIER', 'SALESMAN', 'STOREKEEPER', 'EXPORTER', 'FINANCE', 'OPERATIONS'];
+const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+const USERNAME_HINT = 'Username: 3–30 characters — small letters, numbers, dot, dash or underscore (no spaces)';
+const cleanUsername = (v: string) => v.toLowerCase().replace(/\s+/g, '');
 
 export function Users() {
   const toast = useToast();
@@ -213,6 +216,7 @@ export function Users() {
   async function saveUser() {
     const { id, username, full_name, phone, role, location_id, is_active } = editing!;
     if (id === profile?.id && (!is_active || role !== 'ADMIN')) return toast('err', 'You cannot deactivate or demote yourself');
+    if (!USERNAME_RE.test(username ?? '')) return toast('err', USERNAME_HINT);
     const { error } = await supabase.from('profiles').update({ username, full_name, phone, role, location_id: location_id || null, is_active }).eq('id', id);
     if (error) return toast('err', errorMessage(error));
     toast('ok', 'User updated');
@@ -222,6 +226,7 @@ export function Users() {
 
   async function createUser() {
     setError(null);
+    if (!USERNAME_RE.test(adding?.username ?? '')) return setError(USERNAME_HINT);
     const { data, error } = await supabase.functions.invoke('admin-users', { body: adding ?? {} });
     if (error || data?.error) {
       setError(
@@ -282,7 +287,7 @@ export function Users() {
         {editing && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name"><input className="input" value={editing.full_name} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></Field>
-            <Field label="Username"><input className="input" value={editing.username ?? ''} onChange={(e) => setEditing({ ...editing, username: e.target.value.toLowerCase() })} /></Field>
+            <Field label="Username (login)"><input className="input" autoCapitalize="none" spellCheck={false} value={editing.username ?? ''} onChange={(e) => setEditing({ ...editing, username: cleanUsername(e.target.value) })} /></Field>
             <Field label="Phone"><input className="input" value={editing.phone ?? ''} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} /></Field>
             <Field label="Role"><select className="input" value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
             <Field label="Default location"><select className="input" value={editing.location_id ?? ''} onChange={(e) => setEditing({ ...editing, location_id: Number(e.target.value) || null })}><option value="">—</option>{locations?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
@@ -305,7 +310,8 @@ export function Users() {
             <ErrorBox error={error} />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Full name"><input className="input" value={adding.full_name ?? ''} onChange={(e) => setAdding({ ...adding, full_name: e.target.value })} /></Field>
-              <Field label="Email (login)"><input className="input" type="email" value={adding.email ?? ''} onChange={(e) => setAdding({ ...adding, email: e.target.value })} /></Field>
+              <Field label="Username (login)"><input className="input" autoCapitalize="none" spellCheck={false} placeholder="e.g. ravi" value={adding.username ?? ''} onChange={(e) => setAdding({ ...adding, username: cleanUsername(e.target.value) })} /></Field>
+              <Field label="Email (for password reset)"><input className="input" type="email" value={adding.email ?? ''} onChange={(e) => setAdding({ ...adding, email: e.target.value })} /></Field>
               <Field label="Password (min 8)"><input className="input" type="text" value={adding.password ?? ''} onChange={(e) => setAdding({ ...adding, password: e.target.value })} /></Field>
               <Field label="Phone"><input className="input" value={adding.phone ?? ''} onChange={(e) => setAdding({ ...adding, phone: e.target.value })} /></Field>
               <Field label="Role"><select className="input" value={adding.role} onChange={(e) => setAdding({ ...adding, role: e.target.value })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
@@ -431,7 +437,7 @@ export function Account() {
   const [pw, setPw] = useState('');
   return (
     <div className="mx-auto max-w-md">
-      <PageHeader title="My account" subtitle={`${profile?.full_name} · ${profile?.role}`} />
+      <PageHeader title="My account" subtitle={`${profile?.full_name} · Username: ${profile?.username ?? '—'} · ${profile?.role}`} />
       <div className="card space-y-4 p-6">
         <Field label="New password (min 8 characters)"><input className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
         <button className="btn-primary" disabled={pw.length < 8} onClick={async () => {

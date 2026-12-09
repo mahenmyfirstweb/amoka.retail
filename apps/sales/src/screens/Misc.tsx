@@ -1,8 +1,9 @@
 import { BrandLogo } from '../Brand';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Bluetooth, CheckCircle2, ChevronRight, Eye, EyeOff, KeyRound, Lock, Mail, ClipboardList, CloudUpload, Fuel as FuelIcon, HandCoins, LayoutGrid, LogOut, Printer, Receipt, RefreshCw, ScrollText, Store as StoreIcon, Undo2, Wallet } from 'lucide-react';
+import { ArrowRight, Bluetooth, CheckCircle2, ChevronRight, Eye, EyeOff, KeyRound, Lock, Mail, ClipboardList, CloudUpload, Fuel as FuelIcon, HandCoins, LayoutGrid, LogOut, Printer, Receipt, RefreshCw, ScrollText, Store as StoreIcon, Undo2, UserRound, Wallet } from 'lucide-react';
+import { forgotPassword } from '../../../../packages/shared/login';
 import { useStore } from '../lib/store';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { dateTimeFmt, longDate, money } from '../lib/format';
@@ -200,7 +201,6 @@ export function Login() {
   const [showPw, setShowPw] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotNote, setForgotNote] = useState('');
   const [forgotBusy, setForgotBusy] = useState(false);
   const [forgotSent, setForgotSent] = useState(false);
   const toast = useToast();
@@ -237,8 +237,8 @@ export function Login() {
               </div>
             )}
             <div className="relative">
-              <Mail size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-600" />
-              <input className="input rounded-2xl border-2 border-brand-100 bg-white py-3.5 pl-11 shadow-sm focus:border-brand-500 focus:ring-brand-100" type="email" placeholder="Email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <UserRound size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-600" />
+              <input className="input rounded-2xl border-2 border-brand-100 bg-white py-3.5 pl-11 shadow-sm focus:border-brand-500 focus:ring-brand-100" type="text" placeholder="Username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="relative">
               <Lock size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-600" />
@@ -263,18 +263,17 @@ export function Login() {
       <Sheet open={forgot} onClose={() => setForgot(false)} title="Forgot password"
         footer={forgotSent
           ? <button className="btn-primary w-full" onClick={() => setForgot(false)}>OK</button>
-          : <button className="btn-primary w-full" disabled={forgotBusy} onClick={sendForgot}>{forgotBusy ? 'Sending…' : 'Send request to office'}</button>}>
+          : <button className="btn-primary w-full" disabled={forgotBusy} onClick={sendForgot}>{forgotBusy ? 'Sending…' : 'Send reset link'}</button>}>
         {forgotSent ? (
           <div className="space-y-2 py-2 text-center">
-            <CheckCircle2 size={44} className="mx-auto text-emerald-600" />
-            <div className="text-base font-semibold">Request sent</div>
-            <p className="text-sm text-ink-600">The office will set a new password for you and tell you. Then sign in with the new password.</p>
+            <Mail size={44} className="mx-auto text-emerald-600" />
+            <div className="text-base font-semibold">Check your email</div>
+            <p className="text-sm text-ink-600">We sent a password reset link to the email of <b>{forgotEmail.trim()}</b>. Open it on this phone and set a new password. No email in a few minutes? Check spam, or contact the office.</p>
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm text-ink-600">Enter your login email. The office gets your request and sets a new password for you.</p>
-            <input className="input" type="email" placeholder="Your login email" value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
-            <input className="input" placeholder="Message (optional, e.g. your phone number)" value={forgotNote} onChange={(e) => setForgotNote(e.target.value)} />
+            <p className="text-sm text-ink-600">Enter your username. A link to set a new password is sent to your registered email.</p>
+            <input className="input" placeholder="Your username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
           </div>
         )}
       </Sheet>
@@ -282,14 +281,13 @@ export function Login() {
   );
 
   async function sendForgot() {
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(forgotEmail.trim())) return toast('err', 'Enter your login email');
+    if (!forgotEmail.trim()) return toast('err', 'Enter your username');
     setForgotBusy(true);
     try {
-      const { error } = await supabase.rpc('request_password_reset', { p_email: forgotEmail.trim(), p_note: forgotNote.trim() || null, p_app: 'sales app' });
-      if (error) throw error;
+      await forgotPassword(supabase, forgotEmail, 'sales app');
       setForgotSent(true);
     } catch (e) {
-      toast('err', navigator.onLine ? (e as Error).message : 'You are offline. Connect to the internet and try again.');
+      toast('err', (e as Error).message);
     } finally {
       setForgotBusy(false);
     }
@@ -344,5 +342,55 @@ function PrinterHelp({ reason, onClose, onRetry, onPhonePrint }: { reason: strin
         {!['NOT_FOUND', 'BLUETOOTH_OFF', 'UNSUPPORTED', 'PERMISSION'].includes(reason) && <p className="text-xs text-ink-400">Details: {reason}</p>}
       </div>
     </Sheet>
+  );
+}
+
+/** Opened from the password reset email: set a new password. */
+export function ResetPassword() {
+  const nav = useNavigate();
+  const toast = useToast();
+  const [ok, setOk] = useState(false);
+  const [waited, setWaited] = useState(false);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [busy, setBusy] = useState(false);
+  const linkError = new URLSearchParams(window.location.hash.slice(1)).get('error_description');
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { if (data.session) setOk(true); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { if (s) setOk(true); });
+    const t = setTimeout(() => setWaited(true), 5000);
+    return () => { sub.subscription.unsubscribe(); clearTimeout(t); };
+  }, []);
+  async function save() {
+    if (pw.length < 8) return toast('err', 'Password must be at least 8 characters');
+    if (pw !== pw2) return toast('err', 'The two passwords do not match');
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) return toast('err', error.message);
+    toast('ok', 'Password changed');
+    nav('/', { replace: true });
+  }
+  return (
+    <div className="flex min-h-full flex-col items-center justify-center bg-gradient-to-b from-sky-100 to-white p-6">
+      <div className="w-full max-w-sm space-y-4 rounded-3xl bg-white p-6 shadow-xl ring-1 ring-brand-100">
+        <div className="flex justify-center"><div className="rounded-full bg-brand-50 p-3"><KeyRound size={30} className="text-brand-700" /></div></div>
+        <h1 className="text-center text-xl font-bold text-ink-900">Set a new password</h1>
+        {linkError || (waited && !ok) ? (
+          <>
+            <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 ring-1 ring-rose-200">{linkError ?? 'This reset link is not valid or has expired.'} Ask for a new link with “Forgot password?”.</p>
+            <button className="btn-primary w-full" onClick={() => nav('/login', { replace: true })}>Back to sign in</button>
+          </>
+        ) : !ok ? (
+          <p className="text-center text-sm text-ink-500">Checking the link…</p>
+        ) : (
+          <>
+            <input className="input" type="password" placeholder="New password (min 8)" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <input className="input" type="password" placeholder="Type it again" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+            <button className="btn w-full rounded-2xl bg-gradient-to-r from-brand-700 to-sea-500 py-3 text-white" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save new password'}</button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

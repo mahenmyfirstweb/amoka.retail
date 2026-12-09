@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { signInWithUsername } from '../../../../packages/shared/login';
 
 export type Role = 'ADMIN' | 'ACCOUNTS' | 'MANAGER' | 'CASHIER' | 'SALESMAN' | 'STOREKEEPER' | 'EXPORTER' | 'FINANCE' | 'OPERATIONS';
 
@@ -24,7 +25,7 @@ interface AuthState {
   locationId: number | null;
   setLocationId: (id: number) => void;
   can: (area: string) => boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   reload: () => Promise<void>;
 }
@@ -85,9 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoc(id);
     },
     can: (area) => permissions.has(area),
-    signIn: async (email, password) => {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Invalid email or password' : error.message);
+    signIn: async (username, password) => {
+      await signInWithUsername(supabase, username, password);
     },
     signOut: async () => {
       await supabase.auth.signOut();
