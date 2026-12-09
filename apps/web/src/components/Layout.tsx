@@ -49,7 +49,7 @@ interface Group {
   region: Region | 'ALL';
 }
 
-const IN_PATHS = ['/india', '/gst', '/export-invoices', '/eway-invoices', '/settings/ewaybill', '/m/india_'];
+const IN_PATHS = ['/india', '/shipping-instructions', '/gst', '/export-invoices', '/eway-invoices', '/settings/ewaybill', '/m/india_'];
 /** Which side a page belongs to (null = both). */
 export const regionOfPath = (p: string): Region | null => (IN_PATHS.some((x) => p.startsWith(x)) ? 'IN' : p === '/' || p.startsWith('/intake') || p.startsWith('/users') || p.startsWith('/roles') || p.startsWith('/account') ? null : 'SG');
 const itemRegion = (g: Group, i: Item) => i.region ?? g.region;
@@ -154,6 +154,7 @@ export const MENU: Group[] = [
     items: [
       { to: '/export-invoices', label: 'Commercial Invoice & Packing List', need: 'export_invoice' },
       { to: '/eway-invoices', label: 'E-way Bill Invoice', need: 'export_invoice' },
+      { to: '/shipping-instructions', label: 'Shipping Instruction', need: 'export_invoice' },
     ],
   },
   {
