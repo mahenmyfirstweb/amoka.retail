@@ -173,9 +173,9 @@ export function CustomerStatement() {
                 {data.map((r, i) => (
                   <tr key={i} className="border-b border-ink-100">
                     <td className="py-2">{r.tx_date ? dateFmt(r.tx_date) : ''}</td>
-                    <td className="py-2">{r.kind === 'OPENING' ? <i>Opening balance</i> : <>{r.doc_no} <span className="text-xs text-ink-400">{r.kind.toLowerCase()}</span></>}</td>
+                    <td className="py-2">{r.kind === 'OPENING' ? <i>Opening balance</i> : <>{r.doc_no} <span className="text-xs text-ink-400">{r.kind === 'RETURN' ? `return${r.against ? ` against ${r.against}` : ''}` : r.kind.toLowerCase()}</span></>}</td>
                     <td className="py-2 text-right tabular-nums">{r.debit ? money(r.debit) : ''}</td>
-                    <td className="py-2 text-right tabular-nums">{r.credit ? money(r.credit) : ''}</td>
+                    <td className={`py-2 text-right tabular-nums ${r.kind === 'RETURN' ? 'text-rose-600' : ''}`}>{r.credit ? (r.kind === 'RETURN' ? `-${money(r.credit)}` : money(r.credit)) : ''}</td>
                     <td className="py-2 text-right font-medium tabular-nums">{money(r.balance)}</td>
                   </tr>
                 ))}

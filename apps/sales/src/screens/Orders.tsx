@@ -76,6 +76,10 @@ export default function Orders() {
         ))}
       </div>
 
+      {type === 'RETURN' && permissions.has('sales_return') && (
+        <div className="px-3 pt-3"><button className="btn-gold w-full py-3" onClick={() => nav('/pick/return')}><Undo2 size={18} /> New sales return</button></div>
+      )}
+
       {pending.length > 0 && (
         <div className="m-3 rounded-2xl border border-amber-200 bg-amber-50 p-3">
           <div className="flex items-center justify-between">

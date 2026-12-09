@@ -157,7 +157,7 @@ export interface StatementData {
   customer: Row;
   from: string;
   to: string;
-  rows: { tx_date: string | null; doc_no: string; kind: string; debit: number | null; credit: number | null; balance: number }[];
+  rows: { tx_date: string | null; doc_no: string; kind: string; debit: number | null; credit: number | null; balance: number; against?: string | null }[];
 }
 
 export function statementLayout(d: StatementData): PLine[] {
@@ -170,7 +170,8 @@ export function statementLayout(d: StatementData): PLine[] {
   for (const r of d.rows) {
     if (r.kind === 'OPENING') { L.push({ k: 'lr', left: 'Opening balance', right: money(r.balance), bold: true }); continue; }
     L.push({ k: 'lr', left: `${printDate(r.tx_date)} ${r.doc_no}`, right: r.debit ? money(r.debit) : `-${money(r.credit)}` });
-    L.push({ k: 'lr', left: `  ${r.kind.toLowerCase()}`, right: `bal ${money(r.balance)}` });
+    const what = r.kind === 'RETURN' ? `return${r.against ? ` vs ${r.against}` : ''}` : r.kind.toLowerCase();
+    L.push({ k: 'lr', left: `  ${what}`, right: `bal ${money(r.balance)}` });
   }
   const closing = d.rows.length ? Number(d.rows[d.rows.length - 1].balance) : 0;
   L.push({ k: 'rule' }, { k: 'text', text: `BALANCE DUE : ${cur} ${money(closing)}`, bold: true }, { k: 'rule' });

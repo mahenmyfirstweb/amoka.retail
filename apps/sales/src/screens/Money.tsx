@@ -212,8 +212,20 @@ export function SalesReturn() {
 
   const { data: invoices = [] } = useQuery({
     queryKey: ['cust-invoices', customerId],
-    queryFn: async () => (await supabase.from('sales_docs').select('id, doc_no, doc_date, total')
-      .eq('customer_id', Number(customerId)).eq('type', 'INVOICE').neq('status', 'VOID').order('id', { ascending: false }).limit(30)).data ?? [],
+    queryFn: async () => ((await supabase.from('sales_docs').select('id, doc_no, doc_date, total, paid, credited')
+      .eq('customer_id', Number(customerId)).eq('type', 'INVOICE').neq('status', 'VOID').order('id', { ascending: false }).limit(200)).data ?? [])
+      .filter((i: Row) => Number(i.total) - Number(i.paid) - Number(i.credited) > 0.004 || i.id === Number(sp.get('invoice'))),
+  });
+  // Quantities already returned against the chosen invoice (earlier returns).
+  const { data: returned = {} } = useQuery({
+    queryKey: ['inv-returned', invoiceId],
+    enabled: !!invoiceId,
+    queryFn: async () => {
+      const r = (await supabase.from('sales_docs').select('lines:sales_lines(product_id, qty)').eq('source_id', invoiceId!).eq('type', 'RETURN').neq('status', 'VOID')).data ?? [];
+      const m: Record<number, number> = {};
+      for (const d of r as Row[]) for (const l of d.lines ?? []) m[l.product_id] = (m[l.product_id] ?? 0) + Number(l.qty);
+      return m;
+    },
   });
   const { data: invLines = [] } = useQuery({
     queryKey: ['inv-lines', invoiceId],
@@ -226,9 +238,9 @@ export function SalesReturn() {
     if (!invoiceId) return;
     setLines(invLines.map((l: Row) => ({
       product_id: l.product_id, name: l.description, code: l.product?.code, image_url: l.product?.image_url, uom: l.product?.uom?.code,
-      qty: 0, price: Number(l.price), max: Number(l.qty),
-    })));
-  }, [invLines, invoiceId]);
+      qty: 0, price: Number(l.price), max: Math.max(0, Number(l.qty) - ((returned as Record<number, number>)[l.product_id] ?? 0)),
+    })).filter((l: RLine) => (l.max ?? 0) > 0));
+  }, [invLines, invoiceId, returned]);
 
   const found = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -251,10 +263,11 @@ export function SalesReturn() {
   const setQty = (id: number, qty: number) => setLines((ls) => ls.map((l) => (l.product_id === id ? { ...l, qty: Math.max(0, qty) } : l)));
 
   async function save() {
+    if (!invoiceId) return toast('err', 'Select the invoice');
     if (!reason) return toast('err', 'Select the return reason');
     if (!active.length) return toast('err', 'Enter the return quantity for at least one item');
     const over = active.find((l) => l.max !== undefined && l.qty > l.max);
-    if (over) return toast('err', `${over.name}: only ${qtyFmt(over.max)} were invoiced`);
+    if (over) return toast('err', `${over.name}: only ${qtyFmt(over.max)} can be returned`);
     setBusy(true);
     try {
       const doc = await rpc<Row>('create_sales_return', {
@@ -280,10 +293,10 @@ export function SalesReturn() {
         <div className="card p-4">
           <div className="text-xs text-ink-400">Shop</div>
           <div className="font-semibold text-ink-900">{customer?.name}</div>
-          <label className="mt-3 block"><span className="label">From invoice (recommended)</span>
+          <label className="mt-3 block"><span className="label">Unpaid invoice *</span>
             <select className="input" value={invoiceId ?? ''} onChange={(e) => { setInvoiceId(e.target.value ? Number(e.target.value) : null); setLines([]); }}>
-              <option value="">— No invoice / pick products —</option>
-              {invoices.map((i: Row) => <option key={i.id} value={i.id}>{i.doc_no} · {dateFmt(i.doc_date)} · {money(i.total)}</option>)}
+              <option value="">— Select invoice —</option>
+              {invoices.map((i: Row) => <option key={i.id} value={i.id}>{i.doc_no} · {dateFmt(i.doc_date)} · due {money(Number(i.total) - Number(i.paid) - Number(i.credited))}</option>)}
             </select>
           </label>
         </div>
@@ -301,12 +314,12 @@ export function SalesReturn() {
           </label>
         </div>
 
+        {!invoices.length && <div className="rounded-2xl bg-amber-50 p-3 text-sm text-amber-800">This shop has no unpaid invoices.</div>}
         <div className="flex items-center justify-between px-1">
           <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">Items returned</div>
-          <button className="text-xs font-semibold text-gold-600" onClick={() => setPicker(true)}>+ Add product</button>
         </div>
         <div className="card divide-y divide-ink-100">
-          {!lines.length && <div className="p-6 text-center text-sm text-ink-400">{invoiceId ? 'Loading invoice items…' : 'Tap "Add product" to choose returned items'}</div>}
+          {!lines.length && <div className="p-6 text-center text-sm text-ink-400">{invoiceId ? 'No items left to return on this invoice' : 'Select the invoice to see its products'}</div>}
           {lines.map((l) => (
             <div key={l.product_id} className={`flex items-center gap-3 p-3 ${l.qty > 0 ? '' : 'opacity-70'}`}>
               <ProductImage p={{ name: l.name, image_url: l.image_url }} className="h-12 w-12 shrink-0 rounded-xl" />
@@ -333,7 +346,7 @@ export function SalesReturn() {
         <button className="btn-gold w-full py-4 text-base" disabled={busy || !active.length || !reason} onClick={save}>
           <Undo2 size={19} /> {busy ? 'Saving…' : 'Save sales return'}
         </button>
-        <p className="px-2 text-center text-xs text-ink-400">The credit reduces the shop's outstanding. It is applied to the selected invoice first, then to the oldest unpaid invoices.</p>
+        <p className="px-2 text-center text-xs text-ink-400">Saved as a return invoice (RDINV…). The value is taken off the shop's outstanding — the selected invoice first — and shows as a minus under that invoice in the statement.</p>
       </div>
 
       <Sheet open={picker} onClose={() => setPicker(false)} title="Add returned product">
@@ -414,10 +427,10 @@ export function Statement() {
               <div key={i} className="flex items-center justify-between px-4 py-2.5 text-sm">
                 <div>
                   <div className="font-medium">{r.kind === 'OPENING' ? 'Opening balance' : r.doc_no}</div>
-                  {r.kind !== 'OPENING' && <div className="text-xs text-ink-400">{dateTimeFmt(r.tx_date)} · {String(r.kind).toLowerCase()}</div>}
+                  {r.kind !== 'OPENING' && <div className="text-xs text-ink-400">{dateTimeFmt(r.tx_date)} · {r.kind === 'RETURN' ? `return${r.against ? ` against ${r.against}` : ''}` : String(r.kind).toLowerCase()}</div>}
                 </div>
                 <div className="text-right">
-                  {r.kind !== 'OPENING' && <div className={`tabular-nums ${r.debit ? '' : 'text-emerald-700'}`}>{r.debit ? money(r.debit) : `−${money(r.credit)}`}</div>}
+                  {r.kind !== 'OPENING' && <div className={`tabular-nums ${r.debit ? '' : r.kind === 'RETURN' ? 'text-rose-600' : 'text-emerald-700'}`}>{r.debit ? money(r.debit) : `−${money(r.credit)}`}</div>}
                   <div className="text-xs tabular-nums text-ink-400">bal {money(r.balance)}</div>
                 </div>
               </div>
