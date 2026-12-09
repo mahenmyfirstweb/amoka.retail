@@ -65,6 +65,7 @@ async function ensureConnected() {
 }
 
 // ---------- printing / PDF / WhatsApp (layouts are shared with the admin portal) ----------
+import { supabase } from './supabase';
 import {
   invoiceLayout, paymentLayout, statementLayout, toEscPos, toHtml, printHtml, toPdf, downloadBlob, shareToWhatsApp, shareMessage,
   type InvoiceData, type PaymentReceiptData, type StatementData, type PLine, type Paper, type Row,
@@ -113,16 +114,29 @@ export async function downloadStatementPdf(d: StatementData) {
   downloadBlob(await statementPdf(d), `Statement_${safe(d.customer.name)}.pdf`);
 }
 
+/** Saves the PDF (private, own folder) and returns a 60-day link for the customer. */
+async function uploadPdf(blob: Blob, fileName: string): Promise<string | null> {
+  if (!navigator.onLine) return null;
+  const { data: sess } = await supabase.auth.getSession();
+  const uid = sess.session?.user.id;
+  if (!uid) return null;
+  const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}/${fileName}`;
+  const up = await supabase.storage.from('shared-pdfs').upload(path, blob, { contentType: 'application/pdf' });
+  if (up.error) return null;
+  const { data } = await supabase.storage.from('shared-pdfs').createSignedUrl(path, 60 * 24 * 3600);
+  return data?.signedUrl ?? null;
+}
+
 export async function whatsappInvoice(d: InvoiceData) {
   const extra = d.outstanding !== undefined ? `Total outstanding: ${d.settings?.currency ?? 'SGD'} ${d.outstanding.toFixed(2)}` : undefined;
-  return shareToWhatsApp(await invoicePdf(d), `${safe(d.doc.doc_no)}.pdf`, shareMessage('invoice', d.settings, d.doc.doc_no, Number(d.doc.total), extra), d.customer?.phone);
+  return shareToWhatsApp(await invoicePdf(d), `${safe(d.doc.doc_no)}.pdf`, shareMessage('invoice', d.settings, d.doc.doc_no, Number(d.doc.total), extra), d.customer?.phone, uploadPdf);
 }
 export async function whatsappReceipt(d: PaymentReceiptData) {
-  return shareToWhatsApp(await receiptPdf(d), `${safe(d.receipt.receipt_no)}.pdf`, shareMessage('receipt', d.settings, d.receipt.receipt_no, Number(d.receipt.amount)), d.customer?.phone);
+  return shareToWhatsApp(await receiptPdf(d), `${safe(d.receipt.receipt_no)}.pdf`, shareMessage('receipt', d.settings, d.receipt.receipt_no, Number(d.receipt.amount)), d.customer?.phone, uploadPdf);
 }
 export async function whatsappStatement(d: StatementData) {
   const closing = d.rows.length ? Number(d.rows[d.rows.length - 1].balance) : 0;
-  return shareToWhatsApp(await statementPdf(d), `Statement_${safe(d.customer.name)}.pdf`, shareMessage('statement', d.settings, d.customer.name, closing, 'Balance due'), d.customer?.phone);
+  return shareToWhatsApp(await statementPdf(d), `Statement_${safe(d.customer.name)}.pdf`, shareMessage('statement', d.settings, d.customer.name, closing, 'Balance due'), d.customer?.phone, uploadPdf);
 }
 
 // ---------- on-screen print preview (same HTML that is printed) ----------

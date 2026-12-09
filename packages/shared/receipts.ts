@@ -388,38 +388,69 @@ export function downloadBlob(blob: Blob, name: string) {
  * Needs HTTPS. Elsewhere: downloads the PDF and opens WhatsApp with the message so the PDF can be attached.
  * Returns 'shared' | 'fallback' | 'cancelled'.
  */
-/** A one-tap "Share PDF" button over the screen (a fresh tap lets the phone share the file). */
-function shareOnTap(file: File): Promise<'shared' | 'cancelled'> {
+/** Saves the PDF and returns a link the customer can open (time-limited). */
+export type PdfUploader = (blob: Blob, fileName: string) => Promise<string | null>;
+
+/** WhatsApp number: Singapore 8 digits -> 65..., India 10 digits -> 91... */
+function waNumber(phone?: string | null) {
+  const d = (phone ?? '').replace(/[^\d]/g, '');
+  if (d.length === 8) return '65' + d;
+  if (d.length === 10 && /^[6-9]/.test(d)) return '91' + d;
+  return d;
+}
+
+/** A bottom sheet with one big button (a fresh tap lets the phone open WhatsApp / share the file). */
+function tapSheet(title: string, sub: string, label: string, action: () => Promise<boolean>): Promise<boolean> {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))');
     const box = document.createElement('div');
     box.setAttribute('style', 'width:100%;max-width:420px;background:#fff;border-radius:20px;padding:18px;font-family:inherit;box-shadow:0 20px 50px rgba(0,0,0,.3)');
-    const title = document.createElement('div');
-    title.textContent = 'PDF is ready';
-    title.setAttribute('style', 'font-weight:700;font-size:17px;color:#0f172a;margin-bottom:4px');
-    const sub = document.createElement('div');
-    sub.textContent = file.name;
-    sub.setAttribute('style', 'font-size:13px;color:#64748b;margin-bottom:14px;word-break:break-all');
+    const t = document.createElement('div');
+    t.textContent = title;
+    t.setAttribute('style', 'font-weight:700;font-size:17px;color:#0f172a;margin-bottom:4px');
+    const st = document.createElement('div');
+    st.textContent = sub;
+    st.setAttribute('style', 'font-size:13px;color:#64748b;margin-bottom:14px;word-break:break-all');
     const go = document.createElement('button');
-    go.textContent = 'Share PDF on WhatsApp';
+    go.textContent = label;
     go.setAttribute('style', 'width:100%;padding:14px;border:0;border-radius:14px;background:#16a34a;color:#fff;font-weight:700;font-size:16px');
     const cancel = document.createElement('button');
     cancel.textContent = 'Cancel';
     cancel.setAttribute('style', 'width:100%;margin-top:8px;padding:12px;border:0;border-radius:14px;background:#f1f5f9;color:#334155;font-weight:600;font-size:15px');
-    const close = (r: 'shared' | 'cancelled') => { wrap.remove(); resolve(r); };
-    go.onclick = async () => {
-      try { await navigator.share({ files: [file] }); close('shared'); }
-      catch (e) { if ((e as Error).name === 'AbortError') close('cancelled'); else { downloadBlob(file, file.name); close('cancelled'); } }
-    };
-    cancel.onclick = () => close('cancelled');
-    box.append(title, sub, go, cancel);
+    const close = (r: boolean) => { wrap.remove(); resolve(r); };
+    go.onclick = async () => close(await action().catch(() => false));
+    cancel.onclick = () => close(false);
+    box.append(t, st, go, cancel);
     wrap.append(box);
     document.body.append(wrap);
   });
 }
 
-export async function shareToWhatsApp(blob: Blob, fileName: string, message: string, phone?: string | null) {
+/** Opens WhatsApp on the customer's chat with the text typed in (asks for one tap if the phone needs it). */
+async function openWhatsApp(phone: string | null | undefined, text: string, fileName: string) {
+  const url = 'https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(text);
+  const ua = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+  if (!ua || ua.isActive) {
+    const w = window.open(url, '_blank');
+    if (w || !ua) return 'link' as const;
+  }
+  const ok = await tapSheet('Ready to send', fileName, 'Open WhatsApp', async () => { window.open(url, '_blank'); return true; });
+  return ok ? ('link' as const) : ('cancelled' as const);
+}
+
+/**
+ * WhatsApp an invoice / receipt / statement.
+ * With an uploader: WhatsApp opens on the customer's chat with the message and a link to the PDF — just press Send.
+ * Without (or if the upload fails): the phone's share menu with the PDF file.
+ */
+export async function shareToWhatsApp(blob: Blob, fileName: string, message: string, phone?: string | null, upload?: PdfUploader) {
+  if (upload) {
+    try {
+      const link = await upload(blob, fileName);
+      if (link) return openWhatsApp(phone, message + '\n\n📄 ' + fileName + ':\n' + link, fileName);
+    } catch { /* no internet / storage problem: share the file instead */ }
+  }
   const file = new File([blob], fileName, { type: 'application/pdf' });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (window.isSecureContext && nav.canShare?.({ files: [file] })) {
@@ -430,14 +461,17 @@ export async function shareToWhatsApp(blob: Blob, fileName: string, message: str
     } catch (e) {
       const name = (e as Error).name;
       if (name === 'AbortError') return 'cancelled' as const;
-      // Building the PDF took longer than Android allows after a tap: ask for one more tap, then share.
-      if (name === 'NotAllowedError') return shareOnTap(file);
+      if (name === 'NotAllowedError') {
+        const ok = await tapSheet('PDF is ready', fileName, 'Share PDF on WhatsApp', async () => {
+          try { await navigator.share({ files: [file] }); return true; }
+          catch (err) { if ((err as Error).name !== 'AbortError') downloadBlob(file, fileName); return false; }
+        });
+        return ok ? ('shared' as const) : ('cancelled' as const);
+      }
     }
   }
   downloadBlob(blob, fileName);
-  const digits = (phone ?? '').replace(/[^\d]/g, '');
-  const sgPhone = digits.length === 8 ? `65${digits}` : digits; // Singapore 8-digit numbers
-  window.open(`https://wa.me/${sgPhone}?text=${encodeURIComponent(message)}`, '_blank');
+  window.open('https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(message), '_blank');
   return 'fallback' as const;
 }
 
