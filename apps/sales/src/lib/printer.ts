@@ -25,7 +25,7 @@ let device: BluetoothDevice | null = null;
 let characteristic: BluetoothRemoteGATTCharacteristic | null = null;
 let chunkSize = 180;
 
-export type PrintMode = 'ble' | 'rawbt' | 'system';
+export type PrintMode = 'ble' | 'serial' | 'rawbt' | 'system';
 export const bluetoothSupported = () => typeof navigator !== 'undefined' && !!navigator.bluetooth;
 export const printMode = (): PrintMode => {
   const m = localStorage.getItem('amoka.sales.printMode') as PrintMode | null;
@@ -102,6 +102,41 @@ async function writeChunk(part: Uint8Array) {
   else await characteristic!.writeValue(part as BufferSource);
 }
 
+// ---------- Classic Bluetooth printers (Serial Port Profile) through Web Serial — Chrome 137+ on Android ----------
+const SPP = '00001101-0000-1000-8000-00805f9b34fb';
+interface SerialPortLike { open(o: { baudRate: number }): Promise<void>; writable: WritableStream<Uint8Array> | null }
+interface SerialLike {
+  requestPort(o: { filters?: { bluetoothServiceClassId: string }[]; allowedBluetoothServiceClassIds?: string[] }): Promise<SerialPortLike>;
+  getPorts(): Promise<SerialPortLike[]>;
+}
+const serialApi = () => (navigator as Navigator & { serial?: SerialLike }).serial;
+let port: SerialPortLike | null = null;
+export const serialSupported = () => typeof navigator !== 'undefined' && !!serialApi();
+
+/** Shows the phone's list of paired Bluetooth printers and connects to the one picked. */
+export async function connectSerialPrinter() {
+  const api = serialApi();
+  if (!api) throw new Error('NO_WEB_SERIAL');
+  port = await api.requestPort({ filters: [{ bluetoothServiceClassId: SPP }], allowedBluetoothServiceClassIds: [SPP] });
+  await openPort(port);
+  localStorage.setItem('amoka.sales.printerName', 'Bluetooth printer');
+  setPrintMode('serial');
+  return 'Bluetooth printer';
+}
+async function openPort(p: SerialPortLike) {
+  if (p.writable) return;
+  try { await p.open({ baudRate: 9600 }); } catch (e) { if (!p.writable) throw e; }
+}
+async function printSerial(data: Uint8Array) {
+  if (!port) port = (await serialApi()?.getPorts())?.[0] ?? null; // printer chosen before: no need to ask again
+  if (!port) await connectSerialPrinter();
+  try { await openPort(port!); } catch { port = null; await connectSerialPrinter(); }
+  const w = port!.writable!.getWriter();
+  try {
+    for (let i = 0; i < data.length; i += 512) await w.write(data.slice(i, i + 512));
+  } finally { w.releaseLock(); }
+}
+
 /** RawBT app: prints ESC/POS bytes on any printer it is set up with (opens Play Store if not installed). */
 export function printRawBT(data: Uint8Array) {
   let bin = '';
@@ -149,6 +184,7 @@ async function output(lines: PLine[] | PLine[][], settings: Row | null) {
     return all;
   };
   if (mode === 'rawbt') return printRawBT(esc());
+  if (mode === 'serial' && serialSupported()) return printSerial(esc());
   if (mode === 'ble' && bluetoothSupported() && printerName()) return printBluetooth(esc());
   printHtml(joinHtml(pages.map((p) => toHtml(p, paperWidth(), logoOf(settings)))));
 }

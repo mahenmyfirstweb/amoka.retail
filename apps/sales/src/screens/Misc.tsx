@@ -7,7 +7,7 @@ import { forgotPassword } from '../../../../packages/shared/login';
 import { useStore } from '../lib/store';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { dateTimeFmt, longDate, money } from '../lib/format';
-import { bluetoothSupported, connectPrinter, forgetPrinter, paperWidth, printMode, printReceipt, printerName, setPaperWidth, setPrintMode, type PrintMode } from '../lib/printer';
+import { bluetoothSupported, connectSerialPrinter, serialSupported, connectPrinter, forgetPrinter, paperWidth, printMode, printReceipt, printerName, setPaperWidth, setPrintMode, type PrintMode } from '../lib/printer';
 import { SunToggle } from '../lib/sun';
 import { LoginScene } from './LoginScene';
 import { Sheet, TopBar, useToast, CompanyPicker } from '../ui';
@@ -89,7 +89,18 @@ export function More() {
   const toast = useToast();
   const [printer, setPrinter] = useState(printerName());
   const [mode, setMode] = useState<PrintMode>(printMode());
-  const chooseMode = (m: PrintMode) => { setPrintMode(m); setMode(m); if (m === 'ble' && !printer) pair(); };
+  const chooseMode = (m: PrintMode) => { setPrintMode(m); setMode(m); if (m === 'ble' && !printer) pair(); if (m === 'serial') pairSerial(); };
+  async function pairSerial() {
+    try {
+      setPrinter(await connectSerialPrinter());
+      setMode('serial');
+      toast('ok', 'Printer connected');
+    } catch (e) {
+      const err = e as Error;
+      if (err.name === 'NotFoundError' || /cancel|no port/i.test(err.message)) setPrinterHelp('SERIAL_NOT_FOUND');
+      else setPrinterHelp(err.message);
+    }
+  }
   const [paper, setPaper] = useState(paperWidth());
   const [auto, setAuto] = useState(localStorage.getItem('amoka.sales.autoprint') === '1');
 
@@ -157,7 +168,8 @@ export function More() {
           <div className="px-4 pt-3 text-xs font-semibold uppercase tracking-wider text-ink-400">How to print</div>
           <div className="space-y-2 px-4 py-3">
             {([
-              ['ble', 'Bluetooth direct (BLE)', printer ? `Paired: ${printer}` : bluetoothSupported() ? 'Pair a BLE thermal printer' : 'Not available in this browser'],
+              ...(serialSupported() ? [['serial', 'Bluetooth printer (most printers)', 'Pair in phone Bluetooth settings, then pick it here'] as const] : []),
+              ['ble', 'Bluetooth direct (BLE)', printer && mode === 'ble' ? `Paired: ${printer}` : bluetoothSupported() ? 'Search BLE thermal printers from the app' : 'Not available in this browser'],
               ['rawbt', 'RawBT app — any printer', 'Classic Bluetooth, BLE, USB or Wi-Fi printers (free app)'],
               ['system', 'Phone print screen', 'Android print / AirPrint'],
             ] as const).map(([k, l, sub]) => (
@@ -168,6 +180,14 @@ export function More() {
             ))}
           </div>
           {mode === 'ble' && <Item icon={<Bluetooth size={18} />} label={printer ? `Paired: ${printer} — pair another` : 'Pair printer'} sub="Printer on, near the phone, not connected to another phone" onClick={pair} />}
+          {mode === 'serial' && (
+            <>
+              <p className="px-4 pb-2 text-xs leading-relaxed text-ink-500">
+                1. Switch the printer on. 2. Phone <b>Settings → Bluetooth</b> → pair the printer (PIN is usually <b>0000</b> or <b>1234</b>). 3. Tap <b>Choose printer</b> and pick it.
+              </p>
+              <Item icon={<Bluetooth size={18} />} label="Choose printer" sub="From the phone's paired Bluetooth devices" onClick={pairSerial} />
+            </>
+          )}
           {mode === 'rawbt' && (
             <p className="px-4 pb-3 text-xs leading-relaxed text-ink-500">
               1. Install <b>RawBT</b> from Play Store. 2. Pair the printer in <b>Android Settings → Bluetooth</b>. 3. Open RawBT → Settings → choose the printer and paper width. Then <b>Test print</b> below.
@@ -206,7 +226,7 @@ export function More() {
           footer={<button className="btn-primary w-full" disabled={pwBusy} onClick={changePw}>{pwBusy ? "Saving…" : "Save new password"}</button>}>
           <input className="input" type="text" autoComplete="new-password" placeholder="New password (at least 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
         </Sheet>
-        <PrinterHelp reason={printerHelp} onClose={() => setPrinterHelp(null)} onRetry={() => { setPrinterHelp(null); pair(); }} onPhonePrint={usePhonePrint} onRawBT={useRawBT} />
+        <PrinterHelp reason={printerHelp} onClose={() => setPrinterHelp(null)} onRetry={() => { const r = printerHelp; setPrinterHelp(null); if (r === 'SERIAL_NOT_FOUND' || (r === 'CLASSIC' && serialSupported())) { chooseMode('serial'); } else pair(); }} onPhonePrint={usePhonePrint} onRawBT={useRawBT} />
         <button className="btn-secondary w-full text-rose-600" onClick={() => (pending.length && !confirm(`${pending.length} offline orders are not sent yet. Sign out anyway?`) ? null : signOut())}><LogOut size={17} /> Sign out</button>
       </div>
     </div>
@@ -347,7 +367,8 @@ function PrinterHelp({ reason, onClose, onRetry, onPhonePrint, onRawBT }: { reas
     reason === 'BLUETOOTH_OFF' ? 'Bluetooth is off' :
     reason === 'UNSUPPORTED' ? 'Bluetooth printing not available in this browser' :
     reason === 'PERMISSION' ? 'Bluetooth permission needed' :
-    reason === 'CLASSIC' ? 'This printer needs the RawBT app' :
+    reason === 'CLASSIC' ? (serialSupported() ? 'Use "Bluetooth printer (most printers)"' : 'This printer needs the RawBT app') :
+    reason === 'SERIAL_NOT_FOUND' ? 'Printer not in the list' :
     'Printer not found';
   return (
     <Sheet
@@ -357,13 +378,19 @@ function PrinterHelp({ reason, onClose, onRetry, onPhonePrint, onRawBT }: { reas
       footer={
         <div className="space-y-2">
           <button className="btn-gold w-full" onClick={onRawBT}>Use RawBT app (works with any printer)</button>
-          {reason !== 'UNSUPPORTED' && reason !== 'CLASSIC' && <button className="btn-primary w-full" onClick={onRetry}>Try again</button>}
+          {reason !== 'UNSUPPORTED' && (reason !== 'CLASSIC' || serialSupported()) && <button className="btn-primary w-full" onClick={onRetry}>{reason === 'CLASSIC' ? 'Use Bluetooth printer (paired in phone settings)' : 'Try again'}</button>}
           <button className="btn-secondary w-full" onClick={onPhonePrint}>Use phone print screen</button>
         </div>
       }
     >
       <div className="space-y-4 text-sm text-ink-700">
-        {reason === 'UNSUPPORTED' ? (
+        {reason === 'SERIAL_NOT_FOUND' ? (
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>Switch the printer on and keep it near the phone.</li>
+            <li>Open phone <b>Settings → Bluetooth</b>, tap the printer name and pair it (PIN usually <b>0000</b> or <b>1234</b>).</li>
+            <li>Come back here and tap <b>Choose printer</b> again — the printer now appears in the list.</li>
+          </ol>
+        ) : reason === 'UNSUPPORTED' ? (
           <p>Direct Bluetooth printing works in <b>Chrome on Android</b>. On iPhone or other browsers, use <b>phone print</b> below — invoices still print in 80 mm format.</p>
         ) : (
           <>
