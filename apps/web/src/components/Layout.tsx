@@ -6,6 +6,7 @@ import {
   Boxes,
   ChevronDown,
   Database,
+  FileSignature,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -211,6 +212,14 @@ export const MENU: Group[] = [
     items: [
       { to: '/sl/internal-invoices', label: 'Internal Invoice', need: 'sales_invoice' },
       { to: '/sl/invoices', label: 'Customer Invoice', need: 'sg_invoices' },
+    ],
+  },
+  {
+    label: 'LOA',
+    region: 'SG',
+    icon: <FileSignature size={17} />,
+    items: [
+      { to: '/sl/loa', label: 'LOA – Authorisation Letter', need: 'loa' },
     ],
   },
   {

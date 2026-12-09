@@ -14,6 +14,7 @@ import Dashboard from './pages/Dashboard';
 import MasterPage from './pages/MasterPage';
 import Products, { PriceChanges, ProductStock, StockMovements } from './pages/Products';
 import ProductBulk from './pages/ProductBulk';
+import { LoaEdit, LoaList, LoaView } from './pages/sg/Loa';
 import { ShippingInstructionEdit, ShippingInstructionList, ShippingInstructionView } from './pages/ShippingInstruction';
 import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages/ExportInvoice';
 import { EwbSettings } from './pages/EwayBill';
@@ -115,6 +116,10 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="export-invoices/new" element={<ExportInvoiceEdit />} />
                   <Route path="export-invoices/:id" element={<ExportInvoiceView />} />
                   <Route path="export-invoices/:id/edit" element={<ExportInvoiceEdit />} />
+                  <Route path="sl/loa" element={<LoaList />} />
+                  <Route path="sl/loa/new" element={<LoaEdit />} />
+                  <Route path="sl/loa/:id" element={<LoaView />} />
+                  <Route path="sl/loa/:id/edit" element={<LoaEdit />} />
                   <Route path="shipping-instructions" element={<ShippingInstructionList />} />
                   <Route path="shipping-instructions/new" element={<ShippingInstructionEdit />} />
                   <Route path="shipping-instructions/:id" element={<ShippingInstructionView />} />

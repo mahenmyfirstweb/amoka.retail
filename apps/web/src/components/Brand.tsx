@@ -1,14 +1,21 @@
 import { useState } from 'react';
 import { useSettings } from '../lib/data';
+import { useActiveCompany } from '../lib/company';
 
-/** Company logo: Settings → logo (uploaded) or /logo.png, else an elegant wordmark. */
-export function BrandLogo({ className = 'h-12', light = false }: { className?: string; light?: boolean }) {
+/**
+ * Company logo. `src` = a document's own company logo; otherwise the active company
+ * (Star Lucents Pte Ltd shows its logo), then Settings → logo, /logo.png, else a wordmark.
+ */
+export function BrandLogo({ className = 'h-12', light = false, src }: { className?: string; light?: boolean; src?: string | null }) {
   const { data: settings } = useSettings();
+  const { company } = useActiveCompany();
   const [failed, setFailed] = useState<string[]>([]);
-  const candidates = [settings?.logo_url, '/logo.png'].filter((s): s is string => !!s && !failed.includes(s));
-  const src = candidates[0];
-  if (src) {
-    return <img src={src} alt={settings?.company_name ?? 'Amoka'} className={`${className} w-auto object-contain`} onError={() => setFailed((f) => [...f, src])} />;
+  const own = src ?? (company && !company.is_default ? (company.logo_url as string | null) : null);
+  const candidates = [own, settings?.logo_url, '/logo.png'].filter((s): s is string => !!s && !failed.includes(s));
+  const url = candidates[0];
+  const name = (company && !company.is_default ? company.name : settings?.company_name) ?? 'Amoka';
+  if (url) {
+    return <img src={url} alt={String(name)} className={`${className} w-auto object-contain`} onError={() => setFailed((f) => [...f, url])} />;
   }
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>

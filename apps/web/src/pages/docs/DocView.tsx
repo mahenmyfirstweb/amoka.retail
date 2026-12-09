@@ -18,7 +18,7 @@ export function CompanyHeader({ settings, title, compact }: { settings?: Row; ti
   return (
     <div className="flex items-start justify-between gap-6 border-b-2 border-gold-500 pb-5">
       <div className="flex items-start gap-4">
-        <BrandLogo className={compact ? "h-12" : "h-20"} />
+        <BrandLogo className={compact ? "h-12" : "h-20"} src={(settings?.logo_url as string) || '/logo.png'} />
         <div>
         <div className="font-display text-xl font-bold tracking-wide text-ink-900">{settings?.company_name}</div>
         {!compact && (
