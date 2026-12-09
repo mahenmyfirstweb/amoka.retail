@@ -110,7 +110,7 @@ function QtyInput({ value, onChange, full }: { value: number; onChange: (v: numb
   return (
     <input
       inputMode="decimal"
-      className={`${full ? 'min-w-0 flex-1' : 'w-10'} bg-transparent text-center text-sm font-semibold outline-none`}
+      className={`${full ? 'min-w-0 flex-1' : 'w-11'} mx-0.5 rounded-full bg-white py-1 text-center text-sm font-bold text-ink-900 caret-ink-900 outline-none ring-2 ring-transparent selection:bg-gold-300 selection:text-ink-900 focus:ring-gold-400`}
       value={draft ?? String(value)}
       onClick={(e) => e.stopPropagation()}
       onFocus={(e) => { setDraft(String(value)); e.target.select(); }}
