@@ -50,7 +50,7 @@ export function Home() {
         </div>
       </div>
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
-        <div className="grid grid-cols-2 gap-3 p-4">
+        <div className="grid auto-rows-fr grid-cols-2 gap-3 p-4">
           <Tile icon={<LayoutGrid size={22} />} title="Product Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />
           <Tile icon={<ClipboardList size={22} />} title="My orders" sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
           <Tile icon={<CalendarDays size={22} />} title="Today orders" sub="All salesmen · by date" onClick={() => nav('/orders?scope=day')} />
@@ -74,9 +74,12 @@ const Stat = ({ label, value, onClick }: { label: string; value: string; onClick
   <button onClick={onClick} className="rounded-2xl bg-white/15 p-3 text-left ring-1 ring-white/25 active:bg-white/25"><div className="flex items-center justify-between text-[11px] text-brand-100">{label}{onClick && <span className="text-gold-300">›</span>}</div><div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div></button>
 );
 const Tile = ({ icon, title, sub, onClick }: { icon: React.ReactNode; title: string; sub: string; onClick: () => void }) => (
-  <button onClick={onClick} className="card flex flex-col items-start gap-3 p-4 text-left active:scale-[0.98]">
-    <div className="rounded-xl bg-gradient-to-br from-brand-600 to-sea-500 p-2.5 text-white">{icon}</div>
-    <div><div className="font-semibold text-ink-900">{title}</div><div className="truncate text-xs text-ink-400">{sub}</div></div>
+  <button onClick={onClick} className="card flex h-full w-full min-w-0 flex-col items-start gap-2.5 overflow-hidden p-3.5 text-left active:scale-[0.98]">
+    <div className="shrink-0 rounded-xl bg-gradient-to-br from-brand-600 to-sea-500 p-2.5 text-white">{icon}</div>
+    <div className="w-full min-w-0">
+      <div className="truncate text-[15px] font-semibold leading-tight text-ink-900">{title}</div>
+      <div className="mt-1 line-clamp-2 min-h-[2rem] text-xs leading-4 text-ink-400">{sub}</div>
+    </div>
   </button>
 );
 
