@@ -7,8 +7,21 @@ import { CheckCircle2, Circle, FileDown, HandCoins, MessageCircle, Minus, Plus, 
 import { newClientRef, useStore, type Row } from '../lib/store';
 import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, dateTimeFmt, isoDate, money, qtyFmt, round2 } from '../lib/format';
+import { preparePdf, receiptPdf, statementPdf } from '../lib/printer';
 import { downloadReceiptPdf, downloadStatementPdf, loadPaymentReceipt, printPaymentReceipt, printStatement, receiptHtml, statementHtml, whatsappReceipt, whatsappStatement, type PaymentReceiptData } from '../lib/printer';
 import { Empty, PrintPreview, ProductImage, Sheet, TopBar, useToast, NumInput } from '../ui';
+
+/** Receipt data loaded once per receipt (its PDF is started too), so WhatsApp can open at once. */
+const receiptCache = new Map<number, Promise<PaymentReceiptData>>();
+function receiptLoad(id: number, load: () => Promise<PaymentReceiptData>) {
+  let p = receiptCache.get(id);
+  if (!p) {
+    p = load().then((d) => { preparePdf(receiptPdf(d)); return d; });
+    p.catch(() => receiptCache.delete(id));
+    receiptCache.set(id, p);
+  }
+  return p;
+}
 
 function useCustomer(id: string | undefined) {
   const { customers } = useStore();
@@ -103,10 +116,14 @@ export function Receipt() {
     } catch (e) { toast('err', (e as Error).message); } finally { setBusy(false); }
   }
 
+  // Load the receipt and build its PDF as soon as it is saved (WhatsApp then opens instantly).
+  const doneId = done?.id as number | undefined;
+  useEffect(() => { if (doneId) receiptLoad(doneId, () => loadPaymentReceipt(supabase, doneId, settings, profile?.full_name)); }, [doneId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** action: print | pdf | whatsapp */
   async function receiptAction(action: 'print' | 'pdf' | 'whatsapp') {
     try {
-      const data = await loadPaymentReceipt(supabase, done!.id, settings, profile?.full_name);
+      const data = await receiptLoad(done!.id, () => loadPaymentReceipt(supabase, done!.id, settings, profile?.full_name));
       if (action === 'print') setPreviewData(data);
       else if (action === 'pdf') await downloadReceiptPdf(data);
       else if ((await whatsappReceipt(data)) === 'fallback') toast('ok', 'PDF downloaded — attach it in WhatsApp');
@@ -391,6 +408,8 @@ export function Statement() {
     setPreviewOpen(true);
   }
   const stmt = () => ({ settings, customer: customer!, from, to, rows: rows as never });
+  // Build the statement PDF in the background so WhatsApp opens instantly when tapped.
+  useEffect(() => { if (customer && !isLoading && !error) preparePdf(statementPdf(stmt())); }, [customer, rows, isLoading, error, settings]); // eslint-disable-line react-hooks/exhaustive-deps
   async function share() {
     if (!customer) return;
     try {
@@ -495,11 +514,16 @@ export function ReceiptsList() {
   const [todayOnly, setTodayOnly] = useState(sp.get('day') === 'today');
   const [menu, setMenu] = useState<number | null>(null);
   const [previewData, setPreviewData] = useState<PaymentReceiptData | null>(null);
+  const loadRc = (id: number) => receiptLoad(id, async () => {
+    const { data: rc } = await supabase.from('receipts').select('company_id').eq('id', id).maybeSingle();
+    return loadPaymentReceipt(supabase, id, settingsFor(rc?.company_id), profile?.full_name);
+  });
+  // Opening a receipt's menu loads it and builds the PDF in the background.
+  useEffect(() => { if (menu) loadRc(menu).catch(() => undefined); }, [menu]); // eslint-disable-line react-hooks/exhaustive-deps
   async function act(id: number, action: 'print' | 'pdf' | 'whatsapp') {
     setMenu(null);
     try {
-      const { data: rc } = await supabase.from('receipts').select('company_id').eq('id', id).maybeSingle();
-      const data = await loadPaymentReceipt(supabase, id, settingsFor(rc?.company_id), profile?.full_name);
+      const data = await loadRc(id);
       if (action === 'print') setPreviewData(data);
       else if (action === 'pdf') await downloadReceiptPdf(data);
       else if ((await whatsappReceipt(data)) === 'fallback') toast('ok', 'PDF downloaded — attach it in WhatsApp');

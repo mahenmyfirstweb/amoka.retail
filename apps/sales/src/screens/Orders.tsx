@@ -5,7 +5,7 @@ import { ClipboardList, CloudUpload, FileDown, FileText, HandCoins, MessageCircl
 import { useStore, type Row } from '../lib/store';
 import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, dateTimeFmt, price, qtyFmt, round2 } from '../lib/format';
-import { downloadInvoicePdf, invoiceDataFromDoc, invoiceHtml, printReceipt, whatsappInvoice } from '../lib/printer';
+import { downloadInvoicePdf, invoiceDataFromDoc, invoiceHtml, invoicePdf, preparePdf, printReceipt, whatsappInvoice } from '../lib/printer';
 import { CreditBlockSheet, Empty, OutstandingPanel, PrintPreview, Sheet, TopBar, isCreditBlock, useToast } from '../ui';
 
 const LABEL: Record<string, string> = { ORDER: 'Order', INVOICE: 'Invoice', QUOTE: 'Quote', RETURN: 'Return', DELIVERY: 'Delivery' };
@@ -234,6 +234,9 @@ export function OrderView() {
     data.username = data.username ?? profile?.username;
     return data;
   }, [d, settings, profile, custBal]);
+
+  // Build the PDF now, so WhatsApp opens instantly when tapped.
+  useEffect(() => { if (receiptData) preparePdf(invoicePdf(receiptData)); }, [receiptData]);
 
   async function print() {
     try { await printReceipt(receiptData!); } catch (e) { toast('err', (e as Error).message); }

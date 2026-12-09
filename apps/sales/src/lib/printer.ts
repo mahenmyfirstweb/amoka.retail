@@ -98,9 +98,27 @@ export const printPaymentReceipt = (d: PaymentReceiptData) => output(paymentLayo
 export const printStatement = (d: StatementData) => output(statementLayout(d), d.settings);
 
 // PDFs are always 80mm wide (looks right on phones and when printed later).
-export const invoicePdf = (d: InvoiceData) => toPdf(invoiceLayout(d, 80), 80, logoOf(d.settings));
-export const receiptPdf = (d: PaymentReceiptData) => toPdf(paymentLayout(d, 80), 80, logoOf(d.settings));
-export const statementPdf = (d: StatementData) => toPdf(statementLayout(d), 80, logoOf(d.settings));
+// Built PDFs are kept for a while: screens build them in advance (prepare*), so tapping WhatsApp
+// opens the share menu instantly — the phone only allows it straight after the tap.
+const pdfCache = new Map<string, Promise<Blob>>();
+function cachedPdf(lines: PLine[], settings: Row | null) {
+  const key = JSON.stringify(lines);
+  let p = pdfCache.get(key);
+  if (!p) {
+    p = toPdf(lines, 80, logoOf(settings));
+    p.catch(() => pdfCache.delete(key));
+    pdfCache.set(key, p);
+    if (pdfCache.size > 20) pdfCache.delete(pdfCache.keys().next().value!);
+  }
+  return p;
+}
+export const invoicePdf = (d: InvoiceData) => cachedPdf(invoiceLayout(d, 80), d.settings);
+export const receiptPdf = (d: PaymentReceiptData) => cachedPdf(paymentLayout(d, 80), d.settings);
+export const statementPdf = (d: StatementData) => cachedPdf(statementLayout(d), d.settings);
+/** Build the PDF in the background so WhatsApp / PDF buttons respond at once. */
+export const preparePdf = (p: Promise<Blob>) => { p.catch(() => undefined); };
+// Load the PDF tool early.
+setTimeout(() => { import('jspdf').catch(() => undefined); }, 3000);
 
 const safe = (s: string) => s.replace(/[^\w-]+/g, '_');
 
