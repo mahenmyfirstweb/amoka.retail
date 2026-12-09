@@ -82,6 +82,15 @@ export default function DocView({ kind }: { kind: DocKind }) {
     queryFn: () => rpc<Row>('customer_credit_status', { p_customer: doc!.customer_id, p_new_amount: 0 }),
   });
   const customerBalance = showBalance && credit ? Number(credit.outstanding) : undefined;
+  // Goods received from a group company (container invoice): shown as that company's invoice, on its letterhead.
+  const { data: linkedSale } = useQuery({
+    queryKey: ['linked-sale', doc?.linked_sale_id],
+    enabled: kind === 'purchase' && !!doc?.linked_sale_id,
+    queryFn: async () => ((await supabase.from('sales_docs').select('id, doc_no, doc_date, company_id').eq('id', doc!.linked_sale_id).single()).data ?? null) as Row | null,
+  });
+  const sellerCo = linkedSale ? (companies ?? []).find((c) => c.id === linkedSale.company_id) : undefined;
+  const asSellerInvoice = !!sellerCo;
+  const headerSettings = asSellerInvoice ? companySettings(baseSettings, sellerCo) ?? undefined : settings;
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
 
   /** 80mm print / PDF / WhatsApp for sales documents (same layout as the salesman app). */
@@ -187,12 +196,20 @@ export default function DocView({ kind }: { kind: DocKind }) {
             <span className="rotate-[-20deg] font-display text-8xl font-bold text-rose-500/15">VOID</span>
           </div>
         )}
-        <CompanyHeader settings={settings} title={t.printTitle === 'TAX INVOICE' && !settings?.show_tax ? 'INVOICE' : t.printTitle} />
+        <CompanyHeader settings={headerSettings}
+          title={asSellerInvoice ? (headerSettings?.show_tax ? 'TAX INVOICE' : 'INVOICE') : t.printTitle === 'TAX INVOICE' && !settings?.show_tax ? 'INVOICE' : t.printTitle} />
 
         <div className="mt-6 grid grid-cols-2 gap-8 text-sm">
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">{kind === 'sales' ? 'Bill to' : 'Supplier'}</div>
-            {party ? (
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">{kind === 'sales' || asSellerInvoice ? 'Bill to' : 'Supplier'}</div>
+            {asSellerInvoice ? (
+              <div className="mt-1.5">
+                <div className="font-semibold text-ink-900">{settings?.company_name}</div>
+                {settings?.address && <div className="whitespace-pre-line text-ink-600">{settings.address}</div>}
+                <div className="text-ink-600">{[settings?.phone, settings?.email].filter(Boolean).join(' · ')}</div>
+                {settings?.reg_no && <div className="text-ink-600">UEN: {settings.reg_no}</div>}
+              </div>
+            ) : party ? (
               <div className="mt-1.5">
                 <div className="font-semibold text-ink-900">{party.name}</div>
                 {party.address && <div className="whitespace-pre-line text-ink-600">{party.address}</div>}
@@ -209,7 +226,13 @@ export default function DocView({ kind }: { kind: DocKind }) {
           <div className="justify-self-end">
             <table className="text-sm">
               <tbody>
-                {[
+                {(asSellerInvoice ? [
+                  ['Invoice No.', linkedSale!.doc_no],
+                  ['Date', dateFmt(linkedSale!.doc_date)],
+                  ['GRN No.', doc.doc_no],
+                  doc.due_date && ['Due date', dateFmt(doc.due_date)],
+                  ['Delivered to', doc.location?.name],
+                ] : [
                   ['No.', doc.doc_no],
                   ['Date', dateTimeFmt(doc.doc_date)],
                   doc.due_date && ['Due date', dateFmt(doc.due_date)],
@@ -218,7 +241,7 @@ export default function DocView({ kind }: { kind: DocKind }) {
                   party?.terms_days ? ['Terms', `${party.terms_days} days`] : null,
                   ['Location', doc.location?.name],
                   [kind === 'sales' ? 'Salesperson' : 'Prepared by', doc.user?.full_name],
-                ]
+                ])
                   .filter(Boolean)
                   .map((r) => (
                     <tr key={(r as string[])[0]}>
