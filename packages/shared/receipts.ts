@@ -394,9 +394,11 @@ export type PdfUploader = (blob: Blob, fileName: string) => Promise<string | nul
 
 /** WhatsApp number: Singapore 8 digits -> 65..., India 10 digits -> 91... */
 function waNumber(phone?: string | null) {
-  const d = (phone ?? '').replace(/[^\d]/g, '');
-  if (d.length === 8) return '65' + d; // Singapore local number
-  if (d.length === 10 && /^65[3689]/.test(d)) return d; // Singapore number already with 65
+  let d = (phone ?? '').replace(/[^\d]/g, '');
+  if (d.length === 10 && d.startsWith('65')) d = d.slice(2); // Singapore number written with 65
+  // Singapore: only mobiles (8 / 9…) are on WhatsApp. A landline (6… / 3…) or no number:
+  // return '' so WhatsApp opens its contact list with the message ready.
+  if (d.length === 8) return /^[89]/.test(d) ? '65' + d : '';
   if (d.length === 11 && d.startsWith('0')) return '91' + d.slice(1); // Indian 0XXXXXXXXXX
   if (d.length === 10 && /^[6-9]/.test(d)) return '91' + d; // Indian mobile
   return d;
