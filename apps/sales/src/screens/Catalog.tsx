@@ -78,7 +78,7 @@ export default function Catalog() {
           </div>
         }
       />
-      {customer && <CustomerBar />}
+      <CustomerBar />
       <div className="sticky top-14 z-20 space-y-2 bg-ink-50/95 px-3 pb-2 pt-3 backdrop-blur">
         <div className="relative">
           <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-300" />

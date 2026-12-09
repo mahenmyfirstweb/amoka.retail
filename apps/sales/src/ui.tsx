@@ -69,7 +69,7 @@ export function CustomerBar() {
             <div className="truncate text-xs text-ink-400">{[customer.area?.name, customer.group?.name, customer.phone].filter(Boolean).join(' · ')}</div>
           </>
         ) : (
-          <div className="text-sm font-medium text-ink-500">Select a retail shop to start an order</div>
+          <div className="text-sm font-semibold text-brand-700">Select customer to start the sales order</div>
         )}
       </div>
       <span className="text-xs font-semibold text-gold-600">{customer ? 'Change' : 'Select'}</span>
