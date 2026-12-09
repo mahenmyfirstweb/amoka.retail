@@ -5,6 +5,7 @@ import { ClipboardList, CloudUpload, FileDown, FileText, HandCoins, MessageCircl
 import { useStore, type Row } from '../lib/store';
 import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, dateTimeFmt, price, qtyFmt, round2 } from '../lib/format';
+import { ReturnFinder } from './Money';
 import { downloadInvoicePdf, invoiceDataFromDoc, invoiceHtml, invoicePdf, preparePdf, printReceipt, whatsappInvoice } from '../lib/printer';
 import { CreditBlockSheet, Empty, OutstandingPanel, PrintPreview, Sheet, TopBar, isCreditBlock, useToast } from '../ui';
 
@@ -77,7 +78,7 @@ export default function Orders() {
       </div>
 
       {type === 'RETURN' && permissions.has('sales_return') && (
-        <div className="px-3 pt-3"><button className="btn-gold w-full py-3" onClick={() => nav('/pick/return')}><Undo2 size={18} /> New sales return</button></div>
+        <ReturnFinder />
       )}
 
       {pending.length > 0 && (

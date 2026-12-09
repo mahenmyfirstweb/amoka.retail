@@ -474,6 +474,72 @@ export function Statement() {
 // =====================================================================
 // Pick a shop, then go to receipt / return / statement
 // =====================================================================
+/**
+ * New sales return: search the customer, then their unpaid invoices are listed;
+ * tapping one opens the return with that invoice's products.
+ */
+export function ReturnFinder() {
+  const nav = useNavigate();
+  const { customers } = useStore();
+  const [q, setQ] = useState('');
+  const [cust, setCust] = useState<Row | null>(null);
+  const t = q.trim().toLowerCase();
+  const matches = t ? customers.filter((c) => c.name.toLowerCase().includes(t) || c.code.toLowerCase().includes(t) || (c.phone ?? '').includes(t)).slice(0, 8) : [];
+  const { data: unpaid = [], isLoading } = useQuery({
+    queryKey: ['unpaid-invoices', cust?.id],
+    enabled: !!cust,
+    queryFn: async () => ((await supabase.from('sales_docs').select('id, doc_no, doc_date, total, paid, credited, user:profiles(full_name)')
+      .eq('customer_id', cust!.id).eq('type', 'INVOICE').neq('status', 'VOID').order('doc_date', { ascending: false }).limit(300)).data ?? [])
+      .filter((i: Row) => Number(i.total) - Number(i.paid) - Number(i.credited) > 0.004),
+  });
+  return (
+    <div className="mx-3 mt-3 rounded-2xl bg-white p-3 ring-1 ring-ink-100">
+      <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-900"><Undo2 size={17} /> New sales return</div>
+      {cust ? (
+        <div className="flex items-center justify-between rounded-xl bg-gold-50 px-3 py-2 ring-1 ring-gold-200">
+          <div className="min-w-0"><div className="truncate font-semibold">{cust.name}</div><div className="text-xs text-ink-500">{cust.code}</div></div>
+          <button className="shrink-0 text-xs font-semibold text-gold-700" onClick={() => { setCust(null); setQ(''); }}>Change</button>
+        </div>
+      ) : (
+        <div className="relative">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+          <input className="input rounded-full pl-9" placeholder="Search customer name / code / phone" value={q} onChange={(e) => setQ(e.target.value)} />
+          {matches.length > 0 && (
+            <div className="mt-1 divide-y divide-ink-100 rounded-xl ring-1 ring-ink-100">
+              {matches.map((c) => (
+                <button key={c.id} className="block w-full px-3 py-2.5 text-left active:bg-ink-50" onClick={() => setCust(c)}>
+                  <div className="text-sm font-medium">{c.name}</div><div className="text-xs text-ink-400">{[c.code, c.area?.name, c.phone].filter(Boolean).join(' · ')}</div>
+                </button>
+              ))}
+            </div>
+          )}
+          {t && !matches.length && <div className="px-2 pt-2 text-xs text-ink-400">No customer found</div>}
+        </div>
+      )}
+      {cust && (
+        <div className="mt-3">
+          <div className="mb-1 px-1 text-xs font-semibold uppercase tracking-wider text-ink-400">Unpaid invoices — tap one to return items</div>
+          {isLoading ? <div className="p-4 text-center text-sm text-ink-400">Loading…</div>
+            : !unpaid.length ? <div className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-500">No unpaid invoices for this customer</div>
+            : (
+              <div className="divide-y divide-ink-100 rounded-xl ring-1 ring-ink-100">
+                {unpaid.map((i: Row) => (
+                  <button key={i.id} className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left active:bg-ink-50" onClick={() => nav(`/return/${cust.id}?invoice=${i.id}`)}>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-ink-900">{i.doc_no}</div>
+                      <div className="text-xs text-ink-400">{dateFmt(i.doc_date)}{i.user?.full_name ? ` · ${i.user.full_name}` : ''} · total {money(i.total)}</div>
+                    </div>
+                    <div className="shrink-0 text-right"><div className="text-[11px] text-ink-400">Due</div><div className="text-sm font-bold tabular-nums text-rose-600">{money(Number(i.total) - Number(i.paid) - Number(i.credited))}</div></div>
+                  </button>
+                ))}
+              </div>
+            )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PickShop() {
   const { action = 'collect' } = useParams();
   const nav = useNavigate();
