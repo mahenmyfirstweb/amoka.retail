@@ -267,3 +267,17 @@ export const invoiceHtml = (d: InvoiceData, copies: (string | undefined)[] = [un
   joinHtml(copies.map((copy) => toHtml(invoiceLayout({ ...d, copy }, paperWidth()), paperWidth())));
 export const receiptHtml = (d: PaymentReceiptData) => toHtml(paymentLayout(d, paperWidth()), paperWidth());
 export const statementHtml = (d: StatementData) => toHtml(statementLayout(d), paperWidth());
+
+/** Short test slip used by the printer set-up wizard. */
+export function printTestSlip() {
+  const now = new Date().toLocaleString('en-SG');
+  return output([
+    { k: 'text', text: 'AMOKA', align: 'center', bold: true, big: true },
+    { k: 'text', text: 'Printer connected', align: 'center', bold: true },
+    { k: 'rule' },
+    { k: 'text', text: `Paper: ${paperWidth()} mm` },
+    { k: 'text', text: now },
+    { k: 'rule', dashed: true },
+    { k: 'text', text: 'If you can read this, printing works.', align: 'center' },
+  ], null);
+}

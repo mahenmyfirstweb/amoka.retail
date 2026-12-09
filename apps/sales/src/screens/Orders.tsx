@@ -243,10 +243,12 @@ export function OrderView() {
   // Invoices: the Print button asks — Draft (1 copy, not final) or Print ×2 (customer + company copy).
   const [printKind, setPrintKind] = useState<'draft' | 'final'>('final');
   const [printChoice, setPrintChoice] = useState(false);
+  const [printerIssue, setPrinterIssue] = useState(false);
   const copies = receiptData ? printCopies(receiptData, printKind) : [undefined];
   function openPrint(kind: 'draft' | 'final') { setPrintKind(kind); setPrintChoice(false); setPreview(true); }
   async function print(kind = printKind) {
-    try { await printReceipt(receiptData!, receiptData ? printCopies(receiptData, kind) : [undefined]); } catch (e) { toast('err', (e as Error).message); }
+    try { await printReceipt(receiptData!, receiptData ? printCopies(receiptData, kind) : [undefined]); }
+    catch { setPrinterIssue(true); }
   }
 
   // Auto-print right after a new invoice is created if a printer is paired.
@@ -361,6 +363,13 @@ export function OrderView() {
             <div className="font-semibold">Print ×2</div>
             <div className="text-xs text-gold-200">CUSTOMER COPY + {receiptData ? (printCopies(receiptData, 'final')[1] ?? '') : 'company copy'}</div>
           </button>
+        </div>
+      </Sheet>
+      <Sheet open={printerIssue} onClose={() => setPrinterIssue(false)} title="Printer not connected">
+        <p className="mb-4 text-sm text-ink-600">Check the printer is on and near the phone, then connect it again. It takes less than a minute.</p>
+        <div className="space-y-2">
+          <button className="btn-gold w-full py-3.5" onClick={() => { setPrinterIssue(false); nav('/printer'); }}>Connect printer</button>
+          <button className="btn-secondary w-full" onClick={() => { setPrinterIssue(false); print(); }}>Try again</button>
         </div>
       </Sheet>
       <CreditBlockSheet message={creditBlock} customerId={d.customer?.id} onClose={() => setCreditBlock(null)} />

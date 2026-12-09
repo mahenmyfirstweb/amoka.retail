@@ -85,6 +85,7 @@ const Tile = ({ icon, title, sub, onClick }: { icon: React.ReactNode; title: str
 );
 
 export function More() {
+  const nav = useNavigate();
   const { profile, signOut, refreshData, syncing, lastSync, pending, syncPending, online, settings } = useStore();
   const toast = useToast();
   const [printer, setPrinter] = useState(printerName());
@@ -164,8 +165,20 @@ export function More() {
           <div><div className="font-semibold">{profile?.full_name}</div><div className="text-xs text-ink-400">{profile?.role} · {profile?.location?.name}</div></div>
         </div>
 
-        <Section title="Bluetooth printer">
-          <div className="px-4 pt-3 text-xs font-semibold uppercase tracking-wider text-ink-400">How to print</div>
+        <Section title="Printer">
+          <div className="p-4">
+            <div className="mb-3 flex items-center gap-3">
+              <div className={`flex h-11 w-11 items-center justify-center rounded-full ${mode === 'system' ? 'bg-ink-50 text-ink-400' : 'bg-emerald-50 text-emerald-600'}`}><Printer size={22} /></div>
+              <div className="min-w-0">
+                <div className="font-semibold text-ink-900">{mode === 'serial' || mode === 'ble' ? (printer ?? 'Bluetooth printer') : mode === 'rawbt' ? 'RawBT app' : 'No printer connected'}</div>
+                <div className="text-xs text-ink-500">{mode === 'system' ? 'Using the phone print screen' : `Ready · ${paper} mm paper`}</div>
+              </div>
+            </div>
+            <button className="btn-gold w-full py-3.5" onClick={() => nav('/printer')}><Bluetooth size={18} /> {mode === 'system' ? 'Connect printer' : 'Connect another printer'}</button>
+          </div>
+          <details className="border-t border-ink-100">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink-600">More printer options</summary>
+          <div className="px-4 pt-1 text-xs font-semibold uppercase tracking-wider text-ink-400">How to print</div>
           <div className="space-y-2 px-4 py-3">
             {([
               ...(serialSupported() ? [['serial', 'Bluetooth printer (most printers)', 'Pair in phone Bluetooth settings, then pick it here'] as const] : []),
@@ -204,6 +217,7 @@ export function More() {
             <input type="checkbox" className="h-5 w-5 accent-ink-900" checked={auto} onChange={(e) => { setAuto(e.target.checked); localStorage.setItem('amoka.sales.autoprint', e.target.checked ? '1' : '0'); }} />
           </label>
           <Item icon={<Printer size={18} />} label="Test print" onClick={test} />
+          </details>
         </Section>
 
         <Section title="Account">
