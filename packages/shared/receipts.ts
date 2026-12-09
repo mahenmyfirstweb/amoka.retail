@@ -64,6 +64,24 @@ export interface InvoiceData {
   /** Customer's total outstanding after this document (all invoices - returns - receipts). */
   outstanding?: number;
   note?: string;
+  /** Printed under the title, e.g. CUSTOMER COPY / AMOKA COPY. */
+  copy?: string;
+}
+
+/** Copy labels for a printed invoice: one for the customer, one kept by the company (AMOKA COPY). */
+export function invoiceCopies(s: Row | null): string[] {
+  const co = String(s?.company_name ?? 'OFFICE')
+    .replace(/\b(pte|ltd|private|limited|pvt|trading|india|co)\b\.?/gi, '')
+    .replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase() || 'OFFICE';
+  return ['CUSTOMER COPY', `${co} COPY`];
+}
+
+/** Several printouts in one print job, each on its own page (thermal printers cut between them). */
+export function joinHtml(pages: string[]) {
+  if (pages.length <= 1) return pages[0] ?? '';
+  const bodies = pages.map((h) => h.slice(h.indexOf('<body>') + 6, h.lastIndexOf('</body>')));
+  const first = pages[0];
+  return first.slice(0, first.indexOf('<body>') + 6) + bodies.join('<div style="break-after:page;page-break-after:always"></div>') + '</body></html>';
 }
 
 /** Invoice / order / return — Amoka invoice layout. */
@@ -72,6 +90,7 @@ export function invoiceLayout(d: InvoiceData, paper: Paper = 80): PLine[] {
   const cur = s.currency ?? 'SGD';
   const c = d.customer ?? {};
   const L: PLine[] = [...header(s), { k: 'text', text: d.title ?? DOC_TITLE[d.doc.type] ?? d.doc.type, align: 'center', bold: true }];
+  if (d.copy) L.push({ k: 'text', text: `*** ${d.copy} ***`, align: 'center', bold: true });
   L.push({ k: 'lr', left: `No: ${d.doc.doc_no}`, right: `Date:${printDateTime(d.doc.doc_date)}` });
   if (d.salesman) L.push({ k: 'text', text: `Person Incharge: ${d.salesman}` });
   if (c.phone) L.push({ k: 'text', text: `Contact Nos: ${c.phone}` });

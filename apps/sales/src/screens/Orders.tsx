@@ -6,7 +6,7 @@ import { useStore, type Row } from '../lib/store';
 import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, dateTimeFmt, price, qtyFmt, round2 } from '../lib/format';
 import { ReturnFinder } from './Money';
-import { downloadInvoicePdf, invoiceDataFromDoc, invoiceHtml, invoicePdf, preparePdf, printReceipt, whatsappInvoice } from '../lib/printer';
+import { downloadInvoicePdf, invoiceDataFromDoc, invoiceHtml, invoicePdf, preparePdf, printCopies, printReceipt, whatsappInvoice } from '../lib/printer';
 import { CreditBlockSheet, Empty, OutstandingPanel, PrintPreview, Sheet, TopBar, isCreditBlock, useToast } from '../ui';
 
 const LABEL: Record<string, string> = { ORDER: 'Order', INVOICE: 'Invoice', QUOTE: 'Quote', RETURN: 'Return', DELIVERY: 'Delivery' };
@@ -239,8 +239,11 @@ export function OrderView() {
   // Build the PDF now, so WhatsApp opens instantly when tapped.
   useEffect(() => { if (receiptData) preparePdf(invoicePdf(receiptData)); }, [receiptData]);
 
+  // First print of a just-made invoice: 1 copy (loading the goods). Any later print: customer + company copy.
+  const [firstPrintDone, setFirstPrintDone] = useState(false);
+  const copies = receiptData ? printCopies(receiptData, !!sp.get('new') && !firstPrintDone) : [undefined];
   async function print() {
-    try { await printReceipt(receiptData!); } catch (e) { toast('err', (e as Error).message); }
+    try { await printReceipt(receiptData!, copies); setFirstPrintDone(true); } catch (e) { toast('err', (e as Error).message); }
   }
 
   // Auto-print right after a new invoice is created if a printer is paired.
@@ -327,7 +330,7 @@ export function OrderView() {
 
         <div className="grid grid-cols-2 gap-2">
           <div className="col-span-2 grid grid-cols-3 gap-2">
-            <button className="btn-primary" onClick={() => setPreview(true)}><Printer size={17} /> Print</button>
+            <button className="btn-primary" onClick={() => setPreview(true)}><Printer size={17} /> {copies.length > 1 ? 'Print ×2' : 'Print'}</button>
             <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> PDF</button>
             <button className="btn-secondary !text-emerald-700" disabled={busy} onClick={share}><MessageCircle size={17} /> WhatsApp</button>
           </div>
@@ -347,10 +350,10 @@ export function OrderView() {
       </div>
       <CreditBlockSheet message={creditBlock} customerId={d.customer?.id} onClose={() => setCreditBlock(null)} />
       <PrintPreview
-        html={preview && receiptData ? invoiceHtml(receiptData) : null}
+        html={preview && receiptData ? invoiceHtml(receiptData, copies) : null}
         title={`${LABEL[d.type] ?? 'Document'} ${d.doc_no}`}
         onClose={() => setPreview(false)}
-        onPrint={() => printReceipt(receiptData!)}
+        onPrint={print}
         onPdf={pdf}
         onWhatsapp={share}
       />

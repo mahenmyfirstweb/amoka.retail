@@ -112,7 +112,7 @@ export function printRawBT(data: Uint8Array) {
 // ---------- printing / PDF / WhatsApp (layouts are shared with the admin portal) ----------
 import { supabase } from './supabase';
 import {
-  invoiceLayout, paymentLayout, statementLayout, toEscPos, toHtml, printHtml, toPdf, downloadBlob, shareToWhatsApp, shareMessage,
+  invoiceLayout, paymentLayout, statementLayout, toEscPos, toHtml, printHtml, toPdf, downloadBlob, shareToWhatsApp, shareMessage, invoiceCopies, joinHtml,
   type InvoiceData, type PaymentReceiptData, type StatementData, type PLine, type Paper, type Row,
 } from '../../../../packages/shared/receipts';
 export { printDate, printDateTime, loadPaymentReceipt, invoiceDataFromDoc } from '../../../../packages/shared/receipts';
@@ -138,14 +138,30 @@ export async function printBluetooth(data: Uint8Array) {
   }
 }
 
-async function output(lines: PLine[], settings: Row | null) {
+/** Prints one or more printouts (copies) in a single job; thermal printers cut after each. */
+async function output(lines: PLine[] | PLine[][], settings: Row | null) {
+  const pages = (Array.isArray(lines[0]) ? lines : [lines]) as PLine[][];
   const mode = printMode();
-  if (mode === 'rawbt') return printRawBT(toEscPos(lines, paperWidth()));
-  if (mode === 'ble' && bluetoothSupported() && printerName()) return printBluetooth(toEscPos(lines, paperWidth()));
-  printHtml(toHtml(lines, paperWidth(), logoOf(settings)));
+  const esc = () => {
+    const parts = pages.map((p) => toEscPos(p, paperWidth()));
+    const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    return all;
+  };
+  if (mode === 'rawbt') return printRawBT(esc());
+  if (mode === 'ble' && bluetoothSupported() && printerName()) return printBluetooth(esc());
+  printHtml(joinHtml(pages.map((p) => toHtml(p, paperWidth(), logoOf(settings)))));
 }
 
-export const printReceipt = (d: InvoiceData) => output(invoiceLayout(d, paperWidth()), d.settings);
+/**
+ * Copies for an invoice print: the first print right after the invoice is made is 1 copy (for loading
+ * the goods); later prints (after any change) are 2 copies — CUSTOMER COPY and the company's copy.
+ */
+export const printCopies = (d: InvoiceData, first: boolean): (string | undefined)[] =>
+  d.doc.type !== 'INVOICE' ? [undefined] : first ? ['LOADING COPY'] : invoiceCopies(d.settings);
+
+export const printReceipt = (d: InvoiceData, copies: (string | undefined)[] = [undefined]) =>
+  output(copies.map((copy) => invoiceLayout({ ...d, copy }, paperWidth())), d.settings);
 export const printPaymentReceipt = (d: PaymentReceiptData) => output(paymentLayout(d, paperWidth()), d.settings);
 export const printStatement = (d: StatementData) => output(statementLayout(d), d.settings);
 
@@ -211,6 +227,7 @@ export async function whatsappStatement(d: StatementData) {
 
 // ---------- on-screen print preview (same HTML that is printed) ----------
 export { overdueAge, daysSince } from '../../../../packages/shared/receipts';
-export const invoiceHtml = (d: InvoiceData) => toHtml(invoiceLayout(d, paperWidth()), paperWidth());
+export const invoiceHtml = (d: InvoiceData, copies: (string | undefined)[] = [undefined]) =>
+  joinHtml(copies.map((copy) => toHtml(invoiceLayout({ ...d, copy }, paperWidth()), paperWidth())));
 export const receiptHtml = (d: PaymentReceiptData) => toHtml(paymentLayout(d, paperWidth()), paperWidth());
 export const statementHtml = (d: StatementData) => toHtml(statementLayout(d), paperWidth());

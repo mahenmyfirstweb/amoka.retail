@@ -1,7 +1,7 @@
 /** 80mm invoice / receipt printing, PDF and WhatsApp for the admin portal (same layouts as the salesman app). */
 import {
   invoiceLayout, paymentLayout, toHtml, printHtml, toPdf, downloadBlob, shareToWhatsApp, shareMessage,
-  invoiceDataFromDoc, loadPaymentReceipt, type InvoiceData, type PaymentReceiptData, type Row,
+  invoiceDataFromDoc, loadPaymentReceipt, invoiceCopies, joinHtml, type InvoiceData, type PaymentReceiptData, type Row,
 } from '../../../../packages/shared/receipts';
 import { supabase } from './supabase';
 
@@ -33,5 +33,8 @@ export async function whatsappReceipt(d: PaymentReceiptData) {
 }
 
 /** HTML of the 80mm printouts, for the on-screen preview. */
-export const invoiceHtml80 = (d: InvoiceData) => toHtml(invoiceLayout(d, PAPER), PAPER);
+/** Invoices print in 2 copies: CUSTOMER COPY + company copy (e.g. AMOKA COPY). */
+export const invoiceHtml80 = (d: InvoiceData) => d.doc.type === 'INVOICE'
+  ? joinHtml(invoiceCopies(d.settings).map((copy) => toHtml(invoiceLayout({ ...d, copy }, PAPER), PAPER)))
+  : toHtml(invoiceLayout(d, PAPER), PAPER);
 export const receiptHtml80 = (d: PaymentReceiptData) => toHtml(paymentLayout(d, PAPER), PAPER);
