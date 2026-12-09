@@ -218,7 +218,9 @@ export function PaymentNew({ kind }: { kind: Kind }) {
           <Field label={`${kind === 'receipt' ? 'Customer' : 'Supplier'} *`} className="md:col-span-2">
             {editId ? <div className="input bg-ink-50">{party?.name ?? '…'}</div> : <PartyPicker table={c.partyTable} value={party} onChange={(p) => { setParty(p); setAlloc({}); }} />}
           </Field>
-          <Field label="Date"><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="Date">{kind === 'receipt'
+            ? <div className="input bg-ink-50 text-ink-600" title="Receipts always take the date they are entered">{dateFmt(editId ? date : isoDate())} <span className="text-xs text-ink-400">{editId ? '(original date)' : '(today)'}</span></div>
+            : <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
           <Field label="Paymode *">
             <select className="input" value={paymodeId} onChange={(e) => setPaymodeId(Number(e.target.value))}>
               {paymodes?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

@@ -118,7 +118,7 @@ export function Receipt() {
       <TopBar title="Receive payment" back />
       <div className="space-y-3 p-3">
         <div className="rounded-2xl bg-brand-700 p-5 text-white">
-          <div className="text-sm text-brand-100">{customer?.name}</div>
+          <div className="flex items-start justify-between gap-2"><div className="text-sm text-brand-100">{customer?.name}</div><div className="shrink-0 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold">Date: {dateFmt(new Date().toISOString())} (today)</div></div>
           <div className="mt-1 text-xs uppercase tracking-wider text-gold-300">Total outstanding</div>
           <div className="text-3xl font-bold tracking-tight tabular-nums">{settings?.currency} {money(Number(balance ?? totalDue))}</div>
         </div>
