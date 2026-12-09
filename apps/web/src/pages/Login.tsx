@@ -16,7 +16,8 @@ export default function Login() {
   const [forgot, setForgot] = useState(false);
   const [forgotName, setForgotName] = useState('');
   const [forgotBusy, setForgotBusy] = useState(false);
-  const [forgotSent, setForgotSent] = useState(false);
+  const [step, setStep] = useState<'ask' | 'email' | 'sent' | 'pending'>('ask');
+  const [forgotAddr, setForgotAddr] = useState('');
   const [forgotErr, setForgotErr] = useState<string | null>(null);
 
   const [noProfile, setNoProfile] = useState(false);
@@ -103,30 +104,41 @@ export default function Login() {
             {busy && <Loader2 size={16} className="animate-spin" />} Sign in
           </button>
           <div className="text-center">
-            <button type="button" className="text-sm font-semibold text-brand-700 hover:underline" onClick={() => { setForgotName(email); setForgotSent(false); setForgotErr(null); setForgot(true); }}>Forgot password?</button>
+            <button type="button" className="text-sm font-semibold text-brand-700 hover:underline" onClick={() => { setForgotName(email); setForgotAddr(''); setStep('ask'); setForgotErr(null); setForgot(true); }}>Forgot password?</button>
           </div>
         </form>
         {forgot && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/40 p-4" onClick={() => setForgot(false)}>
             <div className="card w-full max-w-sm space-y-4 p-6" onClick={(e) => e.stopPropagation()}>
-              <h3 className="text-lg font-semibold text-ink-900">{forgotSent ? 'Check your email' : 'Forgot password'}</h3>
-              {forgotSent ? (
-                <p className="text-sm text-ink-600">If <b>{forgotName.trim()}</b> has an email, a reset link was sent to it — open it and set a new password (check spam too). No email on your account? The administrator got your request and will set a new password for you.</p>
+              <h3 className="text-lg font-semibold text-ink-900">{step === 'sent' ? 'Check your email' : step === 'pending' ? 'Request sent' : 'Forgot password'}</h3>
+              {step === 'sent' ? (
+                <p className="text-sm text-ink-600">A link to set a new password was sent to your registered email. Open it and set a new password (check spam too).</p>
+              ) : step === 'pending' ? (
+                <p className="text-sm text-ink-600">The administrator will check your email <b>{forgotAddr.trim()}</b>. Once approved, the reset link is sent to it — then set your new password.</p>
               ) : (
                 <>
                   <p className="text-sm text-ink-600">Enter your username. A link to set a new password is sent to your registered email.</p>
                   <ErrorBox error={forgotErr} />
-                  <input className="input" placeholder="Username" autoCapitalize="none" spellCheck={false} value={forgotName} onChange={(e) => setForgotName(e.target.value)} autoFocus />
+                  <input className="input" placeholder="Username" autoCapitalize="none" spellCheck={false} value={forgotName} disabled={step === 'email'} onChange={(e) => setForgotName(e.target.value)} autoFocus />
+                  {step === 'email' && (
+                    <>
+                      <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Your account has no email yet. Enter your email — after the administrator approves it, the reset link is sent there.</p>
+                      <input className="input" type="email" placeholder="Your email" value={forgotAddr} onChange={(e) => setForgotAddr(e.target.value)} autoFocus />
+                    </>
+                  )}
                 </>
               )}
               <div className="flex justify-end gap-2">
-                {forgotSent ? <button className="btn-primary" onClick={() => setForgot(false)}>OK</button> : (
+                {step === 'sent' || step === 'pending' ? <button className="btn-primary" onClick={() => setForgot(false)}>OK</button> : (
                   <>
                     <button className="btn-secondary" onClick={() => setForgot(false)}>Cancel</button>
-                    <button className="btn-primary" disabled={forgotBusy || !forgotName.trim()} onClick={async () => {
+                    <button className="btn-primary" disabled={forgotBusy || !forgotName.trim() || (step === 'email' && !forgotAddr.includes('@'))} onClick={async () => {
                       setForgotBusy(true); setForgotErr(null);
-                      try { await forgotPassword(supabase, forgotName, 'admin'); setForgotSent(true); } catch (e) { setForgotErr((e as Error).message); } finally { setForgotBusy(false); }
-                    }}>{forgotBusy && <Loader2 size={16} className="animate-spin" />} Send reset link</button>
+                      try {
+                        const r = await forgotPassword(supabase, forgotName, 'admin', step === 'email' ? forgotAddr : undefined);
+                        setStep(r === 'needs_email' ? 'email' : r);
+                      } catch (e) { setForgotErr((e as Error).message); } finally { setForgotBusy(false); }
+                    }}>{forgotBusy && <Loader2 size={16} className="animate-spin" />} {step === 'email' ? 'Send request' : 'Send reset link'}</button>
                   </>
                 )}
               </div>

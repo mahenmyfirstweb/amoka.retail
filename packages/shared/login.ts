@@ -39,6 +39,13 @@ export async function signInWithUsername<S>(client: Client, username: string, pa
   return data.session as S;
 }
 
-export async function forgotPassword(client: Client, username: string, app: string): Promise<void> {
-  await call(client, { action: 'forgot', username: username.trim(), app });
+/**
+ * Forgot password. Result:
+ *  - sent: a reset link went to the user's email
+ *  - needs_email: no email on file — ask for one and call again with it
+ *  - pending: the admin approves that email in User Master, then the link is sent
+ */
+export async function forgotPassword(client: Client, username: string, app: string, email?: string): Promise<'sent' | 'needs_email' | 'pending'> {
+  const r = await call(client, { action: 'forgot', username: username.trim(), app, ...(email ? { email: email.trim() } : {}) });
+  return r.needs_email ? 'needs_email' : r.pending ? 'pending' : 'sent';
 }

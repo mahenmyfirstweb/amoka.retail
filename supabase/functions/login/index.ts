@@ -50,12 +50,28 @@ Deno.serve(async (req) => {
 
   if (body.action === 'forgot') {
     const email = await emailOf(name);
-    // Same answer whether or not the username exists.
-    if (!email) return json({ ok: true });
+    const typed = String(body.email ?? '').trim().toLowerCase();
+    const okTyped = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed) && typed.length <= 120;
+    if (typed && !okTyped) return json({ error: 'Enter a valid email' }, 400);
+    // Unknown username: the same answers as a user without an email.
+    if (!email) return json(okTyped ? { ok: true, pending: true } : { ok: true, needs_email: true });
     if (email.endsWith('@no-email.amoka.online')) {
-      // No real email for this user: the office sets the new password (User Master).
-      await admin.rpc('request_password_reset', { p_email: email, p_note: 'No email on file', p_app: String(body.app ?? '') });
-      return json({ ok: true });
+      // No email on file: ask for one; the admin approves it in User Master, then the link is sent.
+      if (!okTyped) return json({ ok: true, needs_email: true });
+      const { data: u } = await admin.from('profiles').select('id').eq('username', name).maybeSingle();
+      if (u) {
+        const { data: open } = await admin.from('password_reset_requests').select('id').eq('user_id', u.id).eq('status', 'OPEN').maybeSingle();
+        if (open) {
+          await admin.from('password_reset_requests').update({ new_email: typed, created_at: new Date().toISOString() }).eq('id', open.id);
+        } else {
+          const since = new Date(Date.now() - 86400000).toISOString();
+          const { count } = await admin.from('password_reset_requests').select('id', { count: 'exact', head: true }).eq('user_id', u.id).gte('created_at', since);
+          if ((count ?? 0) < 3) {
+            await admin.from('password_reset_requests').insert({ email, user_id: u.id, new_email: typed, note: 'Asks for a reset link at this email', app: String(body.app ?? '').slice(0, 20) });
+          }
+        }
+      }
+      return json({ ok: true, pending: true });
     }
     const origin = req.headers.get('origin') ?? '';
     const redirectTo = /^https?:\/\/[a-z0-9.:-]+$/i.test(origin) ? `${origin}/reset-password` : undefined;

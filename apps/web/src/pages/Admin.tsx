@@ -200,6 +200,21 @@ export function Users() {
   const [adding, setAdding] = useState<Row | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [newPw, setNewPw] = useState('');
+  // Login emails (kept in auth, read through the admin-users function); null = no email on file
+  const { data: emails = {} } = useQuery({
+    queryKey: ['user-emails'],
+    queryFn: async () => {
+      const { data } = await supabase.functions.invoke('admin-users', { body: { action: 'emails' } });
+      return ((data as { emails?: Record<string, string | null> } | null)?.emails ?? {}) as Record<string, string | null>;
+    },
+  });
+  async function approveEmail(r: Row) {
+    const { data, error } = await supabase.functions.invoke('admin-users', { body: { action: 'set_email', user_id: r.user_id, email: r.new_email, send_link: true } });
+    if (error || data?.error) return toast('err', data?.error ?? (await fnError(error)));
+    toast('ok', `Email saved and reset link sent to ${r.new_email}`);
+    qc.invalidateQueries({ queryKey: ['password-resets'] });
+    qc.invalidateQueries({ queryKey: ['user-emails'] });
+  }
   const { data: resets = [] } = useQuery({
     queryKey: ['password-resets'],
     queryFn: async () => ((await supabase.from('password_reset_requests').select('*').eq('status', 'OPEN').order('created_at', { ascending: false })).data ?? []) as Row[],
@@ -223,6 +238,13 @@ export function Users() {
     const { id, username, full_name, phone, role, location_id, is_active } = editing!;
     if (id === profile?.id && (!is_active || role !== 'ADMIN')) return toast('err', 'You cannot deactivate or demote yourself');
     if (!USERNAME_RE.test(username ?? '')) return toast('err', USERNAME_HINT);
+    const newEmail = String(editing!.email ?? '').trim().toLowerCase();
+    if (newEmail !== (emails[id] ?? '')) {
+      if (newEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail)) return toast('err', 'Enter a valid email, or leave it empty');
+      const { data, error: e1 } = await supabase.functions.invoke('admin-users', { body: { action: 'set_email', user_id: id, email: newEmail } });
+      if (e1 || data?.error) return toast('err', data?.error ?? (await fnError(e1)));
+      qc.invalidateQueries({ queryKey: ['user-emails'] });
+    }
     const { error } = await supabase.from('profiles').update({ username, full_name, phone, role, location_id: location_id || null, is_active }).eq('id', id);
     if (error) return toast('err', errorMessage(error));
     toast('ok', 'User updated');
@@ -252,10 +274,12 @@ export function Users() {
               return (
                 <div key={r.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium text-ink-900">{u?.full_name ?? r.email} <span className="font-normal text-ink-500">· {r.email}{r.app ? ` · from ${r.app}` : ''}</span></div>
-                    <div className="text-xs text-ink-500">{new Date(r.created_at).toLocaleString('en-GB')}{r.note ? ` · “${r.note}”` : ''}</div>
+                    <div className="font-medium text-ink-900">{u?.full_name ?? r.email} <span className="font-normal text-ink-500">· {r.email.endsWith('@no-email.amoka.online') ? 'no email' : r.email}{r.app ? ` · from ${r.app}` : ''}</span></div>
+                    <div className="text-xs text-ink-500">{new Date(r.created_at).toLocaleString('en-GB')}{r.note && !r.new_email ? ` · “${r.note}”` : ''}</div>
+                    {r.new_email && <div className="mt-1 text-amber-900">Has no email — asks for the reset link at <b>{r.new_email}</b>. Approve only if this is really their email.</div>}
                   </div>
-                  {u && <button className="btn-primary btn-sm" onClick={() => { setNewPw(''); setEditing({ ...u }); }}>Set new password</button>}
+                  {r.new_email && <button className="btn-primary btn-sm" onClick={() => approveEmail(r)}>Approve & send link</button>}
+                  {u && <button className={r.new_email ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'} onClick={() => { setNewPw(''); setEditing({ ...u, email: emails[u.id] ?? '' }); }}>Set new password</button>}
                   <button className="btn-ghost btn-sm" onClick={() => dismissReset(r.id)}>Dismiss</button>
                 </div>
               );
@@ -266,12 +290,13 @@ export function Users() {
       <div className="card overflow-hidden">
         {isLoading ? <Loading /> : (
           <table className="table">
-            <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Location</th><th>Phone</th><th>Status</th></tr></thead>
+            <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Location</th><th>Phone</th><th>Status</th></tr></thead>
             <tbody>
               {users.map((u: Row) => (
-                <tr key={u.id} className="cursor-pointer" onClick={() => setEditing({ ...u })}>
+                <tr key={u.id} className="cursor-pointer" onClick={() => setEditing({ ...u, email: emails[u.id] ?? '' })}>
                   <td className="font-medium text-ink-900">{u.full_name}</td>
                   <td>{u.username}</td>
+                  <td className="text-ink-500">{emails[u.id] ?? '—'}</td>
                   <td><Badge color={u.role === 'ADMIN' ? 'gold' : u.role === 'SALESMAN' ? 'blue' : 'gray'}>{u.role}</Badge></td>
                   <td>{u.location?.name}</td>
                   <td>{u.phone}</td>
@@ -288,6 +313,7 @@ export function Users() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name"><input className="input" value={editing.full_name} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></Field>
             <Field label="Username (login)"><input className="input" autoCapitalize="none" spellCheck={false} value={editing.username ?? ''} onChange={(e) => setEditing({ ...editing, username: cleanUsername(e.target.value) })} /></Field>
+            <Field label="Email (for password reset link)"><input className="input" type="email" placeholder="No email" value={editing.email ?? ''} onChange={(e) => setEditing({ ...editing, email: e.target.value })} /></Field>
             <Field label="Phone"><input className="input" value={editing.phone ?? ''} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} /></Field>
             <Field label="Role"><select className="input" value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
             <Field label="Default location"><select className="input" value={editing.location_id ?? ''} onChange={(e) => setEditing({ ...editing, location_id: Number(e.target.value) || null })}><option value="">—</option>{locations?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>

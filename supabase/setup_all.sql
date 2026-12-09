@@ -7312,3 +7312,7 @@ on conflict (key) do update set prefix = 'GRSTINV';
 update locations set name = 'Madurai Warehouse'         where code = 'WH';
 update locations set name = 'SG AMOKA WAREHOUSE'        where code = 'MAIN';
 update locations set name = 'SG STAR LUCENTS WAREHOUSE' where code = 'SLWH';
+
+-- 55: Forgot password for a user without an email on file: they enter their email,
+-- the admin approves it in User Master (email saved to the login, reset link sent).
+alter table password_reset_requests add column if not exists new_email text;

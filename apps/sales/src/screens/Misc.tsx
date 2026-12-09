@@ -202,7 +202,8 @@ export function Login() {
   const [forgot, setForgot] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotBusy, setForgotBusy] = useState(false);
-  const [forgotSent, setForgotSent] = useState(false);
+  const [forgotStep, setForgotStep] = useState<'ask' | 'email' | 'sent' | 'pending'>('ask');
+  const [forgotAddr, setForgotAddr] = useState('');
   const toast = useToast();
   if (ready && session && profile?.is_active && permissions.has('mobile_app')) return <Navigate to="/" replace />;
   const blocked = ready && session && profile && (!profile.is_active || !permissions.has('mobile_app'));
@@ -248,7 +249,7 @@ export function Login() {
               </button>
             </div>
             <div className="flex justify-end">
-              <button type="button" className="text-sm font-semibold text-brand-700" onClick={() => { setForgotEmail(email); setForgotSent(false); setForgot(true); }}>Forgot password?</button>
+              <button type="button" className="text-sm font-semibold text-brand-700" onClick={() => { setForgotEmail(email); setForgotAddr(''); setForgotStep('ask'); setForgot(true); }}>Forgot password?</button>
             </div>
             <button className="btn w-full rounded-2xl bg-gradient-to-r from-brand-700 to-sea-500 py-3.5 text-base text-white shadow-lg shadow-brand-500/30" disabled={busy}>
               {busy ? 'Signing in…' : <>Sign in <ArrowRight size={18} /></>}
@@ -261,19 +262,31 @@ export function Login() {
       </div>
 
       <Sheet open={forgot} onClose={() => setForgot(false)} title="Forgot password"
-        footer={forgotSent
+        footer={forgotStep === 'sent' || forgotStep === 'pending'
           ? <button className="btn-primary w-full" onClick={() => setForgot(false)}>OK</button>
-          : <button className="btn-primary w-full" disabled={forgotBusy} onClick={sendForgot}>{forgotBusy ? 'Sending…' : 'Send reset link'}</button>}>
-        {forgotSent ? (
+          : <button className="btn-primary w-full" disabled={forgotBusy} onClick={sendForgot}>{forgotBusy ? 'Sending…' : forgotStep === 'email' ? 'Send request' : 'Send reset link'}</button>}>
+        {forgotStep === 'sent' ? (
           <div className="space-y-2 py-2 text-center">
             <Mail size={44} className="mx-auto text-emerald-600" />
             <div className="text-base font-semibold">Check your email</div>
-            <p className="text-sm text-ink-600">If <b>{forgotEmail.trim()}</b> has an email, a reset link was sent to it — open it on this phone and set a new password (check spam too). No email on your account? The office got your request and will set a new password for you.</p>
+            <p className="text-sm text-ink-600">A link to set a new password was sent to your registered email. Open it on this phone (check spam too).</p>
+          </div>
+        ) : forgotStep === 'pending' ? (
+          <div className="space-y-2 py-2 text-center">
+            <CheckCircle2 size={44} className="mx-auto text-emerald-600" />
+            <div className="text-base font-semibold">Request sent</div>
+            <p className="text-sm text-ink-600">The office will check your email <b>{forgotAddr.trim()}</b>. Once approved, the reset link is sent to it — then set your new password.</p>
           </div>
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-ink-600">Enter your username. A link to set a new password is sent to your registered email.</p>
-            <input className="input" placeholder="Your username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={forgotEmail} onChange={(e) => setForgotEmail(e.target.value)} />
+            <input className="input" placeholder="Your username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={forgotEmail} disabled={forgotStep === 'email'} onChange={(e) => setForgotEmail(e.target.value)} />
+            {forgotStep === 'email' && (
+              <>
+                <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Your account has no email yet. Enter your email — after the office approves it, the reset link is sent there.</p>
+                <input className="input" type="email" placeholder="Your email" autoCapitalize="none" value={forgotAddr} onChange={(e) => setForgotAddr(e.target.value)} autoFocus />
+              </>
+            )}
           </div>
         )}
       </Sheet>
@@ -282,10 +295,11 @@ export function Login() {
 
   async function sendForgot() {
     if (!forgotEmail.trim()) return toast('err', 'Enter your username');
+    if (forgotStep === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(forgotAddr.trim())) return toast('err', 'Enter your email');
     setForgotBusy(true);
     try {
-      await forgotPassword(supabase, forgotEmail, 'sales app');
-      setForgotSent(true);
+      const r = await forgotPassword(supabase, forgotEmail, 'sales app', forgotStep === 'email' ? forgotAddr : undefined);
+      setForgotStep(r === 'needs_email' ? 'email' : r);
     } catch (e) {
       toast('err', (e as Error).message);
     } finally {

@@ -45,6 +45,42 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  // Login emails of all users (for User Master). Internal no-email addresses come back as null.
+  if (body.action === 'emails') {
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    if (error) return json({ error: error.message }, 400);
+    return json({ emails: Object.fromEntries(data.users.map((u) => [u.id, u.email && !u.email.endsWith('@' + NO_EMAIL_DOMAIN) ? u.email : null])) });
+  }
+
+  // Set / change a user's email; optionally send them a password reset link at once
+  // (approving a "forgot password" request from a user who had no email).
+  if (body.action === 'set_email') {
+    const userId = String(body.user_id ?? '');
+    const typed = String(body.email ?? '').trim().toLowerCase();
+    if (!userId) return json({ error: 'Select the user' }, 400);
+    if (typed && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)) return json({ error: 'Enter a valid email' }, 400);
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    let email = typed;
+    if (!email) {
+      const { data: p } = await admin.from('profiles').select('username').eq('id', userId).maybeSingle();
+      email = `${p?.username ?? userId}@${NO_EMAIL_DOMAIN}`;
+    }
+    const { error } = await admin.auth.admin.updateUserById(userId, { email, email_confirm: true });
+    if (error) return json({ error: /already|registered|exists/i.test(error.message) ? 'This email is already used by another user' : error.message }, 400);
+    if (body.send_link && typed) {
+      const origin = req.headers.get('origin') ?? '';
+      const redirectTo = /^https?:\/\/[a-z0-9.:-]+$/i.test(origin) ? `${origin}/reset-password` : undefined;
+      const anon = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });
+      const { error: mailErr } = await anon.auth.resetPasswordForEmail(email, { redirectTo });
+      if (mailErr) return json({ error: 'Email saved, but the reset link could not be sent: ' + mailErr.message }, 400);
+      const { data: me } = await asCaller.auth.getUser();
+      await admin.from('password_reset_requests').update({ status: 'DONE', done_at: new Date().toISOString(), done_by: me?.user?.id ?? null })
+        .eq('user_id', userId).eq('status', 'OPEN');
+    }
+    return json({ ok: true });
+  }
+
   // 2. Validate input.
   const password = String(body.password ?? '');
   const fullName = String(body.full_name ?? '').trim();
