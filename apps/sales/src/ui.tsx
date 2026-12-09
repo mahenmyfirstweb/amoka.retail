@@ -163,7 +163,7 @@ const TABS = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/catalog', label: 'Product Catalog', icon: LayoutGrid },
   { to: '/cart', label: 'Cart', icon: ShoppingCart },
-  { to: '/orders', label: 'Orders', icon: ClipboardList },
+  { to: '/orders', label: 'Invoices', icon: ClipboardList },
   { to: '/more', label: 'More', icon: Menu },
 ];
 

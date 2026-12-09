@@ -28,7 +28,8 @@ export default function Orders() {
   const nav = useNavigate();
   // ?type=INVOICE&day=today (from the home screen figures)
   const [sp] = useSearchParams();
-  const [type, setType] = useState(sp.get('type') ?? '');
+  // Invoices are the main view (most sales are invoiced on the spot); "All" hides orders already invoiced
+  const [type, setType] = useState(sp.get('type') ?? 'INVOICE');
   const [todayOnly, setTodayOnly] = useState(sp.get('day') === 'today');
   // "My orders" = this salesman's documents; "Day orders" = every salesman's documents of one date
   const [scope, setScope] = useState<'mine' | 'day' | 'report'>(sp.get('scope') === 'day' ? 'day' : sp.get('scope') === 'report' ? 'report' : 'mine');
@@ -38,7 +39,7 @@ export default function Orders() {
     enabled: online && !!profile?.id && scope !== 'report',
     queryFn: async () => {
       let q = supabase.from('sales_docs').select('id, doc_no, type, status, doc_date, total, paid, credited, customer:customers(name), user:profiles(full_name)').order('id', { ascending: false }).limit(scope === 'day' ? 500 : 150);
-      if (type) q = q.eq('type', type);
+      if (type) q = q.eq('type', type); else q = q.neq('status', 'CONVERTED');
       if (scope === 'day') {
         const start = new Date(`${day}T00:00:00`); const end = new Date(start); end.setDate(end.getDate() + 1);
         q = q.gte('doc_date', start.toISOString()).lt('doc_date', end.toISOString()).neq('status', 'VOID');
@@ -55,9 +56,9 @@ export default function Orders() {
 
   return (
     <div>
-      <TopBar title={scope === 'day' ? 'Day orders · all salesmen' : scope === 'report' ? 'Salesman report' : team ? 'All orders' : 'My orders'} back="/" right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => refetch()}><RefreshCw size={19} className={isFetching ? 'animate-spin' : ''} /></button>} />
+      <TopBar title={scope === 'day' ? 'Today invoices · all' : scope === 'report' ? 'Salesman report' : team ? 'All invoices' : 'My invoices'} back="/" right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => refetch()}><RefreshCw size={19} className={isFetching ? 'animate-spin' : ''} /></button>} />
       <div className={`mx-3 mt-3 grid ${team ? 'grid-cols-3' : 'grid-cols-2'} rounded-2xl bg-white p-1 ring-1 ring-ink-100`}>
-        {(team ? [['mine', 'All orders'], ['day', 'By date'], ['report', 'Report']] as const : [['mine', 'My orders'], ['day', 'Day orders (all)']] as const).map(([k, l]) => (
+        {(team ? [['mine', 'All invoices'], ['day', 'By date'], ['report', 'Report']] as const : [['mine', 'My invoices'], ['day', 'Today invoices']] as const).map(([k, l]) => (
           <button key={k} className={`rounded-xl py-2 text-sm font-semibold ${scope === k ? 'bg-brand-700 text-white shadow' : 'text-ink-600'}`} onClick={() => setScope(k)}>{l}</button>
         ))}
       </div>
@@ -65,12 +66,12 @@ export default function Orders() {
       {scope === 'day' && (
         <div className="mx-3 mt-2 flex items-center gap-2">
           <input type="date" className="input flex-1" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
-          <div className="shrink-0 text-right text-xs text-ink-500">{data.length} docs<br /><b className="text-sm text-ink-900">{price(data.reduce((n: number, d: Row) => n + (d.type === 'RETURN' ? -1 : d.type === 'QUOTE' ? 0 : 1) * Number(d.total), 0))}</b></div>
+          <div className="shrink-0 text-right text-xs text-ink-500">{data.length} {type === 'INVOICE' ? 'invoices' : 'docs'}<br /><b className="text-sm text-ink-900">{price(data.reduce((n: number, d: Row) => n + (d.type === 'RETURN' ? -1 : d.type === 'QUOTE' ? 0 : 1) * Number(d.total), 0))}</b></div>
         </div>
       )}
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pt-3">
         {scope === 'mine' && <button className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${todayOnly ? 'bg-gold-400 text-ink-950' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setTodayOnly(!todayOnly)}>Today{todayOnly ? ' ✕' : ''}</button>}
-        {[['', 'All'], ['ORDER', 'Orders'], ['INVOICE', 'Invoices'], ['RETURN', 'Returns'], ['QUOTE', 'Quotes']].map(([k, l]) => (
+        {[['INVOICE', 'Invoices'], ['ORDER', 'Orders'], ['RETURN', 'Returns'], ['QUOTE', 'Quotes'], ['', 'All']].map(([k, l]) => (
           <button key={k} className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${type === k ? 'bg-brand-700 text-white' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setType(k)}>{l}</button>
         ))}
       </div>
@@ -92,7 +93,7 @@ export default function Orders() {
 
       {!online ? <Empty icon={<ClipboardList size={44} />} title="Offline">Order history appears when you are back online.</Empty>
         : isLoading ? <div className="p-6 text-center text-sm text-ink-400">Loading…</div>
-        : !data.length ? <Empty icon={<ClipboardList size={44} />} title={todayOnly ? 'Nothing created today' : 'No orders yet'} />
+        : !data.length ? <Empty icon={<ClipboardList size={44} />} title={todayOnly ? 'Nothing created today' : `No ${type === 'ORDER' ? 'orders' : type === 'RETURN' ? 'returns' : type === 'QUOTE' ? 'quotes' : type === 'INVOICE' ? 'invoices' : 'documents'} yet`} />
         : (
           <div className="mt-3 divide-y divide-ink-100 bg-white">
             {data.map((d: Row) => {

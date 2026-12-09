@@ -22,7 +22,7 @@ export function Home() {
     queryKey: ['my-today', team],
     enabled: online && !!profile,
     queryFn: async () => {
-      let dq = supabase.from('sales_docs').select('type, total').neq('status', 'VOID').gte('doc_date', today.toISOString());
+      let dq = supabase.from('sales_docs').select('type, total').neq('status', 'VOID').neq('status', 'CONVERTED').gte('doc_date', today.toISOString());
       let rq = supabase.from('receipts').select('amount').eq('status', 'ACTIVE').gte('receipt_date', today.toISOString());
       if (!team) { dq = dq.eq('user_id', profile!.id); rq = rq.eq('user_id', profile!.id); }
       const [docs, rec] = await Promise.all([dq, rq]);
@@ -30,7 +30,7 @@ export function Home() {
       return {
         orders: d.filter((x) => x.type === 'ORDER').length,
         invoices: d.filter((x) => x.type === 'INVOICE').length,
-        sales: d.reduce((s, x) => s + Number(x.total), 0),
+        sales: d.filter((x) => x.type === 'INVOICE' || x.type === 'ORDER').reduce((s, x) => s + Number(x.total), 0),
         collected: (rec.data ?? []).reduce((s, x) => s + Number(x.amount), 0),
       };
     },
@@ -54,8 +54,8 @@ export function Home() {
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
         <div className="grid auto-rows-fr grid-cols-2 gap-3 p-4">
           <Tile icon={<LayoutGrid size={22} />} title="Product Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />
-          <Tile icon={<ClipboardList size={22} />} title={team ? 'All orders' : 'My orders'} sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
-          <Tile icon={<CalendarDays size={22} />} title="Today orders" sub="All salesmen · by date" onClick={() => nav('/orders?scope=day')} />
+          <Tile icon={<ClipboardList size={22} />} title={team ? 'All invoices' : 'My invoices'} sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
+          <Tile icon={<CalendarDays size={22} />} title="Today invoices" sub="All salesmen · by date" onClick={() => nav('/orders?scope=day')} />
           <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />
           <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />
           <Tile icon={<Undo2 size={22} />} title="Sales return" sub="Expired / damaged goods" onClick={() => nav('/pick/return')} />
