@@ -445,38 +445,36 @@ async function openWhatsApp(phone: string | null | undefined, text: string, file
 }
 
 /**
- * WhatsApp an invoice / receipt / statement.
- * With an uploader: WhatsApp opens on the customer's chat with the message and a link to the PDF — just press Send.
- * Without (or if the upload fails): the phone's share menu with the PDF file.
+ * WhatsApp an invoice / receipt / statement: the PDF file itself goes to the phone's share menu,
+ * the user taps WhatsApp, picks the chat and the PDF is attached — then sends it themselves.
+ * No phone number is used. (Computers without file sharing: a link to the PDF, or a download.)
  */
-export async function shareToWhatsApp(blob: Blob, fileName: string, message: string, phone?: string | null, upload?: PdfUploader) {
-  if (upload) {
-    try {
-      const link = await upload(blob, fileName);
-      if (link) return openWhatsApp(phone, message + '\n\n📄 ' + fileName + ':\n' + link, fileName);
-    } catch { /* no internet / storage problem: share the file instead */ }
-  }
+export async function shareToWhatsApp(blob: Blob, fileName: string, message: string, _phone?: string | null, upload?: PdfUploader) {
   const file = new File([blob], fileName, { type: 'application/pdf' });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (window.isSecureContext && nav.canShare?.({ files: [file] })) {
-    // Share the PDF only: with text added, WhatsApp on Android often sends just the text and drops the file.
+    // File only: with text added, WhatsApp on Android often sends just the text and drops the file.
     try {
       await navigator.share({ files: [file] });
       return 'shared' as const;
     } catch (e) {
-      const name = (e as Error).name;
-      if (name === 'AbortError') return 'cancelled' as const;
-      if (name === 'NotAllowedError') {
-        const ok = await tapSheet('PDF is ready', fileName, 'Share PDF on WhatsApp', async () => {
-          try { await navigator.share({ files: [file] }); return true; }
-          catch (err) { if ((err as Error).name !== 'AbortError') downloadBlob(file, fileName); return false; }
-        });
-        return ok ? ('shared' as const) : ('cancelled' as const);
-      }
+      if ((e as Error).name === 'AbortError') return 'cancelled' as const;
+      // The PDF took a moment to build and the phone wants a fresh tap.
+      const ok = await tapSheet('PDF is ready', fileName, 'Share PDF on WhatsApp', async () => {
+        try { await navigator.share({ files: [file] }); return true; }
+        catch (err) { if ((err as Error).name !== 'AbortError') downloadBlob(file, fileName); return false; }
+      });
+      return ok ? ('shared' as const) : ('cancelled' as const);
     }
   }
+  if (upload) {
+    try {
+      const link = await upload(blob, fileName);
+      if (link) return openWhatsApp(null, message + '\n\n📄 ' + fileName + ':\n' + link, fileName);
+    } catch { /* fall through to download */ }
+  }
   downloadBlob(blob, fileName);
-  window.open('https://wa.me/' + waNumber(phone) + '?text=' + encodeURIComponent(message), '_blank');
+  window.open('https://wa.me/?text=' + encodeURIComponent(message), '_blank');
   return 'fallback' as const;
 }
 
