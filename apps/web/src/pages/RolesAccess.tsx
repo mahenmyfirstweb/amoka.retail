@@ -38,8 +38,38 @@ export default function RolesAccess() {
     queryKey: ['users-roles'],
     queryFn: async () => ((await supabase.from('profiles').select('id, role, full_name, is_active')).data ?? []) as Row[],
   });
+  const { data: hiddenRows = [], refetch: refetchHidden } = useQuery({
+    queryKey: ['role_menu_hidden'],
+    queryFn: async () => ((await supabase.from('role_menu_hidden').select('*')).data ?? []) as Row[],
+  });
   const has = (area: string, r: string) => perms.some((p) => p.area === area && p.role === r);
   const can = (area: string) => has(area, role);
+  const hidden = new Set(hiddenRows.filter((h) => h.role === role).map((h) => h.path as string));
+  const shows = (g: Group, i: Item) => menuVisible(role, can, g, i, hidden);
+
+  /** Switch ONE menu on or off for the selected role. */
+  async function toggleMenu(g: Group, i: Item) {
+    const fail = (e: { message: string } | null) => { if (e) { toast('err', errorMessage(e)); return true; } return false; };
+    if (shows(g, i)) {
+      if (fail((await supabase.from('role_menu_hidden').insert({ role, path: i.to })).error)) return;
+    } else {
+      // Turning on: its permission may also open other menus — keep those off, so only this one appears.
+      const inserts: { role: string; path: string }[] = [];
+      for (const area of [g.need, i.need].filter(Boolean) as string[]) {
+        if (can(area)) continue;
+        if (area === 'web_portal' || area === 'mobile_app') continue;
+        for (const gg of MENU) for (const ii of gg.items) {
+          const opens = gg.need === area || ii.need === area;
+          if (opens && ii.to !== i.to && !hidden.has(ii.to)) inserts.push({ role, path: ii.to });
+        }
+        if (fail((await supabase.from('role_permissions').insert({ area, role })).error)) return;
+      }
+      if (inserts.length && fail((await supabase.from('role_menu_hidden').upsert(inserts, { onConflict: 'role,path', ignoreDuplicates: true })).error)) return;
+      if (hidden.has(i.to) && fail((await supabase.from('role_menu_hidden').delete().eq('role', role).eq('path', i.to)).error)) return;
+    }
+    await Promise.all([refetch(), refetchHidden()]);
+    reload();
+  }
 
   async function toggle(area: string, r: string) {
     if (r === 'ADMIN' && (area === 'users' || area === 'web_portal')) return toast('err', 'Admin must keep user management and portal access');
@@ -60,7 +90,7 @@ export default function RolesAccess() {
   const groupsOf = (side: 'SG' | 'IN') =>
     MENU.map((g) => ({ g, items: g.items.filter((i) => { const r = itemRegion(g, i); return r === side || (r === 'ALL' && side === 'SG'); }) }))
       .filter((x) => x.items.length);
-  const visibleCount = MENU.reduce((n, g) => n + g.items.filter((i) => menuVisible(role, can, g, i)).length, 0);
+  const visibleCount = MENU.reduce((n, g) => n + g.items.filter((i) => shows(g, i)).length, 0);
 
   return (
     <div>
@@ -97,8 +127,8 @@ export default function RolesAccess() {
               </div>
             </div>
             <div className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">
-              This role sees <b>{visibleCount}</b> menu pages.
-              {india ? ' Madurai roles see only the menus switched on.' : ' Menus marked “always” are open to every Singapore role.'}
+              This role sees <b>{visibleCount}</b> menu pages. Each switch turns on or off just that one menu.
+              {india ? ' Madurai roles see only the menus switched on.' : ''}
             </div>
           </div>
 
@@ -113,7 +143,7 @@ export default function RolesAccess() {
                       {g.need && <span className="ml-auto text-xs font-normal text-brand-700">needs “{LABEL[g.need] ?? g.need}”</span>}
                     </div>
                     <div className="divide-y divide-ink-100">
-                      {items.map((i) => <MenuRow key={i.to} role={role} g={g} i={i} can={can} toggle={(a) => toggle(a, role)} />)}
+                      {items.map((i) => <MenuRow key={i.to} role={role} g={g} i={i} on={shows(g, i)} onToggle={() => toggleMenu(g, i)} />)}
                     </div>
                   </div>
                 ))}
@@ -154,11 +184,9 @@ export default function RolesAccess() {
   );
 }
 
-function MenuRow({ role, g, i, can, toggle }: { role: string; g: Group; i: Item; can: (a: string) => boolean; toggle: (a: string) => void }) {
-  const on = menuVisible(role, can, g, i);
+function MenuRow({ role, g, i, on, onToggle }: { role: string; g: Group; i: Item; on: boolean; onToggle: () => void }) {
   const area = i.need ?? g.need;
-  const india = INDIA_ROLES.includes(role);
-  const missingGroup = !!(g.need && i.need && !can(g.need));
+  const locked = !area && INDIA_ROLES.includes(role);
   return (
     <div className="flex items-center gap-3 px-4 py-2 text-sm">
       <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${on ? 'bg-emerald-500 text-white' : 'bg-ink-100 text-ink-400'}`}>
@@ -166,17 +194,15 @@ function MenuRow({ role, g, i, can, toggle }: { role: string; g: Group; i: Item;
       </span>
       <div className="min-w-0 flex-1">
         <div className={on ? 'font-medium text-ink-900' : 'text-ink-500'}>{i.label}</div>
-        {area && <div className="text-xs text-ink-400">Permission: {LABEL[area] ?? area}{missingGroup && <> · also needs <button className="font-semibold text-brand-700 underline" onClick={() => toggle(g.need!)}>{LABEL[g.need!] ?? g.need}</button></>}</div>}
+        {area && <div className="text-xs text-ink-400">Permission: {LABEL[area] ?? area}</div>}
       </div>
-      {area ? (
-        <button onClick={() => toggle(area)} title={`Switch “${LABEL[area] ?? area}” for ${role}`}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition ${can(area) ? 'bg-brand-600' : 'bg-ink-300'}`}>
-          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${can(area) ? 'left-[22px]' : 'left-0.5'}`} />
-        </button>
+      {locked ? (
+        <span className="flex shrink-0 items-center gap-1 text-xs text-ink-400"><Lock size={12} /> Singapore roles only</span>
       ) : (
-        <span className="flex shrink-0 items-center gap-1 text-xs text-ink-400">
-          {india ? <><Lock size={12} /> Singapore roles only</> : 'always'}
-        </span>
+        <button onClick={onToggle} title={`${on ? 'Hide' : 'Show'} “${i.label}” for ${role}`}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? 'bg-brand-600' : 'bg-ink-300'}`}>
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+        </button>
       )}
     </div>
   );

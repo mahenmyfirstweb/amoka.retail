@@ -17,6 +17,8 @@ export interface Profile {
 }
 
 interface AuthState {
+  /** Menu paths switched off for this user's role */
+  menuHidden: Set<string>;
   loading: boolean;
   session: Session | null;
   profile: Profile | null;
@@ -40,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissions, setPermissions] = useState<Set<string>>(new Set());
+  const [menuHidden, setMenuHidden] = useState<Set<string>>(new Set());
   const [profileError, setProfileError] = useState<string | null>(null);
   const [locationId, setLoc] = useState<number | null>(() => Number(localStorage.getItem(LOC_KEY)) || null);
 
@@ -47,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!s) {
       setProfile(null);
       setPermissions(new Set());
+      setMenuHidden(new Set());
       return;
     }
     const [{ data: p, error: pErr }, { data: perms, error: permErr }] = await Promise.all([
@@ -57,6 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileError(err ? `${err.message}${err.code ? ` (${err.code})` : ''}` : null);
     setProfile((p as Profile) ?? null);
     setPermissions(new Set((perms as string[]) ?? []));
+    if (p?.role) {
+      // single menus switched off for this role (Roles & Menu Access); table missing = none
+      const { data: h } = await supabase.from('role_menu_hidden').select('path').eq('role', p.role);
+      setMenuHidden(new Set((h ?? []).map((x: { path: string }) => x.path)));
+    }
     if (p && !localStorage.getItem(LOC_KEY) && p.location_id) setLoc(p.location_id);
   }
 
@@ -77,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value: AuthState = {
+    menuHidden,
     loading,
     session,
     profile,
