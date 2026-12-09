@@ -25,7 +25,7 @@ export const defaultMarks = (cs: SiContainer[]) =>
 
 const M = 10, W = 190, PT = 0.3528, PAD = 1.8;
 const LABEL_FS = 6.8, BODY_FS = 8.6;
-const GREY: [number, number, number] = [220, 220, 220];
+const BLUE: [number, number, number] = [21, 67, 160];
 
 async function build(si: Row) {
   const { jsPDF } = await import('jspdf');
@@ -45,17 +45,13 @@ async function build(si: Row) {
     lines.forEach((ln, i) => pdf.text(ln, x, y + i * size * PT * lineH));
     return lines.length * size * PT * lineH;
   };
-  /** Box with a small shaded caption and a value below it. */
-  const cell = (x: number, y: number, w: number, h: number, label: string, value?: string, opts: { bold?: boolean; size?: number; fill?: boolean } = {}) => {
-    if (opts.fill) { pdf.setFillColor(...GREY); pdf.rect(x, y, w, h, 'F'); }
+  /** Plain white box with a blue bold caption and the value below it. */
+  const cell = (x: number, y: number, w: number, h: number, label: string, value?: string, opts: { bold?: boolean; size?: number } = {}) => {
     pdf.rect(x, y, w, h);
     let yy = y + PAD;
     if (label) {
-      pdf.setFont(F, 'normal'); pdf.setFontSize(LABEL_FS);
-      const lw = pdf.getTextWidth(label) + 2;
-      if (!opts.fill) { pdf.setFillColor(...GREY); pdf.rect(x + 0.6, y + 0.6, Math.min(lw, w - 1.2), LABEL_FS * PT + 1.2, 'F'); }
-      pdf.setTextColor(40); text(label, x + 1.6, y + 0.6 + LABEL_FS * PT + 0.1, LABEL_FS); pdf.setTextColor(0);
-      yy = y + LABEL_FS * PT + 4.2;
+      pdf.setTextColor(...BLUE); text(label, x + PAD, y + 1.2 + LABEL_FS * PT, LABEL_FS, true); pdf.setTextColor(0);
+      yy = y + LABEL_FS * PT + 4.6;
     }
     if (value) text(value, x + PAD, yy, opts.size ?? BODY_FS, opts.bold, w - 2 * PAD);
   };
@@ -67,14 +63,16 @@ async function build(si: Row) {
   cell(M, y, LW, partyH, 'Shipper', si.shipper);
   cell(M, y + partyH, LW, partyH, 'Consignee', si.consignee);
   cell(M, y + 2 * partyH, LW, partyH, 'Notify Party', si.notify_party || 'SAME AS CONSIGNEE');
-  pdf.setFillColor(...GREY); pdf.rect(RX, y, RW, 2 * partyH, 'FD');
-  pdf.setFont(F, 'bold'); pdf.setFontSize(20);
+  pdf.rect(RX, y, RW, 2 * partyH);
+  pdf.setTextColor(...BLUE); pdf.setFont(F, 'bold'); pdf.setFontSize(22);
   pdf.text('DRAFT BILL', RX + RW / 2, y + partyH - 2, { align: 'center' });
-  pdf.setFont(F, 'normal'); pdf.setFontSize(8.5);
-  pdf.text('SHIPPING INSTRUCTION', RX + RW / 2, y + partyH + 4, { align: 'center' });
+  pdf.setDrawColor(...BLUE); pdf.setLineWidth(0.5); pdf.line(RX + 18, y + partyH + 0.8, RX + RW - 18, y + partyH + 0.8); pdf.setLineWidth(0.25); pdf.setDrawColor(0);
+  pdf.setFont(F, 'bold'); pdf.setFontSize(9);
+  pdf.text('SHIPPING INSTRUCTION', RX + RW / 2, y + partyH + 5.5, { align: 'center' });
+  pdf.setTextColor(60); pdf.setFont(F, 'normal');
   pdf.setFontSize(7.5);
-  pdf.text(`${si.doc_no ?? ''}   ·   ${dmy(si.si_date)}`, RX + RW / 2, y + partyH + 9, { align: 'center' });
-  cell(RX, y + 2 * partyH, RW, partyH, 'BL NO:', si.bl_no, { fill: true, bold: true, size: 10 });
+  pdf.text(`${si.doc_no ?? ''}   ·   ${dmy(si.si_date)}`, RX + RW / 2, y + partyH + 10.5, { align: 'center' }); pdf.setTextColor(0);
+  cell(RX, y + 2 * partyH, RW, partyH, 'BL NO:', si.bl_no, { bold: true, size: 10 });
   y += 3 * partyH;
 
   const r1 = 12;
@@ -99,10 +97,9 @@ async function build(si: Row) {
   cell(x3, y, c3, goodsH, 'Gross Weight', '');
   cell(x4, y, c4, goodsH, 'Measurement', si.measurement || '');
   const gy = y + LABEL_FS * PT + 4.2;
-  text('Gross weight', x3 + PAD, gy, 8.5);
-  text(`${kg(t.gross)} KGS`, x3 + PAD, gy + 4.5, 10, true);
-  text('NET WT.', x3 + PAD, gy + 13, 7.5);
-  text(`${kg(t.net)} KGS`, x3 + PAD, gy + 17, 8.5, true);
+  text(`${kg(t.gross)} KGS`, x3 + PAD, gy + 0.4, 10, true);
+  text('NET WT.', x3 + PAD, gy + 8, 7.5);
+  text(`${kg(t.net)} KGS`, x3 + PAD, gy + 12, 8.5, true);
   y += goodsH;
 
   const r3 = 13;
@@ -118,9 +115,9 @@ async function build(si: Row) {
   ];
   const head = 10, rowH = 8;
   let x = M;
-  pdf.setFillColor(...GREY);
-  pdf.rect(M, y, W, head, 'FD');
+  pdf.setTextColor(...BLUE);
   for (const c of cols) { pdf.rect(x, y, c.w, head); text(c.h, x + PAD, y + 6, 7.8, true, c.w - 2 * PAD); x += c.w; }
+  pdf.setTextColor(0);
   y += head;
   const rows = cs.length ? cs : [{ container_no: '', size: '', seal_no: '', packages: '', gross_kg: '', net_kg: '' }];
   for (const c of [...rows, null]) {
@@ -131,7 +128,7 @@ async function build(si: Row) {
     cols.forEach((col, i) => { pdf.rect(x, y, col.w, rowH); text(vals[i] ?? '', x + PAD, y + 5.3, 8.6, !c || i === 0); x += col.w; });
     y += rowH;
   }
-  if (si.notes) { y += 5; text('Remarks:', M, y, 7.5, true); text(si.notes, M + 15, y, 8, false, W - 15); }
+  if (si.notes) { y += 5; pdf.setTextColor(...BLUE); text('Remarks:', M, y, 7.5, true); pdf.setTextColor(0); text(si.notes, M + 15, y, 8, false, W - 15); }
   return pdf;
 }
 
