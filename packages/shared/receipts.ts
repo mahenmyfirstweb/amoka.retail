@@ -388,15 +388,50 @@ export function downloadBlob(blob: Blob, name: string) {
  * Needs HTTPS. Elsewhere: downloads the PDF and opens WhatsApp with the message so the PDF can be attached.
  * Returns 'shared' | 'fallback' | 'cancelled'.
  */
+/** A one-tap "Share PDF" button over the screen (a fresh tap lets the phone share the file). */
+function shareOnTap(file: File): Promise<'shared' | 'cancelled'> {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))');
+    const box = document.createElement('div');
+    box.setAttribute('style', 'width:100%;max-width:420px;background:#fff;border-radius:20px;padding:18px;font-family:inherit;box-shadow:0 20px 50px rgba(0,0,0,.3)');
+    const title = document.createElement('div');
+    title.textContent = 'PDF is ready';
+    title.setAttribute('style', 'font-weight:700;font-size:17px;color:#0f172a;margin-bottom:4px');
+    const sub = document.createElement('div');
+    sub.textContent = file.name;
+    sub.setAttribute('style', 'font-size:13px;color:#64748b;margin-bottom:14px;word-break:break-all');
+    const go = document.createElement('button');
+    go.textContent = 'Share PDF on WhatsApp';
+    go.setAttribute('style', 'width:100%;padding:14px;border:0;border-radius:14px;background:#16a34a;color:#fff;font-weight:700;font-size:16px');
+    const cancel = document.createElement('button');
+    cancel.textContent = 'Cancel';
+    cancel.setAttribute('style', 'width:100%;margin-top:8px;padding:12px;border:0;border-radius:14px;background:#f1f5f9;color:#334155;font-weight:600;font-size:15px');
+    const close = (r: 'shared' | 'cancelled') => { wrap.remove(); resolve(r); };
+    go.onclick = async () => {
+      try { await navigator.share({ files: [file] }); close('shared'); }
+      catch (e) { if ((e as Error).name === 'AbortError') close('cancelled'); else { downloadBlob(file, file.name); close('cancelled'); } }
+    };
+    cancel.onclick = () => close('cancelled');
+    box.append(title, sub, go, cancel);
+    wrap.append(box);
+    document.body.append(wrap);
+  });
+}
+
 export async function shareToWhatsApp(blob: Blob, fileName: string, message: string, phone?: string | null) {
   const file = new File([blob], fileName, { type: 'application/pdf' });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (window.isSecureContext && nav.canShare?.({ files: [file] })) {
+    // Share the PDF only: with text added, WhatsApp on Android often sends just the text and drops the file.
     try {
-      await navigator.share({ files: [file], title: fileName, text: message });
+      await navigator.share({ files: [file] });
       return 'shared' as const;
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return 'cancelled' as const;
+      const name = (e as Error).name;
+      if (name === 'AbortError') return 'cancelled' as const;
+      // Building the PDF took longer than Android allows after a tap: ask for one more tap, then share.
+      if (name === 'NotAllowedError') return shareOnTap(file);
     }
   }
   downloadBlob(blob, fileName);
