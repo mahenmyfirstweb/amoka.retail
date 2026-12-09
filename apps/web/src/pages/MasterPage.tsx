@@ -186,12 +186,13 @@ export const MASTERS: Record<string, MasterDef> = {
     ],
     fields: [
       code,
-      name,
-      { key: 'contact_person', label: 'Contact person' },
-      { key: 'phone', label: 'Phone' },
+      { ...name, label: 'Customer / shop name', upper: true },
+      { key: 'contact_person', label: 'Contact person', required: true },
+      { key: 'phone', label: 'Phone', required: true },
       { key: 'email', label: 'Email' },
       { key: 'tax_reg_no', label: 'GST / UEN no.' },
-      { key: 'address', label: 'Billing address', type: 'textarea', span: 2 },
+      { key: 'address', label: 'Billing address', type: 'textarea', span: 2, required: true },
+      { key: 'postal_code', label: 'Postal code', required: true },
       { key: 'delivery_address', label: 'Delivery address', type: 'textarea', span: 2 },
       { key: 'group_id', label: 'Customer group', type: 'lookup', table: 'customer_groups' },
       { key: 'area_id', label: 'Area', type: 'lookup', table: 'areas' },
@@ -295,7 +296,7 @@ export function RecordForm({ fields, value, onChange, selfId }: { fields: FieldD
         let input: React.ReactNode;
         switch (f.type) {
           case 'textarea':
-            input = <textarea className="input" rows={2} value={v ?? ''} onChange={(e) => set(f.key, e.target.value)} />;
+            input = <textarea className="input" rows={2} value={v ?? ''} required={f.required} onChange={(e) => set(f.key, f.upper ? e.target.value.toUpperCase() : e.target.value)} />;
             break;
           case 'number':
           case 'int':
@@ -402,6 +403,11 @@ export default function MasterPage() {
     for (const f of def.fields) {
       let v = editing[f.key];
       if (typeof v === 'string') v = v.trim() || null;
+      if (typeof v === 'string' && f.upper) v = v.toUpperCase();
+      if (f.required && (v === null || v === undefined) && f.type !== 'number' && f.type !== 'int' && f.type !== 'bool') {
+        toast('err', `Enter ${f.label.replace(/\s*\(.*\)$/, '').toLowerCase()}`);
+        return;
+      }
       if ((f.type === 'number' || f.type === 'int') && v === null) v = 0;
       if (f.type === 'bool') v = !!v;
       row[f.key] = v;

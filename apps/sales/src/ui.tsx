@@ -433,12 +433,17 @@ export function AddCustomer({ open, onClose, onSaved }: { open: boolean; onClose
   const [f, setF] = useState<Row>({});
   const [busy, setBusy] = useState(false);
   async function save() {
-    if (!f.name?.trim()) return toast('err', 'Enter the shop name');
+    const t = (k: string) => (f[k] ?? '').toString().trim();
+    if (!t('name')) return toast('err', 'Enter the shop name');
+    if (!t('contact_person')) return toast('err', 'Enter the contact person');
+    if (!t('phone')) return toast('err', 'Enter the phone number');
+    if (!t('address')) return toast('err', 'Enter the address');
+    if (!t('postal_code')) return toast('err', 'Enter the postal code');
     setBusy(true);
     const code = (f.code?.trim() || `C${Date.now().toString().slice(-6)}`).toUpperCase();
     const { data, error } = await supabase
       .from('customers')
-      .insert({ code, name: f.name.trim(), contact_person: f.contact_person || null, phone: f.phone || null, address: f.address || null, salesman_id: profile?.id })
+      .insert({ code, name: t('name').toUpperCase(), contact_person: t('contact_person'), phone: t('phone'), address: t('address'), postal_code: t('postal_code'), salesman_id: profile?.id })
       .select()
       .single();
     setBusy(false);
@@ -447,20 +452,21 @@ export function AddCustomer({ open, onClose, onSaved }: { open: boolean; onClose
     setF({});
     onSaved(data);
   }
-  const field = (k: string, label: string, type = 'text') => (
+  const field = (k: string, label: string, type = 'text', upper = false) => (
     <label className="block"><span className="label">{label}</span>
       {type === 'textarea'
         ? <textarea className="input" rows={2} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-        : <input className="input" type={type} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
+        : <input className="input" type={type} inputMode={type === 'tel' ? 'tel' : undefined} autoCapitalize={upper ? 'characters' : undefined} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: upper ? e.target.value.toUpperCase() : e.target.value })} />}
     </label>
   );
   return (
     <Sheet open={open} onClose={onClose} title="New retail shop" footer={<button className="btn-primary w-full" onClick={save} disabled={busy}>Save shop</button>}>
       <div className="space-y-3">
-        {field('name', 'Shop name *')}
-        {field('contact_person', 'Contact person')}
-        {field('phone', 'Phone', 'tel')}
-        {field('address', 'Address', 'textarea')}
+        {field('name', 'Shop name *', 'text', true)}
+        {field('contact_person', 'Contact person *')}
+        {field('phone', 'Phone *', 'tel')}
+        {field('address', 'Address *', 'textarea')}
+        {field('postal_code', 'Postal code *')}
         {field('code', 'Code (optional — auto if empty)')}
       </div>
     </Sheet>

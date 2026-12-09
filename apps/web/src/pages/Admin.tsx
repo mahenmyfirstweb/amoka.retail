@@ -566,7 +566,7 @@ export function PriceList({ kind }: { kind: 'customer' | 'supplier' }) {
 // =====================================================================
 const IMPORTS: Record<string, { label: string; table: string; columns: string[]; numeric: string[] }> = {
   products: { label: 'Products', table: 'products', columns: ['code', 'barcode', 'name', 'category', 'sub_category', 'brand', 'uom', 'pcs_per_carton', 'cost_price', 'sell_price', 'wholesale_price', 'min_stock'], numeric: ['pcs_per_carton', 'cost_price', 'sell_price', 'wholesale_price', 'min_stock'] },
-  customers: { label: 'Customers', table: 'customers', columns: ['code', 'name', 'contact_person', 'phone', 'email', 'address', 'terms_days', 'credit_limit'], numeric: ['terms_days', 'credit_limit'] },
+  customers: { label: 'Customers', table: 'customers', columns: ['code', 'name', 'contact_person', 'phone', 'email', 'address', 'postal_code', 'terms_days', 'credit_limit'], numeric: ['terms_days', 'credit_limit'] },
   suppliers: { label: 'Suppliers', table: 'suppliers', columns: ['code', 'name', 'contact_person', 'phone', 'email', 'address', 'terms_days'], numeric: ['terms_days'] },
 };
 
