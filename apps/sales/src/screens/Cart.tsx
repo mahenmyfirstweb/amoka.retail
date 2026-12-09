@@ -6,7 +6,7 @@ import { ShoppingCart, Trash2 } from 'lucide-react';
 import { newClientRef, useStore, type Row } from '../lib/store';
 import { rpc } from '../lib/supabase';
 import { computeTotals, price } from '../lib/format';
-import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar, isCreditBlock, useToast, CompanyPicker } from '../ui';
+import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar, isCreditBlock, useToast, CompanyPicker, NumInput } from '../ui';
 
 export default function Cart() {
   const s = useStore();
@@ -137,10 +137,10 @@ export default function Cart() {
             </p>
             <label className="block"><span className="label">Shop's PO / reference</span><input className="input" value={refNo} onChange={(e) => setRefNo(e.target.value)} /></label>
             <label className="block"><span className="label">Notes / delivery instructions</span><textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-            <label className="block"><span className="label">Bill discount</span><input className="input" inputMode="decimal" value={discount || ''} onChange={(e) => setDiscount(Number(e.target.value) || 0)} /></label>
+            <label className="block"><span className="label">Bill discount</span><NumInput className="input" value={discount} onValue={(v) => setDiscount(v)} /></label>
             {type === 'INVOICE' && (
               <div className="grid grid-cols-2 gap-2">
-                <label className="block"><span className="label">Collect now</span><input className="input" inputMode="decimal" value={collect || ''} placeholder="0.00" onChange={(e) => setCollect(Number(e.target.value) || 0)} /></label>
+                <label className="block"><span className="label">Collect now</span><NumInput className="input" value={collect} placeholder="0.00" onValue={(v) => setCollect(v)} /></label>
                 <label className="block"><span className="label">Paymode</span>
                   <select className="input" value={paymodeId ?? cash?.id ?? ''} onChange={(e) => setPaymodeId(Number(e.target.value))}>
                     {paymodes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -190,9 +190,9 @@ export default function Cart() {
       <Sheet open={!!line} onClose={() => setEditing(null)} title={line?.name} footer={<button className="btn-primary w-full" onClick={() => setEditing(null)}>Done</button>}>
         {line && (
           <div className="grid grid-cols-3 gap-3">
-            <label className="block"><span className="label">Qty</span><input className="input" inputMode="decimal" value={line.qty} onChange={(e) => setQty(line.product_id, Number(e.target.value) || 0)} /></label>
-            <label className="block"><span className="label">Price</span><input className="input" inputMode="decimal" value={line.price} onChange={(e) => updateLine(line.product_id, { price: Number(e.target.value) || 0 })} /></label>
-            <label className="block"><span className="label">Discount</span><input className="input" inputMode="decimal" value={line.discount || ''} onChange={(e) => updateLine(line.product_id, { discount: Number(e.target.value) || 0 })} /></label>
+            <label className="block"><span className="label">Qty</span><NumInput showZero className="input" value={line.qty} onValue={(v) => setQty(line.product_id, v)} /></label>
+            <label className="block"><span className="label">Price</span><NumInput showZero className="input" value={line.price} onValue={(v) => updateLine(line.product_id, { price: v })} /></label>
+            <label className="block"><span className="label">Discount</span><NumInput className="input" value={line.discount} onValue={(v) => updateLine(line.product_id, { discount: v })} /></label>
             <button className="btn-secondary col-span-3 text-rose-600" onClick={() => { setQty(line.product_id, 0); setEditing(null); }}>Remove item</button>
           </div>
         )}

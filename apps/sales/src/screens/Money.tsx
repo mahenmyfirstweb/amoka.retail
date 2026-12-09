@@ -8,7 +8,7 @@ import { newClientRef, useStore, type Row } from '../lib/store';
 import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, dateTimeFmt, isoDate, money, qtyFmt, round2 } from '../lib/format';
 import { downloadReceiptPdf, downloadStatementPdf, loadPaymentReceipt, printPaymentReceipt, printStatement, receiptHtml, statementHtml, whatsappReceipt, whatsappStatement, type PaymentReceiptData } from '../lib/printer';
-import { Empty, PrintPreview, ProductImage, Sheet, TopBar, useToast } from '../ui';
+import { Empty, PrintPreview, ProductImage, Sheet, TopBar, useToast, NumInput } from '../ui';
 
 function useCustomer(id: string | undefined) {
   const { customers } = useStore();
@@ -146,7 +146,7 @@ export function Receipt() {
                 {on && (
                   <div className="mt-2 flex items-center gap-2 pl-9">
                     <span className="text-xs text-ink-500">Paying</span>
-                    <input className="input py-2 text-right font-semibold" inputMode="decimal" value={selected[i.id] || ''} onChange={(e) => setSelected({ ...selected, [i.id]: Number(e.target.value) || 0 })} />
+                    <NumInput className="input py-2 text-right font-semibold" value={selected[i.id]} onValue={(v) => setSelected({ ...selected, [i.id]: v })} />
                   </div>
                 )}
               </div>
@@ -316,7 +316,7 @@ export function SalesReturn() {
               </div>
               <div className="flex items-center rounded-full bg-ink-50">
                 <button className="p-2" onClick={() => setQty(l.product_id, l.qty - 1)}><Minus size={15} /></button>
-                <input className="w-10 bg-transparent text-center text-sm font-semibold" inputMode="decimal" value={l.qty} onChange={(e) => setQty(l.product_id, Number(e.target.value) || 0)} />
+                <NumInput showZero className="w-10 bg-transparent text-center text-sm font-semibold" value={l.qty} onValue={(v) => setQty(l.product_id, v)} />
                 <button className="p-2" onClick={() => setQty(l.product_id, l.qty + 1)}><Plus size={15} /></button>
               </div>
               {!invoiceId && <button className="p-1 text-ink-300" onClick={() => setLines(lines.filter((x) => x.product_id !== l.product_id))}><Trash2 size={16} /></button>}

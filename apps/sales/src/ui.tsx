@@ -105,6 +105,28 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
  * Only a real number above 0 changes the cart; leaving the box empty (or 0) puts the old quantity back.
  * The item is removed only with the − button.
  */
+/**
+ * Number box that keeps what is typed ("12.", "0.5") while editing — a plain value={number} drops the dot.
+ * Zero shows as empty (placeholder) unless showZero.
+ */
+export function NumInput({ value, onValue, showZero = false, className = 'input', ...rest }:
+  { value: number; onValue: (v: number) => void; showZero?: boolean; className?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? (value || showZero ? String(value) : '');
+  return (
+    <input {...rest} className={className} inputMode="decimal" value={shown}
+      onFocus={(e) => { setDraft(shown); rest.onFocus?.(e); }}
+      onBlur={(e) => { setDraft(null); rest.onBlur?.(e); }}
+      onChange={(e) => {
+        let t = e.target.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+        const i = t.indexOf('.');
+        if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '');
+        setDraft(t);
+        onValue(Number(t) || 0);
+      }} />
+  );
+}
+
 function QtyInput({ value, onChange, full }: { value: number; onChange: (v: number) => void; full?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
