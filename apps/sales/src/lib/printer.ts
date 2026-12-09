@@ -1,47 +1,70 @@
 /**
- * Thermal receipt printing.
- *  - Bluetooth (BLE) ESC/POS printers through Web Bluetooth (Chrome on Android / desktop).
- *  - Fallback: normal print dialog (Android print service, AirPrint, RawBT, etc.).
+ * Thermal receipt printing — three ways, chosen in More → Printer:
+ *  - 'ble'    Bluetooth Low Energy ESC/POS printers, directly through Web Bluetooth (Chrome on Android).
+ *  - 'rawbt'  Any printer (classic Bluetooth, BLE, USB, Wi-Fi) through the free RawBT app: the app sends the
+ *             ESC/POS bytes to RawBT, which prints at once without a print screen.
+ *  - 'system' The phone's print screen (Android print service, AirPrint, …).
  */
 
-// Common BLE "serial" services used by 58/80mm thermal printers.
+// BLE "serial" services used by 58/80mm thermal printers (Xprinter, Goojprt, MTP, Rongta, Zjiang, PeriPage, …).
 const SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb',
   'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
   '49535343-fe7d-4ae5-8fa9-9fafd205e455',
   '0000ff00-0000-1000-8000-00805f9b34fb',
   '0000ffe0-0000-1000-8000-00805f9b34fb',
+  '0000ffe5-0000-1000-8000-00805f9b34fb',
+  '0000fff0-0000-1000-8000-00805f9b34fb',
+  '0000ae30-0000-1000-8000-00805f9b34fb',
+  '0000ae00-0000-1000-8000-00805f9b34fb',
+  '0000fee7-0000-1000-8000-00805f9b34fb',
+  '0000ff80-0000-1000-8000-00805f9b34fb',
 ];
 
 let device: BluetoothDevice | null = null;
 let characteristic: BluetoothRemoteGATTCharacteristic | null = null;
+let chunkSize = 180;
 
+export type PrintMode = 'ble' | 'rawbt' | 'system';
 export const bluetoothSupported = () => typeof navigator !== 'undefined' && !!navigator.bluetooth;
+export const printMode = (): PrintMode => {
+  const m = localStorage.getItem('amoka.sales.printMode') as PrintMode | null;
+  if (m) return m;
+  return localStorage.getItem('amoka.sales.printerName') ? 'ble' : 'system';
+};
+export const setPrintMode = (m: PrintMode) => localStorage.setItem('amoka.sales.printMode', m);
 export const printerName = () => device?.name ?? localStorage.getItem('amoka.sales.printerName');
 /** 80mm is the default; 58mm can be chosen in More. */
 export const paperWidth = (): Paper => (localStorage.getItem('amoka.sales.paper') === '58' ? 58 : 80);
 export const setPaperWidth = (w: Paper) => localStorage.setItem('amoka.sales.paper', String(w));
 
+/** Any writable channel on the printer (known print services first, then whatever else it offers). */
 async function findWritable(server: BluetoothRemoteGATTServer) {
-  for (const uuid of SERVICES) {
-    try {
-      const svc = await server.getPrimaryService(uuid);
-      for (const ch of await svc.getCharacteristics()) {
-        if (ch.properties.write || ch.properties.writeWithoutResponse) return ch;
-      }
-    } catch {
-      /* service not on this printer */
+  let services: BluetoothRemoteGATTService[] = [];
+  try { services = await server.getPrimaryServices(); } catch { /* some phones only allow one-by-one */ }
+  if (!services.length) {
+    for (const uuid of SERVICES) { try { services.push(await server.getPrimaryService(uuid)); } catch { /* not on this printer */ } }
+  }
+  let withResponse: BluetoothRemoteGATTCharacteristic | null = null;
+  for (const svc of services) {
+    let chars: BluetoothRemoteGATTCharacteristic[] = [];
+    try { chars = await svc.getCharacteristics(); } catch { continue; }
+    for (const ch of chars) {
+      if (ch.properties.writeWithoutResponse) return ch; // fastest
+      if (ch.properties.write && !withResponse) withResponse = ch;
     }
   }
-  throw new Error('This printer does not expose a BLE print service. Use "System print" instead.');
+  if (withResponse) return withResponse;
+  throw new Error('NO_BLE_SERVICE');
 }
 
-/** Forget the paired printer: printing then uses the phone's print screen (e.g. RawBT / Android print). */
+/** Forget the paired printer. */
 export function forgetPrinter() {
   try { device?.gatt?.disconnect(); } catch { /* ignore */ }
   device = null;
   characteristic = null;
   localStorage.removeItem('amoka.sales.printerName');
+  localStorage.removeItem('amoka.sales.printerId');
 }
 
 export async function connectPrinter() {
@@ -50,18 +73,40 @@ export async function connectPrinter() {
   device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
   const server = await device.gatt!.connect();
   characteristic = await findWritable(server);
+  chunkSize = 180;
   localStorage.setItem('amoka.sales.printerName', device.name ?? 'Printer');
+  localStorage.setItem('amoka.sales.printerId', device.id);
+  setPrintMode('ble');
   return device.name ?? 'Printer';
 }
 
 async function ensureConnected() {
   if (characteristic && device?.gatt?.connected) return;
+  // After the app was reopened: find the printer paired before without asking again (where Chrome allows it).
+  if (!device) {
+    const id = localStorage.getItem('amoka.sales.printerId');
+    const bt = navigator.bluetooth as Bluetooth & { getDevices?: () => Promise<BluetoothDevice[]> };
+    if (id && bt.getDevices) { try { device = (await bt.getDevices()).find((d) => d.id === id) ?? null; } catch { /* not allowed */ } }
+  }
   if (device?.gatt) {
-    const server = await device.gatt.connect();
-    characteristic = await findWritable(server);
-    return;
+    try {
+      characteristic = await findWritable(await device.gatt.connect());
+      return;
+    } catch { device = null; }
   }
   await connectPrinter();
+}
+
+async function writeChunk(part: Uint8Array) {
+  if (characteristic!.properties.writeWithoutResponse) await characteristic!.writeValueWithoutResponse(part as BufferSource);
+  else await characteristic!.writeValue(part as BufferSource);
+}
+
+/** RawBT app: prints ESC/POS bytes on any printer it is set up with (opens Play Store if not installed). */
+export function printRawBT(data: Uint8Array) {
+  let bin = '';
+  for (let i = 0; i < data.length; i++) bin += String.fromCharCode(data[i]);
+  location.href = `intent:base64,${btoa(bin)}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
 }
 
 // ---------- printing / PDF / WhatsApp (layouts are shared with the admin portal) ----------
@@ -79,17 +124,24 @@ const logoOf = (s: Row | null) => s?.logo_url || `${location.origin}/logo.png`;
 
 export async function printBluetooth(data: Uint8Array) {
   await ensureConnected();
-  const chunk = 180;
-  for (let i = 0; i < data.length; i += chunk) {
-    const part = data.slice(i, i + chunk);
-    if (characteristic!.properties.writeWithoutResponse) await characteristic!.writeValueWithoutResponse(part);
-    else await characteristic!.writeValue(part);
-    await new Promise((r) => setTimeout(r, 20));
+  for (let i = 0; i < data.length; ) {
+    const part = data.slice(i, i + chunkSize);
+    try {
+      await writeChunk(part);
+    } catch (e) {
+      // Older printers accept only small packets: retry this part with 20-byte chunks.
+      if (chunkSize > 20) { chunkSize = 20; continue; }
+      throw e;
+    }
+    i += part.length;
+    await new Promise((r) => setTimeout(r, chunkSize <= 20 ? 8 : 20));
   }
 }
 
 async function output(lines: PLine[], settings: Row | null) {
-  if (bluetoothSupported() && printerName()) return printBluetooth(toEscPos(lines, paperWidth()));
+  const mode = printMode();
+  if (mode === 'rawbt') return printRawBT(toEscPos(lines, paperWidth()));
+  if (mode === 'ble' && bluetoothSupported() && printerName()) return printBluetooth(toEscPos(lines, paperWidth()));
   printHtml(toHtml(lines, paperWidth(), logoOf(settings)));
 }
 

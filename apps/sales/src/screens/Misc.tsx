@@ -7,7 +7,7 @@ import { forgotPassword } from '../../../../packages/shared/login';
 import { useStore } from '../lib/store';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { dateTimeFmt, longDate, money } from '../lib/format';
-import { bluetoothSupported, connectPrinter, forgetPrinter, paperWidth, printReceipt, printerName, setPaperWidth } from '../lib/printer';
+import { bluetoothSupported, connectPrinter, forgetPrinter, paperWidth, printMode, printReceipt, printerName, setPaperWidth, setPrintMode, type PrintMode } from '../lib/printer';
 import { SunToggle } from '../lib/sun';
 import { LoginScene } from './LoginScene';
 import { Sheet, TopBar, useToast, CompanyPicker } from '../ui';
@@ -88,6 +88,8 @@ export function More() {
   const { profile, signOut, refreshData, syncing, lastSync, pending, syncPending, online, settings } = useStore();
   const toast = useToast();
   const [printer, setPrinter] = useState(printerName());
+  const [mode, setMode] = useState<PrintMode>(printMode());
+  const chooseMode = (m: PrintMode) => { setPrintMode(m); setMode(m); if (m === 'ble' && !printer) pair(); };
   const [paper, setPaper] = useState(paperWidth());
   const [auto, setAuto] = useState(localStorage.getItem('amoka.sales.autoprint') === '1');
 
@@ -98,6 +100,7 @@ export function More() {
   async function pair() {
     try {
       setPrinter(await connectPrinter());
+      setMode('ble');
       toast('ok', 'Printer connected');
     } catch (e) {
       const err = e as Error;
@@ -106,6 +109,7 @@ export function More() {
       else if (err.message === 'BLUETOOTH_OFF') setPrinterHelp('BLUETOOTH_OFF');
       else if (err.message === 'NO_WEB_BLUETOOTH' || err.name === 'NotSupportedError') setPrinterHelp('UNSUPPORTED');
       else if (err.name === 'SecurityError') setPrinterHelp('PERMISSION');
+      else if (err.message === 'NO_BLE_SERVICE' || err.name === 'NetworkError') setPrinterHelp('CLASSIC');
       else setPrinterHelp(err.message);
     }
   }
@@ -113,7 +117,13 @@ export function More() {
     forgetPrinter();
     setPrinter(null);
     setPrinterHelp(null);
-    toast('ok', 'Print will use the phone print screen (choose RawBT / your printer there)');
+    chooseMode('system');
+    toast('ok', 'Print will use the phone print screen');
+  }
+  function useRawBT() {
+    setPrinterHelp(null);
+    chooseMode('rawbt');
+    toast('ok', 'Print will go to the RawBT app');
   }
   async function changePw() {
     if (pw.length < 8) return toast("err", "Password must be at least 8 characters");
@@ -144,7 +154,25 @@ export function More() {
         </div>
 
         <Section title="Bluetooth printer">
-          <Item icon={<Bluetooth size={18} />} label={printer ? `Paired: ${printer}` : 'Pair printer'} sub={bluetoothSupported() ? 'BLE thermal printer (ESC/POS)' : 'Not supported on this browser — system print is used'} onClick={pair} />
+          <div className="px-4 pt-3 text-xs font-semibold uppercase tracking-wider text-ink-400">How to print</div>
+          <div className="space-y-2 px-4 py-3">
+            {([
+              ['ble', 'Bluetooth direct (BLE)', printer ? `Paired: ${printer}` : bluetoothSupported() ? 'Pair a BLE thermal printer' : 'Not available in this browser'],
+              ['rawbt', 'RawBT app — any printer', 'Classic Bluetooth, BLE, USB or Wi-Fi printers (free app)'],
+              ['system', 'Phone print screen', 'Android print / AirPrint'],
+            ] as const).map(([k, l, sub]) => (
+              <button key={k} className={`block w-full rounded-xl px-3 py-2.5 text-left ring-1 ${mode === k ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-ink-800 ring-ink-100'}`} onClick={() => chooseMode(k)}>
+                <div className="text-sm font-semibold">{l}{mode === k ? ' ✓' : ''}</div>
+                <div className={`text-xs ${mode === k ? 'text-gold-200' : 'text-ink-400'}`}>{sub}</div>
+              </button>
+            ))}
+          </div>
+          {mode === 'ble' && <Item icon={<Bluetooth size={18} />} label={printer ? `Paired: ${printer} — pair another` : 'Pair printer'} sub="Printer on, near the phone, not connected to another phone" onClick={pair} />}
+          {mode === 'rawbt' && (
+            <p className="px-4 pb-3 text-xs leading-relaxed text-ink-500">
+              1. Install <b>RawBT</b> from Play Store. 2. Pair the printer in <b>Android Settings → Bluetooth</b>. 3. Open RawBT → Settings → choose the printer and paper width. Then <b>Test print</b> below.
+            </p>
+          )}
           <div className="flex items-center justify-between px-4 py-3 text-sm">
             <span>Paper width</span>
             <div className="flex rounded-lg bg-ink-50 p-0.5 text-xs font-semibold">
@@ -156,7 +184,6 @@ export function More() {
             <input type="checkbox" className="h-5 w-5 accent-ink-900" checked={auto} onChange={(e) => { setAuto(e.target.checked); localStorage.setItem('amoka.sales.autoprint', e.target.checked ? '1' : '0'); }} />
           </label>
           <Item icon={<Printer size={18} />} label="Test print" onClick={test} />
-          <Item icon={<Printer size={18} />} label="Use phone print (no pairing)" sub={printer ? "Forget paired printer and use RawBT / Android print" : "Active — prints via the phone print screen"} onClick={usePhonePrint} />
         </Section>
 
         <Section title="Account">
@@ -179,7 +206,7 @@ export function More() {
           footer={<button className="btn-primary w-full" disabled={pwBusy} onClick={changePw}>{pwBusy ? "Saving…" : "Save new password"}</button>}>
           <input className="input" type="text" autoComplete="new-password" placeholder="New password (at least 8 characters)" value={pw} onChange={(e) => setPw(e.target.value)} />
         </Sheet>
-        <PrinterHelp reason={printerHelp} onClose={() => setPrinterHelp(null)} onRetry={() => { setPrinterHelp(null); pair(); }} onPhonePrint={usePhonePrint} />
+        <PrinterHelp reason={printerHelp} onClose={() => setPrinterHelp(null)} onRetry={() => { setPrinterHelp(null); pair(); }} onPhonePrint={usePhonePrint} onRawBT={useRawBT} />
         <button className="btn-secondary w-full text-rose-600" onClick={() => (pending.length && !confirm(`${pending.length} offline orders are not sent yet. Sign out anyway?`) ? null : signOut())}><LogOut size={17} /> Sign out</button>
       </div>
     </div>
@@ -314,12 +341,13 @@ export function Login() {
 }
 
 /** Shown when pairing fails: what to check, and the phone-print (RawBT) alternative. */
-function PrinterHelp({ reason, onClose, onRetry, onPhonePrint }: { reason: string | null; onClose: () => void; onRetry: () => void; onPhonePrint: () => void }) {
+function PrinterHelp({ reason, onClose, onRetry, onPhonePrint, onRawBT }: { reason: string | null; onClose: () => void; onRetry: () => void; onPhonePrint: () => void; onRawBT: () => void }) {
   if (!reason) return null;
   const title =
     reason === 'BLUETOOTH_OFF' ? 'Bluetooth is off' :
     reason === 'UNSUPPORTED' ? 'Bluetooth printing not available in this browser' :
     reason === 'PERMISSION' ? 'Bluetooth permission needed' :
+    reason === 'CLASSIC' ? 'This printer needs the RawBT app' :
     'Printer not found';
   return (
     <Sheet
@@ -328,8 +356,9 @@ function PrinterHelp({ reason, onClose, onRetry, onPhonePrint }: { reason: strin
       title={title}
       footer={
         <div className="space-y-2">
-          {reason !== 'UNSUPPORTED' && <button className="btn-primary w-full" onClick={onRetry}>Try again</button>}
-          <button className="btn-secondary w-full" onClick={onPhonePrint}>Use phone print instead (RawBT / Android print)</button>
+          <button className="btn-gold w-full" onClick={onRawBT}>Use RawBT app (works with any printer)</button>
+          {reason !== 'UNSUPPORTED' && reason !== 'CLASSIC' && <button className="btn-primary w-full" onClick={onRetry}>Try again</button>}
+          <button className="btn-secondary w-full" onClick={onPhonePrint}>Use phone print screen</button>
         </div>
       }
     >
@@ -349,11 +378,11 @@ function PrinterHelp({ reason, onClose, onRetry, onPhonePrint }: { reason: strin
             </div>
             <div className="rounded-xl bg-gold-50 p-3 ring-1 ring-gold-200">
               <div className="mb-1 font-semibold text-ink-900">Printer never appears in the list?</div>
-              <p>Many thermal printers use <b>classic Bluetooth</b>, which Chrome cannot see. Use phone print instead:</p>
+              <p>Many thermal printers use <b>classic Bluetooth</b>, which Chrome cannot reach. The RawBT app can:</p>
               <ol className="mt-1 list-decimal space-y-1 pl-5">
                 <li>Install the free <b>RawBT</b> app from Play Store.</li>
                 <li>Pair the printer in <b>Android Settings → Bluetooth</b>, then select it in RawBT (80 mm).</li>
-                <li>Tap <b>Use phone print instead</b> below. When you print an invoice, choose <b>RawBT</b> as the printer.</li>
+                <li>Tap <b>Use RawBT app</b> below. Invoices then print straight away.</li>
               </ol>
             </div>
           </>
