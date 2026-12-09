@@ -377,8 +377,20 @@ export function Layout() {
     <aside className="relative flex h-full w-64 flex-col overflow-hidden bg-gradient-to-b from-brand-500 via-brand-600 to-grape-500 text-white">
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-gold-400/10 blur-3xl" />
       <div className="relative flex flex-col items-center px-5 pb-4 pt-6">
-        <BrandLogo className="h-16" light />
-        <div className="mt-2 text-[10px] font-medium uppercase tracking-[0.35em] text-gold-300/80">ERP · POS</div>
+        {region === 'IN' ? (
+          <>
+            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-lg ring-4 ring-white/20">
+              <img src="/logos/star-lucents.png" alt="Star Lucents" className="h-14 w-auto object-contain" />
+            </div>
+            <div className="mt-2 text-center text-base font-extrabold tracking-wide text-white">STAR LUCENTS</div>
+            <div className="text-[10px] font-medium uppercase tracking-[0.35em] text-gold-300/80">India · Export</div>
+          </>
+        ) : (
+          <>
+            <BrandLogo className="h-16" light />
+            <div className="mt-2 text-[10px] font-medium uppercase tracking-[0.35em] text-gold-300/80">ERP · POS</div>
+          </>
+        )}
         <GoldRule className="mt-4 w-full" />
       </div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
