@@ -354,7 +354,12 @@ export function Layout() {
   const loc = useLocation();
   // India / Singapore: which sides does this user have menus for?
   const visible = (g: Group, i: Item) => menuVisible(profile?.role ?? '', can, g, i, menuHidden);
-  const has = (r: Region) => MENU.some((g) => g.items.some((i) => visible(g, i) && itemRegion(g, i) === r));
+  // Singapore: Amoka / Star Lucents Pte Ltd — the working location decides the company
+  const { company: sgCompany, companies: allCompanies, locations: compLocations } = useActiveCompany();
+  // Sides the user's locations allow (locations are filtered by the database: only the ones this user may access).
+  // Only Madurai ticked -> India side only; only Singapore warehouses -> Singapore side only.
+  const sideOk = (r: Region) => !compLocations.length || compLocations.some((l) => (l.country ?? 'SG') === r);
+  const has = (r: Region) => sideOk(r) && MENU.some((g) => g.items.some((i) => visible(g, i) && itemRegion(g, i) === r));
   const regions = (['SG', 'IN'] as Region[]).filter(has);
   const [regionState, setRegionState] = useState<Region>(readRegion);
   const region: Region = regions.includes(regionState) ? regionState : regions[0] ?? 'SG';
@@ -368,10 +373,13 @@ export function Layout() {
   const inHome = can('india_stock') || can('india_packing') || can('export_invoice') ? '/india/home' : can('india_accounts') ? '/gst' : '/india/home';
   const homeOf = (r: Region) => (r === 'IN' && !exporter ? inHome : '/');
   const switchTo = (r: Region) => { setRegion(r); nav(homeOf(r)); };
-  // Singapore: Amoka / Star Lucents Pte Ltd — the working location decides the company
-  const { company: sgCompany, companies: allCompanies, locations: compLocations } = useActiveCompany();
-  // Only the companies whose warehouse this user may access (locations are filtered by the database)
-  const companies = allCompanies.filter((c) => compLocations.some((l) => l.company_id === c.id));
+  // Only the companies whose Singapore warehouse this user may access
+  const companies = allCompanies.filter((c) => compLocations.some((l) => l.company_id === c.id && (l.country ?? 'SG') === 'SG'));
+  // India side only: never land on the Singapore dashboard
+  useEffect(() => {
+    if (regions.length && !regions.includes('SG') && loc.pathname === '/' && !exporter) nav(inHome, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [regions.join(), loc.pathname]);
   // Working location no longer allowed for this user: move to an allowed one
   useEffect(() => {
     if (!compLocations.length || compLocations.some((l) => l.id === locationId)) return;

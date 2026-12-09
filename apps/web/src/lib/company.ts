@@ -18,7 +18,7 @@ export function useLocationsWithCompany() {
   return useQuery<Row[]>({
     queryKey: ['locations-company'],
     staleTime: 60_000,
-    queryFn: async () => ((await supabase.from('locations').select('id, code, name, company_id, is_active').eq('is_active', true).order('name')).data ?? []) as Row[],
+    queryFn: async () => ((await supabase.from('locations').select('*').eq('is_active', true).order('name')).data ?? []) as Row[],
   });
 }
 /** Active Singapore company = owner of the working location (falls back to the default company). */
