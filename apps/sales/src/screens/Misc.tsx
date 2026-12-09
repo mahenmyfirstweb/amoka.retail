@@ -46,7 +46,7 @@ export function Home() {
         <div className="mt-5 grid grid-cols-2 gap-3">
           {team && <div className="col-span-2 -mb-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">All salesmen · today</div>}
           <Stat label="Today's sales" value={money(stats?.sales ?? 0)} onClick={() => nav('/orders?day=today')} />
-          <Stat label="Collected today" value={money(stats?.collected ?? 0)} onClick={() => nav('/receipts')} />
+          <Stat label="Collected today" value={money(stats?.collected ?? 0)} onClick={() => nav('/receipts?day=today')} />
           <Stat label="Orders" value={String(stats?.orders ?? 0)} onClick={() => nav('/orders?type=ORDER&day=today')} />
           <Stat label="Invoices" value={String(stats?.invoices ?? 0)} onClick={() => nav('/orders?type=INVOICE&day=today')} />
         </div>

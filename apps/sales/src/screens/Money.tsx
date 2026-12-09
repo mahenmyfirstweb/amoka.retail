@@ -477,6 +477,9 @@ export function ReceiptsList() {
   const toast = useToast();
   const { online, settings, profile , settingsFor, permissions }= useStore();
   const team = permissions.has('sales_team');
+  // ?day=today (from "Collected today" on the home screen): only today's receipts
+  const [sp] = useSearchParams();
+  const [todayOnly, setTodayOnly] = useState(sp.get('day') === 'today');
   const [menu, setMenu] = useState<number | null>(null);
   const [previewData, setPreviewData] = useState<PaymentReceiptData | null>(null);
   async function act(id: number, action: 'print' | 'pdf' | 'whatsapp') {
@@ -490,18 +493,26 @@ export function ReceiptsList() {
     } catch (e) { toast('err', (e as Error).message); }
   }
   const { data = [] } = useQuery({
-    queryKey: ['my-receipts', profile?.id, team],
+    queryKey: ['my-receipts', profile?.id, team, todayOnly],
     enabled: online && !!profile?.id,
     queryFn: async () => {
       let q = supabase.from('receipts').select('id, receipt_no, receipt_date, amount, status, customer:customers(id, name), paymode:paymodes(name), user:profiles(full_name)').order('id', { ascending: false }).limit(team ? 300 : 100);
       if (!team) q = q.eq('user_id', profile!.id);
+      if (todayOnly) {
+        const start = new Date(); start.setHours(0, 0, 0, 0);
+        q = q.gte('receipt_date', start.toISOString()).eq('status', 'ACTIVE');
+      }
       return (await q).data ?? [];
     },
   });
   return (
     <div>
       <TopBar title={team ? 'All receipts' : 'My receipts'} back right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => nav('/pick/collect')}><Plus size={22} /></button>} />
-      {!data.length ? <Empty icon={<HandCoins size={44} />} title="No receipts yet" /> : (
+      <div className="flex items-center gap-2 px-3 pt-3">
+        <button className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${todayOnly ? 'bg-gold-400 text-ink-950' : 'bg-white text-ink-600 ring-1 ring-ink-100'}`} onClick={() => setTodayOnly(!todayOnly)}>Today{todayOnly ? ' ✕' : ''}</button>
+        {todayOnly && <div className="ml-auto text-right text-xs text-ink-500">{data.length} receipts · <b className="text-sm text-ink-900">{money(data.reduce((n: number, r: Row) => n + Number(r.amount), 0))}</b></div>}
+      </div>
+      {!data.length ? <Empty icon={<HandCoins size={44} />} title={todayOnly ? 'Nothing collected today' : 'No receipts yet'} /> : (
         <div className="divide-y divide-ink-100 bg-white">
           {data.map((r: Row) => (
             <div key={r.id} className="flex items-center gap-3 px-4 py-3">
