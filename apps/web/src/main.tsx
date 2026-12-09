@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from './lib/auth';
 import { Loading, ToastProvider } from './components/ui';
 import { Layout } from './components/Layout';
 import Login from './pages/Login';
+import RolesAccess from './pages/RolesAccess';
 import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import MasterPage from './pages/MasterPage';
@@ -185,7 +186,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="settings" element={<Settings />} />
                   <Route path="account" element={<Account />} />
                   <Route path="users" element={<Users />} />
-                  <Route path="roles" element={<Roles />} />
+                  <Route path="roles" element={<RolesAccess />} />
 
                   <Route path="products" element={<Products />} />
                   <Route path="products/bulk" element={<ProductBulk />} />

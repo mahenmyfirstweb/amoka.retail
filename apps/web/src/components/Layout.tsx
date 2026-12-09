@@ -36,13 +36,13 @@ import { useActiveCompany } from '../lib/company';
 const IS_TEST_SITE = /supabase\.co/.test((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '');
 
 export type Region = 'IN' | 'SG';
-interface Item {
+export interface Item {
   to: string;
   label: string;
   need?: string;
   region?: Region | 'ALL';   // overrides the group's region
 }
-interface Group {
+export interface Group {
   label: string;
   icon: ReactNode;
   items: Item[];
@@ -53,7 +53,12 @@ interface Group {
 const IN_PATHS = ['/india', '/shipping-instructions', '/gst', '/export-invoices', '/eway-invoices', '/settings/ewaybill', '/m/india_'];
 /** Which side a page belongs to (null = both). */
 export const regionOfPath = (p: string): Region | null => (IN_PATHS.some((x) => p.startsWith(x)) ? 'IN' : p === '/' || p.startsWith('/intake') || p.startsWith('/users') || p.startsWith('/roles') || p.startsWith('/account') ? null : 'SG');
-const itemRegion = (g: Group, i: Item) => i.region ?? g.region;
+export const itemRegion = (g: Group, i: Item) => i.region ?? g.region;
+/** India-side roles: they see only the menus they are explicitly given. */
+export const INDIA_ROLES = ['EXPORTER', 'FINANCE', 'OPERATIONS'];
+/** Does this role see this menu item? (the same rule the sidebar uses) */
+export const menuVisible = (role: string, can: (area: string) => boolean, g: Group, i: Item) =>
+  (!g.need || can(g.need)) && (i.need ? can(i.need) : !INDIA_ROLES.includes(role));
 const REGION_KEY = 'amoka.region';
 const readRegion = (): Region => { try { return localStorage.getItem(REGION_KEY) === 'IN' ? 'IN' : 'SG'; } catch { return 'SG'; } };
 
@@ -263,7 +268,7 @@ export const MENU: Group[] = [
     need: 'users',
     items: [
       { to: '/users', label: 'User Master' },
-      { to: '/roles', label: 'User Roles & Permissions' },
+      { to: '/roles', label: 'Roles & Menu Access' },
     ],
   },
   {
@@ -344,11 +349,11 @@ function NavGroup({ g, onNavigate, region }: { g: Group; onNavigate: () => void;
 
 export function Layout() {
   const { profile, can, signOut, locationId, setLocationId } = useAuth();
-  const exporter = ['EXPORTER', 'FINANCE', 'OPERATIONS'].includes(profile?.role ?? '');
+  const exporter = INDIA_ROLES.includes(profile?.role ?? '');
   const nav = useNavigate();
   const loc = useLocation();
   // India / Singapore: which sides does this user have menus for?
-  const visible = (g: Group, i: Item) => (!g.need || can(g.need)) && (i.need ? can(i.need) : !exporter);
+  const visible = (g: Group, i: Item) => menuVisible(profile?.role ?? '', can, g, i);
   const has = (r: Region) => MENU.some((g) => g.items.some((i) => visible(g, i) && itemRegion(g, i) === r));
   const regions = (['SG', 'IN'] as Region[]).filter(has);
   const [regionState, setRegionState] = useState<Region>(readRegion);
