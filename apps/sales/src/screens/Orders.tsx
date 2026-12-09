@@ -240,15 +240,18 @@ export function OrderView() {
   useEffect(() => { if (receiptData) preparePdf(invoicePdf(receiptData)); }, [receiptData]);
 
   // First print of a just-made invoice: 1 copy (loading the goods). Any later print: customer + company copy.
-  const [firstPrintDone, setFirstPrintDone] = useState(false);
-  const copies = receiptData ? printCopies(receiptData, !!sp.get('new') && !firstPrintDone) : [undefined];
-  async function print() {
-    try { await printReceipt(receiptData!, copies); setFirstPrintDone(true); } catch (e) { toast('err', (e as Error).message); }
+  // Invoices: the Print button asks — Draft (1 copy, not final) or Print ×2 (customer + company copy).
+  const [printKind, setPrintKind] = useState<'draft' | 'final'>('final');
+  const [printChoice, setPrintChoice] = useState(false);
+  const copies = receiptData ? printCopies(receiptData, printKind) : [undefined];
+  function openPrint(kind: 'draft' | 'final') { setPrintKind(kind); setPrintChoice(false); setPreview(true); }
+  async function print(kind = printKind) {
+    try { await printReceipt(receiptData!, receiptData ? printCopies(receiptData, kind) : [undefined]); } catch (e) { toast('err', (e as Error).message); }
   }
 
   // Auto-print right after a new invoice is created if a printer is paired.
   useEffect(() => {
-    if (sp.get('new') && d?.type === 'INVOICE' && localStorage.getItem('amoka.sales.autoprint') === '1') print();
+    if (sp.get('new') && d?.type === 'INVOICE' && localStorage.getItem('amoka.sales.autoprint') === '1') print('draft');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d?.id]);
 
@@ -330,7 +333,7 @@ export function OrderView() {
 
         <div className="grid grid-cols-2 gap-2">
           <div className="col-span-2 grid grid-cols-3 gap-2">
-            <button className="btn-primary" onClick={() => setPreview(true)}><Printer size={17} /> {copies.length > 1 ? 'Print ×2' : 'Print'}</button>
+            <button className="btn-primary" onClick={() => (d.type === 'INVOICE' ? setPrintChoice(true) : openPrint('final'))}><Printer size={17} /> Print</button>
             <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> PDF</button>
             <button className="btn-secondary !text-emerald-700" disabled={busy} onClick={share}><MessageCircle size={17} /> WhatsApp</button>
           </div>
@@ -348,12 +351,24 @@ export function OrderView() {
           )}
         </div>
       </div>
+      <Sheet open={printChoice} onClose={() => setPrintChoice(false)} title={`Print ${d.doc_no}`}>
+        <div className="space-y-3">
+          <button className="block w-full rounded-2xl bg-amber-50 p-4 text-left ring-1 ring-amber-200 active:bg-amber-100" onClick={() => openPrint('draft')}>
+            <div className="font-semibold text-amber-900">Draft — not final (1 copy)</div>
+            <div className="text-xs text-amber-800">For loading the goods. Marked DRAFT - NOT FINAL.</div>
+          </button>
+          <button className="block w-full rounded-2xl bg-brand-700 p-4 text-left text-white active:opacity-90" onClick={() => openPrint('final')}>
+            <div className="font-semibold">Print ×2</div>
+            <div className="text-xs text-gold-200">CUSTOMER COPY + {receiptData ? (printCopies(receiptData, 'final')[1] ?? '') : 'company copy'}</div>
+          </button>
+        </div>
+      </Sheet>
       <CreditBlockSheet message={creditBlock} customerId={d.customer?.id} onClose={() => setCreditBlock(null)} />
       <PrintPreview
         html={preview && receiptData ? invoiceHtml(receiptData, copies) : null}
         title={`${LABEL[d.type] ?? 'Document'} ${d.doc_no}`}
         onClose={() => setPreview(false)}
-        onPrint={print}
+        onPrint={() => print()}
         onPdf={pdf}
         onWhatsapp={share}
       />

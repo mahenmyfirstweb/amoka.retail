@@ -190,11 +190,11 @@ async function output(lines: PLine[] | PLine[][], settings: Row | null) {
 }
 
 /**
- * Copies for an invoice print: the first print right after the invoice is made is 1 copy (for loading
- * the goods); later prints (after any change) are 2 copies — CUSTOMER COPY and the company's copy.
+ * Copies for an invoice print. 'draft': 1 copy marked DRAFT - NOT FINAL (to load the goods; the invoice
+ * may still change). 'final': 2 copies — CUSTOMER COPY and the company's copy (e.g. AMOKA COPY).
  */
-export const printCopies = (d: InvoiceData, first: boolean): (string | undefined)[] =>
-  d.doc.type !== 'INVOICE' ? [undefined] : first ? ['LOADING COPY'] : invoiceCopies(d.settings);
+export const printCopies = (d: InvoiceData, kind: 'draft' | 'final'): (string | undefined)[] =>
+  d.doc.type !== 'INVOICE' ? [undefined] : kind === 'draft' ? ['DRAFT - NOT FINAL'] : invoiceCopies(d.settings);
 
 export const printReceipt = (d: InvoiceData, copies: (string | undefined)[] = [undefined]) =>
   output(copies.map((copy) => invoiceLayout({ ...d, copy }, paperWidth())), d.settings);
