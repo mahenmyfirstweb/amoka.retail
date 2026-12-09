@@ -7307,3 +7307,8 @@ revoke execute on function trg_loa_letter() from public, anon, authenticated;
 insert into doc_sequences (key, prefix)
 select c.code || ':INVOICE', 'GRSTINV' from companies c where c.code = 'SLPTE'
 on conflict (key) do update set prefix = 'GRSTINV';
+
+-- 54: Clear warehouse names
+update locations set name = 'Madurai Warehouse'         where code = 'WH';
+update locations set name = 'SG AMOKA WAREHOUSE'        where code = 'MAIN';
+update locations set name = 'SG STAR LUCENTS WAREHOUSE' where code = 'SLWH';
