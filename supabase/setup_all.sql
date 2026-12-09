@@ -7377,3 +7377,7 @@ drop policy if exists "read_active" on sales_docs;
 create policy "read_active" on sales_docs for select to authenticated using (is_active_user());
 drop policy if exists "read_active" on receipts;
 create policy "read_active" on receipts for select to authenticated using (is_active_user());
+
+-- 60: Sales app "see all salesmen": home figures, All orders / receipts and the salesman report.
+insert into role_permissions (area, role) values ('sales_team', 'ADMIN'), ('sales_team', 'MANAGER')
+on conflict do nothing;

@@ -13,18 +13,19 @@ import { LoginScene } from './LoginScene';
 import { Sheet, TopBar, useToast, CompanyPicker } from '../ui';
 
 export function Home() {
-  const { profile, customer, pending, online, products, customers, lastSync, settings } = useStore();
+  const { profile, customer, pending, online, products, customers, lastSync, settings, permissions } = useStore();
+  const team = permissions.has('sales_team'); // admin / manager: figures of all salesmen
   const nav = useNavigate();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const { data: stats } = useQuery({
-    queryKey: ['my-today'],
+    queryKey: ['my-today', team],
     enabled: online && !!profile,
     queryFn: async () => {
-      const [docs, rec] = await Promise.all([
-        supabase.from('sales_docs').select('type, total').eq('user_id', profile!.id).neq('status', 'VOID').gte('doc_date', today.toISOString()),
-        supabase.from('receipts').select('amount').eq('user_id', profile!.id).eq('status', 'ACTIVE').gte('receipt_date', today.toISOString()),
-      ]);
+      let dq = supabase.from('sales_docs').select('type, total').neq('status', 'VOID').gte('doc_date', today.toISOString());
+      let rq = supabase.from('receipts').select('amount').eq('status', 'ACTIVE').gte('receipt_date', today.toISOString());
+      if (!team) { dq = dq.eq('user_id', profile!.id); rq = rq.eq('user_id', profile!.id); }
+      const [docs, rec] = await Promise.all([dq, rq]);
       const d = docs.data ?? [];
       return {
         orders: d.filter((x) => x.type === 'ORDER').length,
@@ -43,6 +44,7 @@ export function Home() {
         <h1 className="mt-2 font-display text-3xl">Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'},<br />{profile?.full_name?.split(' ')[0]}</h1>
         <div className="mt-3"><CompanyPicker dark /></div>
         <div className="mt-5 grid grid-cols-2 gap-3">
+          {team && <div className="col-span-2 -mb-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">All salesmen · today</div>}
           <Stat label="Today's sales" value={money(stats?.sales ?? 0)} onClick={() => nav('/orders?day=today')} />
           <Stat label="Collected today" value={money(stats?.collected ?? 0)} onClick={() => nav('/receipts')} />
           <Stat label="Orders" value={String(stats?.orders ?? 0)} onClick={() => nav('/orders?type=ORDER&day=today')} />
@@ -52,13 +54,13 @@ export function Home() {
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
         <div className="grid auto-rows-fr grid-cols-2 gap-3 p-4">
           <Tile icon={<LayoutGrid size={22} />} title="Product Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />
-          <Tile icon={<ClipboardList size={22} />} title="My orders" sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
+          <Tile icon={<ClipboardList size={22} />} title={team ? 'All orders' : 'My orders'} sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
           <Tile icon={<CalendarDays size={22} />} title="Today orders" sub="All salesmen · by date" onClick={() => nav('/orders?scope=day')} />
           <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />
           <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />
           <Tile icon={<Undo2 size={22} />} title="Sales return" sub="Expired / damaged goods" onClick={() => nav('/pick/return')} />
           <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />
-          <Tile icon={<HandCoins size={22} />} title="My receipts" sub="Payments collected" onClick={() => nav('/receipts')} />
+          <Tile icon={<HandCoins size={22} />} title={team ? 'All receipts' : 'My receipts'} sub="Payments collected" onClick={() => nav('/receipts')} />
           <Tile icon={<ClipboardList size={22} />} title="Returns list" sub="Credit notes" onClick={() => nav('/orders')} />
           <Tile icon={<Receipt size={22} />} title="My expenses" sub="Claim with receipt photo" onClick={() => nav('/expenses')} />
           <Tile icon={<FuelIcon size={22} />} title="Diesel top-up" sub="Litres, time & proof" onClick={() => nav('/fuel')} />

@@ -475,7 +475,8 @@ export function PickShop() {
 export function ReceiptsList() {
   const nav = useNavigate();
   const toast = useToast();
-  const { online, settings, profile , settingsFor }= useStore();
+  const { online, settings, profile , settingsFor, permissions }= useStore();
+  const team = permissions.has('sales_team');
   const [menu, setMenu] = useState<number | null>(null);
   const [previewData, setPreviewData] = useState<PaymentReceiptData | null>(null);
   async function act(id: number, action: 'print' | 'pdf' | 'whatsapp') {
@@ -489,13 +490,17 @@ export function ReceiptsList() {
     } catch (e) { toast('err', (e as Error).message); }
   }
   const { data = [] } = useQuery({
-    queryKey: ['my-receipts', profile?.id],
+    queryKey: ['my-receipts', profile?.id, team],
     enabled: online && !!profile?.id,
-    queryFn: async () => (await supabase.from('receipts').select('id, receipt_no, receipt_date, amount, status, customer:customers(id, name), paymode:paymodes(name)').eq('user_id', profile!.id).order('id', { ascending: false }).limit(100)).data ?? [],
+    queryFn: async () => {
+      let q = supabase.from('receipts').select('id, receipt_no, receipt_date, amount, status, customer:customers(id, name), paymode:paymodes(name), user:profiles(full_name)').order('id', { ascending: false }).limit(team ? 300 : 100);
+      if (!team) q = q.eq('user_id', profile!.id);
+      return (await q).data ?? [];
+    },
   });
   return (
     <div>
-      <TopBar title="My receipts" back right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => nav('/pick/collect')}><Plus size={22} /></button>} />
+      <TopBar title={team ? 'All receipts' : 'My receipts'} back right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => nav('/pick/collect')}><Plus size={22} /></button>} />
       {!data.length ? <Empty icon={<HandCoins size={44} />} title="No receipts yet" /> : (
         <div className="divide-y divide-ink-100 bg-white">
           {data.map((r: Row) => (
@@ -503,6 +508,7 @@ export function ReceiptsList() {
               <button className="min-w-0 flex-1 text-left" onClick={() => r.customer && nav(`/statement/${r.customer.id}`)}>
                 <div className="truncate font-semibold">{r.customer?.name ?? 'Walk-in'}</div>
                 <div className="text-xs text-ink-400">{r.receipt_no} · {dateTimeFmt(r.receipt_date)} · {r.paymode?.name}</div>
+                {team && <div className="text-xs font-medium text-brand-700">by {r.user?.full_name ?? '—'}</div>}
               </button>
               <div className="text-right"><div className="font-semibold tabular-nums">{money(r.amount)}</div>{r.status === 'VOID' && <div className="text-[10px] font-semibold text-rose-600">VOID</div>}</div>
               {r.status !== 'VOID' && <button className="rounded-full bg-brand-700 p-2 text-gold-300" title="Print / PDF / WhatsApp" onClick={() => setMenu(r.id)}><Printer size={16} /></button>}

@@ -23,18 +23,19 @@ function statusOf(d: Row) {
 }
 
 export default function Orders() {
-  const { pending, syncPending, online, profile } = useStore();
+  const { pending, syncPending, online, profile, permissions } = useStore();
+  const team = permissions.has('sales_team'); // admin / manager: every salesman's documents + report
   const nav = useNavigate();
   // ?type=INVOICE&day=today (from the home screen figures)
   const [sp] = useSearchParams();
   const [type, setType] = useState(sp.get('type') ?? '');
   const [todayOnly, setTodayOnly] = useState(sp.get('day') === 'today');
   // "My orders" = this salesman's documents; "Day orders" = every salesman's documents of one date
-  const [scope, setScope] = useState<'mine' | 'day'>(sp.get('scope') === 'day' ? 'day' : 'mine');
+  const [scope, setScope] = useState<'mine' | 'day' | 'report'>(sp.get('scope') === 'day' ? 'day' : sp.get('scope') === 'report' ? 'report' : 'mine');
   const [day, setDay] = useState(() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; });
   const { data = [], isLoading, refetch, isFetching } = useQuery({
     queryKey: ['my-docs', scope, type, todayOnly, day, profile?.id],
-    enabled: online && !!profile?.id,
+    enabled: online && !!profile?.id && scope !== 'report',
     queryFn: async () => {
       let q = supabase.from('sales_docs').select('id, doc_no, type, status, doc_date, total, paid, credited, customer:customers(name), user:profiles(full_name)').order('id', { ascending: false }).limit(scope === 'day' ? 500 : 150);
       if (type) q = q.eq('type', type);
@@ -42,7 +43,7 @@ export default function Orders() {
         const start = new Date(`${day}T00:00:00`); const end = new Date(start); end.setDate(end.getDate() + 1);
         q = q.gte('doc_date', start.toISOString()).lt('doc_date', end.toISOString()).neq('status', 'VOID');
       } else {
-        q = q.eq('user_id', profile!.id);
+        if (!team) q = q.eq('user_id', profile!.id);
         if (todayOnly) {
           const start = new Date(); start.setHours(0, 0, 0, 0);
           q = q.gte('doc_date', start.toISOString()).neq('status', 'VOID');
@@ -54,12 +55,13 @@ export default function Orders() {
 
   return (
     <div>
-      <TopBar title={scope === 'day' ? 'Day orders · all salesmen' : 'My orders'} back="/" right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => refetch()}><RefreshCw size={19} className={isFetching ? 'animate-spin' : ''} /></button>} />
-      <div className="mx-3 mt-3 grid grid-cols-2 rounded-2xl bg-white p-1 ring-1 ring-ink-100">
-        {([['mine', 'My orders'], ['day', 'Day orders (all)']] as const).map(([k, l]) => (
+      <TopBar title={scope === 'day' ? 'Day orders · all salesmen' : scope === 'report' ? 'Salesman report' : team ? 'All orders' : 'My orders'} back="/" right={<button className="rounded-full p-2 active:bg-white/10" onClick={() => refetch()}><RefreshCw size={19} className={isFetching ? 'animate-spin' : ''} /></button>} />
+      <div className={`mx-3 mt-3 grid ${team ? 'grid-cols-3' : 'grid-cols-2'} rounded-2xl bg-white p-1 ring-1 ring-ink-100`}>
+        {(team ? [['mine', 'All orders'], ['day', 'By date'], ['report', 'Report']] as const : [['mine', 'My orders'], ['day', 'Day orders (all)']] as const).map(([k, l]) => (
           <button key={k} className={`rounded-xl py-2 text-sm font-semibold ${scope === k ? 'bg-brand-700 text-white shadow' : 'text-ink-600'}`} onClick={() => setScope(k)}>{l}</button>
         ))}
       </div>
+      {scope === 'report' ? <SalesmanReport /> : <>
       {scope === 'day' && (
         <div className="mx-3 mt-2 flex items-center gap-2">
           <input type="date" className="input flex-1" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
@@ -101,7 +103,7 @@ export default function Orders() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold text-ink-900">{d.customer?.name ?? 'Walk-in'}</div>
                     <div className="text-xs text-ink-400">{d.doc_no} · {LABEL[d.type]} · {dateFmt(d.doc_date)}</div>
-                    {scope === 'day' && <div className="text-xs font-medium text-brand-700">by {d.user?.full_name ?? '—'}</div>}
+                    {(scope === 'day' || team) && <div className="text-xs font-medium text-brand-700">by {d.user?.full_name ?? '—'}</div>}
                   </div>
                   <div className="text-right">
                     <div className="font-semibold tabular-nums">{price(d.total)}</div>
@@ -112,6 +114,78 @@ export default function Orders() {
             })}
           </div>
         )}
+      </>}
+    </div>
+  );
+}
+
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Admin / manager: orders, invoices and returns per salesman for a date range. */
+function SalesmanReport() {
+  const { online } = useStore();
+  const [from, setFrom] = useState(() => { const d = new Date(); d.setDate(1); return iso(d); });
+  const [to, setTo] = useState(() => iso(new Date()));
+  const { data, isLoading } = useQuery({
+    queryKey: ['salesman-report', from, to],
+    enabled: online && !!from && !!to,
+    queryFn: async () => {
+      const start = new Date(`${from}T00:00:00`); const end = new Date(`${to}T00:00:00`); end.setDate(end.getDate() + 1);
+      const rows: Row[] = [];
+      for (let page = 0; page < 20; page++) {
+        const { data, error } = await supabase.from('sales_docs').select('type, total, user_id, user:profiles(full_name)')
+          .neq('status', 'VOID').in('type', ['ORDER', 'INVOICE', 'RETURN'])
+          .gte('doc_date', start.toISOString()).lt('doc_date', end.toISOString())
+          .order('id').range(page * 1000, page * 1000 + 999);
+        if (error) throw new Error(error.message);
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      type Agg = { name: string; ORDER: [number, number]; INVOICE: [number, number]; RETURN: [number, number] };
+      const by = new Map<string, Agg>();
+      for (const r of rows) {
+        const k = r.user_id ?? '-';
+        const a = by.get(k) ?? { name: (r.user as Row | null)?.full_name ?? '—', ORDER: [0, 0], INVOICE: [0, 0], RETURN: [0, 0] };
+        const t = a[r.type as 'ORDER' | 'INVOICE' | 'RETURN'];
+        t[0] += 1; t[1] += Number(r.total);
+        by.set(k, a);
+      }
+      return [...by.values()].sort((a, b) => (b.INVOICE[1] + b.ORDER[1]) - (a.INVOICE[1] + a.ORDER[1]));
+    },
+  });
+  const sum = (k: 'ORDER' | 'INVOICE' | 'RETURN', i: 0 | 1) => (data ?? []).reduce((n, a) => n + a[k][i], 0);
+  const presets: [string, () => [string, string]][] = [
+    ['Today', () => [iso(new Date()), iso(new Date())]],
+    ['This month', () => { const d = new Date(); d.setDate(1); return [iso(d), iso(new Date())]; }],
+    ['Last month', () => { const d = new Date(); d.setDate(0); const s = new Date(d); s.setDate(1); return [iso(s), iso(d)]; }],
+  ];
+  const Cell = ({ c, a }: { c: number; a: number }) => <td className="px-2 py-2 text-right tabular-nums"><div className="font-semibold">{c}</div><div className="text-[11px] text-ink-500">{price(a)}</div></td>;
+  return (
+    <div className="p-3">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs font-medium text-ink-500">From<input type="date" className="input mt-1" value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label>
+        <label className="text-xs font-medium text-ink-500">To<input type="date" className="input mt-1" value={to} onChange={(e) => e.target.value && setTo(e.target.value)} /></label>
+      </div>
+      <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+        {presets.map(([l, f]) => <button key={l} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-ink-600 ring-1 ring-ink-100" onClick={() => { const [a, b] = f(); setFrom(a); setTo(b); }}>{l}</button>)}
+      </div>
+      {!online ? <Empty icon={<ClipboardList size={44} />} title="Offline">The report needs internet.</Empty>
+        : isLoading ? <div className="p-6 text-center text-sm text-ink-400">Loading…</div>
+        : !data?.length ? <Empty icon={<ClipboardList size={44} />} title="Nothing in these dates" />
+        : (
+          <div className="mt-3 overflow-x-auto rounded-2xl bg-white ring-1 ring-ink-100">
+            <table className="w-full text-sm">
+              <thead><tr className="bg-brand-50 text-xs text-brand-900"><th className="px-3 py-2 text-left">Salesman</th><th className="px-2 py-2 text-right">Orders</th><th className="px-2 py-2 text-right">Invoices</th><th className="px-2 py-2 text-right">Returns</th></tr></thead>
+              <tbody className="divide-y divide-ink-100">
+                {data.map((a) => (
+                  <tr key={a.name}><td className="px-3 py-2 font-medium text-ink-900">{a.name}</td><Cell c={a.ORDER[0]} a={a.ORDER[1]} /><Cell c={a.INVOICE[0]} a={a.INVOICE[1]} /><Cell c={a.RETURN[0]} a={a.RETURN[1]} /></tr>
+                ))}
+                <tr className="bg-ink-50 font-semibold"><td className="px-3 py-2">Total</td><Cell c={sum('ORDER', 0)} a={sum('ORDER', 1)} /><Cell c={sum('INVOICE', 0)} a={sum('INVOICE', 1)} /><Cell c={sum('RETURN', 0)} a={sum('RETURN', 1)} /></tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+      <p className="mt-2 px-1 text-[11px] text-ink-400">Count and amount per salesman (void documents not counted). Orders converted to invoices count in both columns.</p>
     </div>
   );
 }
