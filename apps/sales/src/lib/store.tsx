@@ -204,7 +204,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return r.error && /created_by/.test(r.error.message) ? q(cols) : r;
         })(),
         supabase.from('paymodes').select('*').eq('is_active', true).order('sort_order'),
-        supabase.from('companies').select('*').eq('is_active', true).order('id'),
+        (async () => {
+          // Only companies whose warehouse this user may access (locations are filtered by the database)
+          const [c, l] = await Promise.all([
+            supabase.from('companies').select('*').eq('is_active', true).order('id'),
+            supabase.from('locations').select('id'),
+          ]);
+          if (c.error || l.error) return c;
+          const ok = new Set((l.data ?? []).map((x) => x.id));
+          return { ...c, data: (c.data ?? []).filter((x) => !x.default_location_id || ok.has(x.default_location_id)) };
+        })(),
       ]);
       const err = s.error ?? prod.error ?? cats.error ?? cust.error ?? pm.error;
       if (err) throw err;

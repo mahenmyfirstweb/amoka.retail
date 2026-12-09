@@ -369,7 +369,16 @@ export function Layout() {
   const homeOf = (r: Region) => (r === 'IN' && !exporter ? inHome : '/');
   const switchTo = (r: Region) => { setRegion(r); nav(homeOf(r)); };
   // Singapore: Amoka / Star Lucents Pte Ltd — the working location decides the company
-  const { company: sgCompany, companies, locations: compLocations } = useActiveCompany();
+  const { company: sgCompany, companies: allCompanies, locations: compLocations } = useActiveCompany();
+  // Only the companies whose warehouse this user may access (locations are filtered by the database)
+  const companies = allCompanies.filter((c) => compLocations.some((l) => l.company_id === c.id));
+  // Working location no longer allowed for this user: move to an allowed one
+  useEffect(() => {
+    if (!compLocations.length || compLocations.some((l) => l.id === locationId)) return;
+    const own = compLocations.find((l) => l.id === profile?.location_id);
+    setLocationId((own ?? compLocations[0]).id as number);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compLocations, locationId]);
   const switchCompany = (c: { id: number; default_location_id?: number | null }) => {
     if (c.default_location_id) setLocationId(c.default_location_id);
     setRegion('SG');

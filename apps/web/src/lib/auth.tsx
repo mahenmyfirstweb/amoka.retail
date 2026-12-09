@@ -11,6 +11,8 @@ export interface Profile {
   full_name: string;
   role: Role;
   location_id: number | null;
+  /** Locations this user may access; null / empty = all */
+  location_ids?: number[] | null;
   is_active: boolean;
 }
 

@@ -179,6 +179,32 @@ export function VoucherView() {
 export const ROLES = ['ADMIN', 'ACCOUNTS', 'MANAGER', 'CASHIER', 'SALESMAN', 'STOREKEEPER', 'EXPORTER', 'FINANCE', 'OPERATIONS'];
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
 const USERNAME_HINT = 'Username: 3–30 characters — small letters, numbers, dot, dash or underscore (no spaces)';
+/** Locations a user may access: "All locations" or a ticked list. */
+function LocationAccess({ all, value, onChange, className = '' }: { all: Row[]; value: number[] | null; onChange: (v: number[] | null) => void; className?: string }) {
+  const isAll = !value || value.length === 0;
+  const tick = (id: number) => {
+    const cur = isAll ? [] : value!;
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    onChange(next.length === 0 || next.length === all.length ? null : next);
+  };
+  return (
+    <div className={`rounded-xl border border-ink-200 bg-ink-50 p-3 ${className}`}>
+      <div className="label">Locations this user can access</div>
+      <label className="flex items-center gap-2 py-1 text-sm font-semibold">
+        <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={isAll} onChange={() => onChange(isAll ? [all[0]?.id].filter(Boolean) as number[] : null)} /> All locations
+      </label>
+      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
+        {all.map((l) => (
+          <label key={l.id} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-brand-700" checked={isAll || value!.includes(l.id)} onChange={() => tick(l.id)} /> {l.name}
+          </label>
+        ))}
+      </div>
+      <div className="mt-1 text-xs text-ink-500">{isAll ? 'Sees every location.' : 'Sees only the ticked locations — their documents, stock and receipts.'} Admins always see all.</div>
+    </div>
+  );
+}
+
 /** The message an edge function sent back with a non-2xx status. */
 async function fnError(error: unknown): Promise<string> {
   const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
@@ -236,6 +262,8 @@ export function Users() {
 
   async function saveUser() {
     const { id, username, full_name, phone, role, location_id, is_active } = editing!;
+    const location_ids = (editing!.location_ids as number[] | null)?.length ? editing!.location_ids as number[] : null;
+    if (location_ids && location_id && !location_ids.includes(location_id)) return toast('err', 'The default location must be one of the ticked locations');
     if (id === profile?.id && (!is_active || role !== 'ADMIN')) return toast('err', 'You cannot deactivate or demote yourself');
     if (!USERNAME_RE.test(username ?? '')) return toast('err', USERNAME_HINT);
     const newEmail = String(editing!.email ?? '').trim().toLowerCase();
@@ -245,7 +273,7 @@ export function Users() {
       if (e1 || data?.error) return toast('err', data?.error ?? (await fnError(e1)));
       qc.invalidateQueries({ queryKey: ['user-emails'] });
     }
-    const { error } = await supabase.from('profiles').update({ username, full_name, phone, role, location_id: location_id || null, is_active }).eq('id', id);
+    const { error } = await supabase.from('profiles').update({ username, full_name, phone, role, location_id: location_id || null, location_ids, is_active }).eq('id', id);
     if (error) return toast('err', errorMessage(error));
     toast('ok', 'User updated');
     setEditing(null);
@@ -257,6 +285,11 @@ export function Users() {
     if (!USERNAME_RE.test(adding?.username ?? '')) return setError(USERNAME_HINT);
     const { data, error } = await supabase.functions.invoke('admin-users', { body: adding ?? {} });
     if (error || data?.error) return setError(data?.error ?? (await fnError(error)));
+    const ids = (adding?.location_ids as number[] | undefined) ?? [];
+    if (ids.length && data?.id) {
+      const { error: e2 } = await supabase.from('profiles').update({ location_ids: ids }).eq('id', data.id);
+      if (e2) toast('err', 'User created, but locations not saved: ' + errorMessage(e2));
+    }
     toast('ok', 'User created');
     setAdding(null);
     qc.invalidateQueries({ queryKey: ['users'] });
@@ -316,6 +349,7 @@ export function Users() {
             <Field label="Email (for password reset link)"><input className="input" type="email" placeholder="No email" value={editing.email ?? ''} onChange={(e) => setEditing({ ...editing, email: e.target.value })} /></Field>
             <Field label="Phone"><input className="input" value={editing.phone ?? ''} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} /></Field>
             <Field label="Role"><select className="input" value={editing.role} onChange={(e) => setEditing({ ...editing, role: e.target.value })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
+            <LocationAccess className="sm:col-span-2" all={locations ?? []} value={editing.location_ids ?? null} onChange={(v) => setEditing({ ...editing, location_ids: v })} />
             <Field label="Default location"><select className="input" value={editing.location_id ?? ''} onChange={(e) => setEditing({ ...editing, location_id: Number(e.target.value) || null })}><option value="">—</option>{locations?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} /> Active (can log in)</label>
             <div className="rounded-xl border border-ink-200 bg-ink-50 p-3 sm:col-span-2">
@@ -341,7 +375,8 @@ export function Users() {
               <Field label="Password (min 8)"><input className="input" type="text" value={adding.password ?? ''} onChange={(e) => setAdding({ ...adding, password: e.target.value })} /></Field>
               <Field label="Phone"><input className="input" value={adding.phone ?? ''} onChange={(e) => setAdding({ ...adding, phone: e.target.value })} /></Field>
               <Field label="Role"><select className="input" value={adding.role} onChange={(e) => setAdding({ ...adding, role: e.target.value })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
-              <Field label="Location"><select className="input" value={adding.location_id ?? ''} onChange={(e) => setAdding({ ...adding, location_id: Number(e.target.value) })}>{locations?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
+              <Field label="Default location"><select className="input" value={adding.location_id ?? ''} onChange={(e) => setAdding({ ...adding, location_id: Number(e.target.value) })}>{locations?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
+              <LocationAccess className="sm:col-span-2" all={locations ?? []} value={adding.location_ids ?? null} onChange={(v) => setAdding({ ...adding, location_ids: v ?? undefined, location_id: v?.length && !v.includes(adding.location_id) ? v[0] : adding.location_id })} />
             </div>
           </div>
         )}
