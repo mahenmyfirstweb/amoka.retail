@@ -268,7 +268,7 @@ export function Login() {
           <div className="space-y-2 py-2 text-center">
             <Mail size={44} className="mx-auto text-emerald-600" />
             <div className="text-base font-semibold">Check your email</div>
-            <p className="text-sm text-ink-600">We sent a password reset link to the email of <b>{forgotEmail.trim()}</b>. Open it on this phone and set a new password. No email in a few minutes? Check spam, or contact the office.</p>
+            <p className="text-sm text-ink-600">If <b>{forgotEmail.trim()}</b> has an email, a reset link was sent to it — open it on this phone and set a new password (check spam too). No email on your account? The office got your request and will set a new password for you.</p>
           </div>
         ) : (
           <div className="space-y-3">

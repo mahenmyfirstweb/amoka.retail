@@ -52,6 +52,11 @@ Deno.serve(async (req) => {
     const email = await emailOf(name);
     // Same answer whether or not the username exists.
     if (!email) return json({ ok: true });
+    if (email.endsWith('@no-email.amoka.online')) {
+      // No real email for this user: the office sets the new password (User Master).
+      await admin.rpc('request_password_reset', { p_email: email, p_note: 'No email on file', p_app: String(body.app ?? '') });
+      return json({ ok: true });
+    }
     const origin = req.headers.get('origin') ?? '';
     const redirectTo = /^https?:\/\/[a-z0-9.:-]+$/i.test(origin) ? `${origin}/reset-password` : undefined;
     const { error } = await anon.auth.resetPasswordForEmail(email, { redirectTo });

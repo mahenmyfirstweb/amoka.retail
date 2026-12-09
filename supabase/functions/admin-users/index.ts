@@ -13,6 +13,7 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
+const NO_EMAIL_DOMAIN = 'no-email.amoka.online';
 const ROLES = ['ADMIN', 'ACCOUNTS', 'MANAGER', 'CASHIER', 'SALESMAN', 'STOREKEEPER', 'EXPORTER', 'FINANCE', 'OPERATIONS'];
 
 Deno.serve(async (req) => {
@@ -45,16 +46,19 @@ Deno.serve(async (req) => {
   }
 
   // 2. Validate input.
-  const email = String(body.email ?? '').trim().toLowerCase();
   const password = String(body.password ?? '');
   const fullName = String(body.full_name ?? '').trim();
   const role = String(body.role ?? 'SALESMAN');
-  if (!email.includes('@')) return json({ error: 'Enter a valid email' }, 400);
-  if (password.length < 8) return json({ error: 'Password must be at least 8 characters' }, 400);
-  if (!fullName) return json({ error: 'Enter the full name' }, 400);
-  if (!ROLES.includes(role)) return json({ error: 'Invalid role' }, 400);
   const username = String(body.username ?? '').trim().toLowerCase();
+  if (!fullName) return json({ error: 'Enter the full name' }, 400);
   if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(username)) return json({ error: 'Username: 3–30 characters — small letters, numbers, dot, dash or underscore' }, 400);
+  // Email is optional (login is by username). Without one, an internal address is used and
+  // "forgot password" goes to the office instead of an email.
+  const typed = String(body.email ?? '').trim().toLowerCase();
+  if (typed && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(typed)) return json({ error: 'Enter a valid email, or leave it empty' }, 400);
+  const email = typed || `${username}@${NO_EMAIL_DOMAIN}`;
+  if (password.length < 8) return json({ error: 'Password must be at least 8 characters' }, 400);
+  if (!ROLES.includes(role)) return json({ error: 'Invalid role' }, 400);
 
   // 3. Create the auth user (the database trigger creates the profile), then set role & activate.
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);

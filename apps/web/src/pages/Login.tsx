@@ -111,7 +111,7 @@ export default function Login() {
             <div className="card w-full max-w-sm space-y-4 p-6" onClick={(e) => e.stopPropagation()}>
               <h3 className="text-lg font-semibold text-ink-900">{forgotSent ? 'Check your email' : 'Forgot password'}</h3>
               {forgotSent ? (
-                <p className="text-sm text-ink-600">We sent a password reset link to the email of <b>{forgotName.trim()}</b>. Open the link and set a new password. No email in a few minutes? Check spam, or contact the administrator.</p>
+                <p className="text-sm text-ink-600">If <b>{forgotName.trim()}</b> has an email, a reset link was sent to it — open it and set a new password (check spam too). No email on your account? The administrator got your request and will set a new password for you.</p>
               ) : (
                 <>
                   <p className="text-sm text-ink-600">Enter your username. A link to set a new password is sent to your registered email.</p>

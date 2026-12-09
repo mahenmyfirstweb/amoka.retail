@@ -179,6 +179,12 @@ export function VoucherView() {
 const ROLES = ['ADMIN', 'ACCOUNTS', 'MANAGER', 'CASHIER', 'SALESMAN', 'STOREKEEPER', 'EXPORTER', 'FINANCE', 'OPERATIONS'];
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
 const USERNAME_HINT = 'Username: 3–30 characters — small letters, numbers, dot, dash or underscore (no spaces)';
+/** The message an edge function sent back with a non-2xx status. */
+async function fnError(error: unknown): Promise<string> {
+  const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } } | null)?.context;
+  const msg = ctx?.json ? await ctx.json().then((j) => j?.error).catch(() => undefined) : undefined;
+  return msg || (error as Error | null)?.message || 'Failed';
+}
 const cleanUsername = (v: string) => v.toLowerCase().replace(/\s+/g, '');
 
 export function Users() {
@@ -202,7 +208,7 @@ export function Users() {
   async function setPassword(userId: string) {
     if (newPw.length < 8) return toast('err', 'New password must be at least 8 characters');
     const { data, error } = await supabase.functions.invoke('admin-users', { body: { action: 'set_password', user_id: userId, password: newPw } });
-    if (error || data?.error) return toast('err', data?.error ?? error?.message ?? 'Failed');
+    if (error || data?.error) return toast('err', data?.error ?? (await fnError(error)));
     toast('ok', 'New password set. Tell the user the new password.');
     setNewPw('');
     qc.invalidateQueries({ queryKey: ['password-resets'] });
@@ -228,13 +234,7 @@ export function Users() {
     setError(null);
     if (!USERNAME_RE.test(adding?.username ?? '')) return setError(USERNAME_HINT);
     const { data, error } = await supabase.functions.invoke('admin-users', { body: adding ?? {} });
-    if (error || data?.error) {
-      setError(
-        (data?.error ?? error?.message ?? 'Failed') +
-          ' — If the "admin-users" Edge Function is not deployed yet, create the user in Supabase Dashboard → Authentication → Users, then activate them here.',
-      );
-      return;
-    }
+    if (error || data?.error) return setError(data?.error ?? (await fnError(error)));
     toast('ok', 'User created');
     setAdding(null);
     qc.invalidateQueries({ queryKey: ['users'] });
@@ -311,7 +311,7 @@ export function Users() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Full name"><input className="input" value={adding.full_name ?? ''} onChange={(e) => setAdding({ ...adding, full_name: e.target.value })} /></Field>
               <Field label="Username (login)"><input className="input" autoCapitalize="none" spellCheck={false} placeholder="e.g. ravi" value={adding.username ?? ''} onChange={(e) => setAdding({ ...adding, username: cleanUsername(e.target.value) })} /></Field>
-              <Field label="Email (for password reset)"><input className="input" type="email" value={adding.email ?? ''} onChange={(e) => setAdding({ ...adding, email: e.target.value })} /></Field>
+              <Field label="Email (optional — for password reset)"><input className="input" type="email" value={adding.email ?? ''} onChange={(e) => setAdding({ ...adding, email: e.target.value })} /></Field>
               <Field label="Password (min 8)"><input className="input" type="text" value={adding.password ?? ''} onChange={(e) => setAdding({ ...adding, password: e.target.value })} /></Field>
               <Field label="Phone"><input className="input" value={adding.phone ?? ''} onChange={(e) => setAdding({ ...adding, phone: e.target.value })} /></Field>
               <Field label="Role"><select className="input" value={adding.role} onChange={(e) => setAdding({ ...adding, role: e.target.value })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></Field>
