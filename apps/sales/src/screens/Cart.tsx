@@ -1,5 +1,5 @@
 import { logEvent } from '../lib/location';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { ShoppingCart, Trash2 } from 'lucide-react';
@@ -13,7 +13,8 @@ export default function Cart() {
   const { cart, customer, setCustomer, settings, setQty, updateLine, clearCart, paymodes, profile, online, queueOrder, permissions } = s;
   const nav = useNavigate();
   const toast = useToast();
-  const [type, setType] = useState<'ORDER' | 'INVOICE'>('ORDER');
+  // Invoice now is the default (sales are invoiced on the spot); Sales order stays as an option
+  const [type, setType] = useState<'ORDER' | 'INVOICE'>(() => (s.permissions.has('sales_invoice') ? 'INVOICE' : 'ORDER'));
   const [notes, setNotes] = useState('');
   const [refNo, setRefNo] = useState('');
   const [discount, setDiscount] = useState(0);
@@ -25,6 +26,9 @@ export default function Cart() {
   const tax = { taxRate: Number(settings?.tax_rate ?? 0), taxInclusive: !!settings?.tax_inclusive };
   const totals = computeTotals(cart, discount, tax);
   const canInvoice = permissions.has('sales_invoice');
+  // permissions arrive after the first paint on a fresh login: switch to invoice once known (only if still untouched)
+  const [touched, setTouched] = useState(false);
+  useEffect(() => { if (!touched) setType(canInvoice ? 'INVOICE' : 'ORDER'); }, [canInvoice, touched]);
   // Default = first paymode in Master → Paymode order (Bill to Bill).
   const cash = paymodes[0];
 
@@ -121,8 +125,8 @@ export default function Cart() {
           <div className="card space-y-3 p-4">
             {canInvoice && (
               <div className="grid grid-cols-2 rounded-xl bg-ink-50 p-1 text-sm font-semibold">
-                {(['ORDER', 'INVOICE'] as const).map((t) => (
-                  <button key={t} className={`rounded-lg py-2 ${type === t ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-400'}`} onClick={() => setType(t)}>
+                {(['INVOICE', 'ORDER'] as const).map((t) => (
+                  <button key={t} className={`rounded-lg py-2 ${type === t ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-400'}`} onClick={() => { setType(t); setTouched(true); }}>
                     {t === 'ORDER' ? 'Sales order' : 'Invoice now'}
                   </button>
                 ))}
