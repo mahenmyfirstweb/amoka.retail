@@ -67,9 +67,14 @@ export function Home() {
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
         {!isAdmin && dash?.receivable && (
           <div className="px-4 pt-4">
-            <div className="rounded-2xl border border-ink-100 bg-white p-3 shadow-sm">
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">Total receivable{company?.name ? ` · ${company.name}` : ''}</div>
-              <div className="mt-1 text-lg font-bold leading-tight tabular-nums text-ink-900">{settings?.currency ?? ''} {money(Number(dash.receivable.total ?? 0))}</div>
+            <div className="flex items-center justify-between rounded-2xl border border-ink-100 bg-white p-3 shadow-sm">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">Total receivable{company?.name ? ` · ${company.name}` : ''}</div>
+                <div className="mt-1 text-lg font-bold leading-tight tabular-nums text-ink-900">{settings?.currency ?? ''} {money(Number(dash.receivable.total ?? 0))}</div>
+              </div>
+              <div className={`text-right text-xs font-semibold ${Number(dash.receivable.overdue) > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                {Number(dash.receivable.overdue) > 0 ? <>{money(Number(dash.receivable.overdue))}<div className="text-[10px] font-medium uppercase tracking-wide">overdue</div></> : 'Nothing overdue'}
+              </div>
             </div>
           </div>
         )}
