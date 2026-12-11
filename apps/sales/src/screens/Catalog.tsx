@@ -252,7 +252,7 @@ function ProductSheet({ p, onClose, onAdd: addToCart }: { p: Row | null; onClose
         {gallery.length > 1 && (
           <div className="no-scrollbar flex gap-2 overflow-x-auto px-5 pt-2">
             {gallery.map((g, i) => (
-              <img key={i} src={g} alt="" onClick={() => setImg(i)} className={`h-14 w-14 shrink-0 rounded-lg object-cover ${i === img ? 'ring-2 ring-gold-400' : 'opacity-60'}`} />
+              <img key={i} src={g} alt="" onClick={() => setImg(i)} className={`h-14 w-14 shrink-0 rounded-lg bg-white object-contain ${i === img ? 'ring-2 ring-gold-400' : 'opacity-60'}`} />
             ))}
           </div>
         )}

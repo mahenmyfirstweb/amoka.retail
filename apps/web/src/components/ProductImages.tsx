@@ -30,7 +30,8 @@ async function upload(productCode: string, file: File) {
  * Main photo + gallery for a product. Main photo is products.image_url; extra photos go to product_images.
  * `onMainChange` updates the form value; it is saved with the product.
  */
-export function ProductImages({ product, editable, onMainChange }: { product: Row; editable: boolean; onMainChange: (url: string | null) => void }) {
+export function ProductImages({ product, editable, onMainChange, large }: { product: Row; editable: boolean; onMainChange: (url: string | null) => void; large?: boolean }) {
+  const [zoom, setZoom] = useState<string | null>(null);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const { data: gallery = [], refetch } = useQuery({
@@ -63,16 +64,17 @@ export function ProductImages({ product, editable, onMainChange }: { product: Ro
 
   return (
     <div className="mb-5 flex flex-wrap items-start gap-3">
-      <label className={`relative flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed ${editable ? 'cursor-pointer border-ink-200 hover:border-gold-400' : 'border-transparent'} bg-ink-50`}>
-        {product.image_url ? <img src={product.image_url} alt="" className="h-full w-full object-cover" /> : (
+      <label className={`relative flex ${large ? 'h-56 w-56' : 'h-40 w-40'} shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-white ${editable ? 'cursor-pointer border-2 border-dashed border-ink-200 hover:border-gold-400' : 'border-ink-100'}`}
+        onClick={(e) => { if (!editable && product.image_url) { e.preventDefault(); setZoom(product.image_url); } }}>
+        {product.image_url ? <img src={product.image_url} alt={product.name ?? ''} className={`h-full w-full object-contain p-2 ${!editable ? 'cursor-zoom-in' : ''}`} /> : (
           <span className="flex flex-col items-center gap-1 text-xs text-ink-400"><ImagePlus size={22} /> Main photo</span>
         )}
         {busy && <span className="absolute inset-0 flex items-center justify-center bg-white/70"><Loader2 className="animate-spin" /></span>}
         {editable && <input type="file" accept="image/*" className="hidden" onChange={(e) => onFiles(e.target.files, true)} />}
       </label>
       {gallery.map((g: Row) => (
-        <div key={g.id} className="group relative h-20 w-20 overflow-hidden rounded-xl bg-ink-50">
-          <img src={g.url} alt="" className="h-full w-full object-cover" />
+        <div key={g.id} className="group relative h-20 w-20 overflow-hidden rounded-xl border border-ink-100 bg-white">
+          <img src={g.url} alt="" className={`h-full w-full object-contain p-1 ${!editable ? 'cursor-zoom-in' : ''}`} onClick={() => !editable && setZoom(g.url)} />
           {editable && (
             <div className="absolute inset-0 hidden items-center justify-center gap-1 bg-ink-950/50 group-hover:flex">
               <button type="button" title="Make main photo" className="rounded-md bg-white p-1" onClick={() => onMainChange(g.url)}><Star size={13} /></button>
@@ -88,6 +90,12 @@ export function ProductImages({ product, editable, onMainChange }: { product: Ro
         </label>
       )}
       {editable && !product.id && <p className="self-center text-xs text-ink-400">Save the product to add more gallery photos.</p>}
+      {editable && <p className="basis-full text-xs text-ink-400">Best look: square photo, plain white background, product in the middle, at least 800 × 800 px. Click the box to upload.</p>}
+      {zoom && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/70 p-6" onClick={() => setZoom(null)}>
+          <img src={zoom} alt="" className="max-h-full max-w-full rounded-2xl bg-white object-contain p-4 shadow-2xl" />
+        </div>
+      )}
     </div>
   );
 }

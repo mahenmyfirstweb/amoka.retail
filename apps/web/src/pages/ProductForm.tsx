@@ -195,7 +195,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
         return (
           <div className="space-y-4">
             <div className="card flex flex-col gap-5 p-5 md:flex-row">
-              <div className="shrink-0"><ProductImages product={p} editable={false} onMainChange={() => {}} /></div>
+              <div className="shrink-0"><ProductImages product={p} editable={false} large onMainChange={() => {}} /></div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md bg-ink-100 px-2 py-0.5 font-mono text-xs font-semibold text-ink-600">{p.code}</span>
