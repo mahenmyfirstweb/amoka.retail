@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { PageHeader, useToast } from '../components/ui';
-import { MENU, menuVisible, type Group, type Item } from '../components/Layout';
+import { INDIA_ROLES, itemRegion, MENU, menuVisible, type Group, type Item } from '../components/Layout';
 import { AREAS, ROLES } from './Admin';
 import { REPORT_MODULES, REPORTS, reportKey, type ReportDef } from './ReportCenter';
 import { CheckSquare, Square } from 'lucide-react';
@@ -22,6 +22,15 @@ const COLS: [Col, string][] = [['add', 'Have Add'], ['edit', 'Have Edit'], ['del
 const KEEP_ADMIN = ['users', 'web_portal'];
 /** restrictions, not access: Select all / Clear all leave them as they are */
 const RESTRICT = ['hide_prices'];
+/** permissions that are not one page's View / Add / Edit / Delete — ticked on their own */
+const OTHER: [string, string][] = (() => {
+  const used = new Set<string>();
+  for (const g of MENU) for (const i of g.items) {
+    [g.need, i.need].forEach((a) => a && used.add(a));
+    for (const [c] of COLS) { const a = actArea(i.to, c); if (a) used.add(a); }
+  }
+  return AREAS.filter(([a]) => !used.has(a) || ['web_portal', 'mobile_app'].includes(a));
+})();
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x));
 
 type Work = ReturnType<typeof mkWork>;
@@ -31,8 +40,11 @@ function mkWork(role: string, P: Set<string>, H: Set<string>) {
   const shows = (g: Group, i: Item) => menuVisible(role, can, g, i, H);
   const acts = (i: Item) => COLS.map(([c]) => c).filter((c) => actArea(i.to, c));
   const actOn = (i: Item, c: Col) => { const ar = actArea(i.to, c); return !!ar && can(ar) && !H.has(`${c}:${i.to}`); };
+  /** India groups cannot open Singapore data (database rule), so Singapore pages are not offered to them */
+  const na = (g: Group, i: Item) => INDIA_ROLES.includes(role) && itemRegion(g, i) === 'SG';
   const rowAllOn = (g: Group, i: Item) => shows(g, i) && acts(i).every((c) => actOn(i, c));
-  const groupAllOn = (g: Group) => g.items.every((i) => rowAllOn(g, i));
+  const usable = (g: Group) => g.items.filter((i) => !na(g, i));
+  const groupAllOn = (g: Group) => usable(g).length > 0 && usable(g).every((i) => rowAllOn(g, i));
   const repShows = (r: ReportDef) => can(r.need ?? 'reports') && !H.has(reportKey(r.id));
 
   /** Show / hide one menu page (turning on adds its permission but keeps other pages it would open hidden). */
@@ -64,6 +76,7 @@ function mkWork(role: string, P: Set<string>, H: Set<string>) {
     H.delete(key);
   }
   function setRow(g: Group, i: Item, on: boolean) {
+    if (na(g, i)) return;
     if (on) { setView(g, i, true); for (const c of acts(i)) setAct(g, i, c, true); }
     else { for (const c of acts(i)) setAct(g, i, c, false); setView(g, i, false); }
   }
@@ -80,7 +93,11 @@ function mkWork(role: string, P: Set<string>, H: Set<string>) {
     keys.forEach((k) => H.delete(k));
   }
   function selectAll(on: boolean) {
-    if (on) { AREAS.forEach(([a]) => { if (!RESTRICT.includes(a)) P.add(a); }); H.clear(); return; }
+    if (on) {
+      AREAS.forEach(([a]) => { if (!RESTRICT.includes(a)) P.add(a); }); H.clear();
+      for (const g of MENU) for (const i of g.items) if (na(g, i)) H.add(i.to);
+      return;
+    }
     const keep = ['web_portal', 'mobile_app', ...RESTRICT, ...(role === 'ADMIN' ? KEEP_ADMIN : [])];
     for (const a of [...P]) if (!keep.includes(a) && !a.startsWith('m_')) P.delete(a);
     // pages without their own permission would still show: hide every page and report (Admin keeps User Management)
@@ -90,7 +107,7 @@ function mkWork(role: string, P: Set<string>, H: Set<string>) {
     }
     for (const r of REPORTS) H.add(reportKey(r.id));
   }
-  return { P, H, can, shows, acts, actOn, rowAllOn, groupAllOn, repShows, setView, setAct, setRow, setReports, selectAll };
+  return { P, H, can, na, usable, shows, acts, actOn, rowAllOn, groupAllOn, repShows, setView, setAct, setRow, setReports, selectAll };
 }
 
 export default function UserRoles() {
@@ -170,7 +187,7 @@ export default function UserRoles() {
 
   const W = mkWork(role, P, hidden);
   const groups = MENU.filter((g) => (tab === 'reports') === /report/i.test(g.label));
-  const allOn = AREAS.every(([a]) => RESTRICT.includes(a) || P.has(a)) && MENU.every((g) => g.items.every((i) => W.rowAllOn(g, i))) && REPORTS.every(W.repShows);
+  const allOn = AREAS.every(([a]) => RESTRICT.includes(a) || P.has(a)) && MENU.every((g) => W.usable(g).every((i) => W.rowAllOn(g, i))) && REPORTS.every(W.repShows);
 
   return (
     <div>
@@ -206,9 +223,15 @@ export default function UserRoles() {
             {groups.map((g) => (
               <Fragment key={g.label}>
                 <tr className="border-t border-ink-200 bg-ink-50/60"><td colSpan={8} className="px-3 py-2 font-bold text-ink-900">
-                  <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy} checked={W.groupAllOn(g)} onChange={(e) => edit((w) => { for (const i of g.items) w.setRow(g, i, e.target.checked); })} /> {g.label}</label>
+                  <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy || !W.usable(g).length} checked={W.groupAllOn(g)} onChange={(e) => edit((w) => { for (const i of g.items) w.setRow(g, i, e.target.checked); })} /> {g.label}</label>
                 </td></tr>
                 {g.items.map((i) => {
+                  if (W.na(g, i)) return (
+                    <tr key={i.to} className="border-t border-ink-100 text-ink-300">
+                      <td /><td className="px-3 py-2 pl-9">{i.label}</td>
+                      <td colSpan={6} className="px-3 py-2 text-xs">Singapore page — India groups cannot open Singapore data</td>
+                    </tr>
+                  );
                   return (
                     <tr key={i.to} className="border-t border-ink-100 hover:bg-gold-50/30">
                       <td />
@@ -231,6 +254,23 @@ export default function UserRoles() {
                 })}
               </Fragment>
             ))}
+            {tab === 'module' && (
+              <>
+                <tr className="border-t border-ink-200 bg-ink-50/60"><td colSpan={8} className="px-3 py-2 font-bold text-ink-900">Other access</td></tr>
+                {OTHER.map(([a, label]) => (
+                  <tr key={a} className="border-t border-ink-100 hover:bg-gold-50/30">
+                    <td />
+                    <td className="px-3 py-2" colSpan={7}>
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy} checked={P.has(a)}
+                          onChange={(e) => edit((w) => { if (e.target.checked) w.P.add(a); else w.P.delete(a); })} />
+                        {label}
+                      </label>
+                    </td>
+                  </tr>
+                ))}
+              </>
+            )}
             {tab === 'reports' && REPORT_MODULES.map((m) => {
               const list = REPORTS.filter((r) => r.module === m);
               if (!list.length) return null;
