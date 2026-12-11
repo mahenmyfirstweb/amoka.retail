@@ -47,7 +47,7 @@ interface MasterDef {
 /** Code: made automatically when left empty (database). Currencies / India masters keep a typed code. */
 const code: FieldDef = { key: 'code', label: 'Code (leave empty — made automatically)', upper: true };
 const typedCode: FieldDef = { key: 'code', label: 'Code', required: true, upper: true };
-const name: FieldDef = { key: 'name', label: 'Name', required: true };
+const name: FieldDef = { key: 'name', label: 'Name', required: true, upper: true };
 const active: FieldDef = { key: 'is_active', label: 'Active', type: 'bool' };
 const simpleCols: ColDef[] = [
   { key: 'name', label: 'Name' },
@@ -103,7 +103,7 @@ export const MASTERS: Record<string, MasterDef> = {
     search: ['code', 'name'],
     order: 'code',
     columns: [...simpleCols, { key: 'location', label: 'Location', render: (r) => r.location?.name }],
-    fields: [{ key: 'location_id', label: 'Location', type: 'lookup', table: 'locations', required: true }, { key: 'name', label: 'Name', required: true }, code, active],
+    fields: [{ key: 'location_id', label: 'Location', type: 'lookup', table: 'locations', required: true }, { key: 'name', label: 'Name', required: true, upper: true }, code, active],
   },
   categories: {
     ...simple('Categories & Sub Categories', 'Category', 'products', [
