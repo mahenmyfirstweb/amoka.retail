@@ -193,8 +193,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         supabase.from('settings').select('*').eq('id', 1).single(),
         supabase
           .from('products')
-          .select('id, code, barcode, name, description, sell_price, wholesale_price, taxable, image_url, category_id, pcs_per_carton, uom:uoms(code), brand:brands(name), stocks(qty, location_id), images:product_images(url, sort_order)')
+          .select('id, code, barcode, name, description, sell_price, wholesale_price, taxable, image_url, category_id, pcs_per_carton, min_price, sell_price_carton, uom:uoms(code), brand:brands(name), stocks(qty, location_id), images:product_images(url, sort_order)')
           .eq('is_active', true)
+          .eq('show_product', true)
+          .order('display_order', { ascending: true, nullsFirst: false })
           .order('name')
           .limit(10000),
         supabase.from('categories').select('id, code, name, parent_id').eq('is_active', true).order('name'),

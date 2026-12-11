@@ -16,99 +16,6 @@ import { CategorySelect, useCategories } from '../components/CategorySelect';
 
 const PAGE = 50;
 
-const productFields = [
-  { key: 'code', label: 'Product code', required: true, upper: true },
-  { key: 'barcode', label: 'Barcode' },
-  { key: 'name', label: 'Product name', required: true, span: 2 as const },
-  { key: 'description', label: 'Description', type: 'textarea' as const },
-  { key: 'category_id', label: 'Category', type: 'lookup' as const, table: 'categories' },
-  { key: 'brand_id', label: 'Brand', type: 'lookup' as const, table: 'brands' },
-  { key: 'uom_id', label: 'UOM', type: 'lookup' as const, table: 'uoms' },
-  { key: 'pcs_per_carton', label: 'Pcs per carton', type: 'number' as const },
-  { key: 'cost_price', label: 'Cost price', type: 'number' as const },
-  { key: 'sell_price', label: 'Retail price', type: 'number' as const },
-  { key: 'wholesale_price', label: 'Wholesale price', type: 'number' as const },
-  { key: 'min_stock', label: 'Minimum stock (alert)', type: 'number' as const },
-  { key: 'image_url', label: 'Main photo URL (or upload above)', span: 2 as const },
-  { key: 'taxable', label: 'Taxable (GST)', type: 'bool' as const },
-  { key: 'track_stock', label: 'Track stock', type: 'bool' as const },
-  { key: 'is_active', label: 'Active', type: 'bool' as const },
-];
-
-function ProductDetail({ product }: { product: Row }) {
-  const [tab, setTab] = useState('stock');
-  const stock = useTable('stocks', {
-    select: 'qty, location:locations(name)',
-    key: [product.id],
-    build: (q) => q.eq('product_id', product.id),
-  });
-  const moves = useTable('stock_movements', {
-    select: '*, location:locations(name)',
-    key: [product.id],
-    enabled: tab === 'moves',
-    build: (q) => q.eq('product_id', product.id).order('id', { ascending: false }).limit(100),
-  });
-  const prices = useTable('price_changes', {
-    key: [product.id],
-    enabled: tab === 'prices',
-    build: (q) => q.eq('product_id', product.id).order('id', { ascending: false }).limit(50),
-  });
-  return (
-    <div className="mt-6 border-t border-ink-100 pt-4">
-      <Tabs
-        tabs={[
-          { key: 'stock', label: 'Stock' },
-          { key: 'moves', label: 'Movements' },
-          { key: 'prices', label: 'Price history' },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      {tab === 'stock' && (
-        <table className="table">
-          <thead><tr><th>Location</th><th className="num">Qty</th></tr></thead>
-          <tbody>
-            {stock.data?.items.map((s, i) => (
-              <tr key={i}><td>{s.location?.name}</td><td className="num">{qtyFmt(s.qty)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {tab === 'moves' && (
-        <table className="table">
-          <thead><tr><th>Date</th><th>Location</th><th>Type</th><th>Ref</th><th className="num">Qty</th><th className="num">Balance</th></tr></thead>
-          <tbody>
-            {moves.data?.items.map((m) => (
-              <tr key={m.id}>
-                <td className="whitespace-nowrap">{dateTimeFmt(m.created_at)}</td>
-                <td>{m.location?.name}</td>
-                <td><Badge>{m.type}</Badge></td>
-                <td>{m.ref_no}</td>
-                <td className={`num ${m.qty < 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{qtyFmt(m.qty)}</td>
-                <td className="num">{qtyFmt(m.balance)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {tab === 'prices' && (
-        <table className="table">
-          <thead><tr><th>Date</th><th className="num">Retail</th><th className="num">Cost</th></tr></thead>
-          <tbody>
-            {prices.data?.items.map((p) => (
-              <tr key={p.id}>
-                <td>{dateTimeFmt(p.created_at)}</td>
-                <td className="num">{money(p.old_sell_price)} → <b>{money(p.new_sell_price)}</b></td>
-                <td className="num">{money(p.old_cost_price)} → <b>{money(p.new_cost_price)}</b></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
-}
-
 export default function Products() {
   const { can } = useAuth();
   const nav = useNavigate();
@@ -116,9 +23,7 @@ export default function Products() {
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<Row | null>(null);
   const { path: catPath, withSubs } = useCategories();
-  const save = useSave('products');
 
   const list = useTable('products', {
     select: '*, category:categories(name), uom:uoms(code), stocks(qty)',
@@ -130,27 +35,6 @@ export default function Products() {
     },
   });
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!editing) return;
-    const row: Row = {};
-    for (const f of productFields) {
-      let v = editing[f.key];
-      if (typeof v === 'string') v = v.trim() || null;
-      if (f.type === 'number' && (v === null || v === undefined)) v = f.key === 'pcs_per_carton' ? 1 : 0;
-      if (f.type === 'bool') v = !!v;
-      row[f.key] = v;
-    }
-    if (editing.id) row.id = editing.id;
-    try {
-      await save.mutateAsync(row);
-      toast('ok', 'Product saved');
-      setEditing(null);
-    } catch (err) {
-      toast('err', (err as Error).message);
-    }
-  }
-
   return (
     <div>
       <PageHeader
@@ -161,7 +45,7 @@ export default function Products() {
             <div className="flex gap-2">
             <button className="btn-secondary" onClick={() => nav('/products/bulk')}><Plus size={16} /> Add by category</button>
             <button className="btn-secondary" onClick={() => nav('/products/cartons')}>Carton sizes</button>
-            <button className="btn-primary" onClick={() => setEditing({ is_active: true, taxable: true, track_stock: true, pcs_per_carton: 1 })}>
+            <button className="btn-primary" onClick={() => nav('/products/new')}>
               <Plus size={16} /> New Product
             </button>
             </div>
@@ -195,7 +79,7 @@ export default function Products() {
                   const qty = (p.stocks ?? []).reduce((s: number, x: Row) => s + Number(x.qty), 0);
                   const low = p.track_stock && qty <= p.min_stock;
                   return (
-                    <tr key={p.id} className="cursor-pointer" onClick={() => setEditing({ ...p })}>
+                    <tr key={p.id} className="cursor-pointer" onClick={() => nav(`/products/edit/${p.id}`)}>
                       <td className="w-12">
                         {p.image_url ? (
                           <img src={p.image_url} alt="" className="h-9 w-9 rounded-lg object-cover" />
@@ -226,32 +110,6 @@ export default function Products() {
         <Pager page={page} pageSize={PAGE} count={list.data?.count ?? 0} onPage={setPage} />
       </div>
 
-      <Modal
-        open={!!editing}
-        onClose={() => setEditing(null)}
-        title={editing?.id ? `${editing.code} · ${editing.name}` : 'New Product'}
-        size="lg"
-        footer={
-          can('products') && (
-            <>
-              <button className="btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
-              <button className="btn-primary" form="product-form" disabled={save.isPending}>Save</button>
-            </>
-          )
-        }
-      >
-        {editing && (
-          <>
-            <form id="product-form" onSubmit={submit}>
-              <ProductImages product={editing} editable={can('products')} onMainChange={(url) => setEditing({ ...editing, image_url: url })} />
-              <fieldset disabled={!can('products')}>
-                <RecordForm fields={productFields} value={editing} onChange={setEditing} />
-              </fieldset>
-            </form>
-            {editing.id && <ProductDetail product={editing} />}
-          </>
-        )}
-      </Modal>
     </div>
   );
 }
