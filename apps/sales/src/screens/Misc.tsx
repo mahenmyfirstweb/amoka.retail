@@ -14,7 +14,19 @@ import { Sheet, TopBar, useToast, CompanyPicker , useCan } from '../ui';
 
 export function Home() {
   const can = useCan();
-  const { profile, customer, pending, online, products, customers, lastSync, settings, permissions } = useStore();
+  const { profile, customer, pending, online, products, customers, lastSync, settings, permissions, company } = useStore();
+  const isAdmin = profile?.role === 'admin';
+  // Admin: the same company figures as the office dashboard (today / this week / this month)
+  const { data: dash } = useQuery({
+    queryKey: ['admin-dash', company?.id],
+    enabled: online && isAdmin,
+    refetchInterval: 120_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('dashboard_summary', { p_location: null, p_company: company?.id ?? null });
+      if (error) throw error;
+      return data as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    },
+  });
   const team = permissions.has('sales_team'); // admin / manager: figures of all salesmen
   const nav = useNavigate();
   const today = new Date();
@@ -53,6 +65,25 @@ export function Home() {
         </div>}
       </div>
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
+        {isAdmin && dash?.sales && (
+          <div className="px-4 pt-4">
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">Company sales{company?.name ? ` · ${company.name}` : ''}</div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                ['Today', dash.sales.today, `${dash.sales.today_count ?? 0} inv`, '/orders?day=today'],
+                ['This week', dash.sales.week, '', ''],
+                ['This month', dash.sales.month, `${dash.sales.month_count ?? 0} inv`, ''],
+              ].map(([l, v, sub, to]) => (
+                <button key={l as string} disabled={!to} onClick={() => to && nav(to as string)}
+                  className="rounded-2xl border border-ink-100 bg-white p-3 text-left shadow-sm">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">{l}</div>
+                  <div className="mt-1 text-[15px] font-bold leading-tight tabular-nums text-ink-900">{settings?.currency ?? ''} {money(Number(v ?? 0))}</div>
+                  {sub && <div className="mt-0.5 text-[11px] text-ink-400">{sub}</div>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="grid auto-rows-fr grid-cols-2 gap-3 p-4">
           {can('m_catalog') && <Tile icon={<LayoutGrid size={22} />} title="Product Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />}
           <Tile icon={<ClipboardList size={22} />} title={team ? 'All invoices' : 'My invoices'} sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
