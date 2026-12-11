@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Pencil, Plus, Sparkles } from 'lucide-react';
 import { like, useLookup, useSave, useTable, type Row } from '../lib/data';
-import { useAuth } from '../lib/auth';
+import { useAuth, useHidePrices } from '../lib/auth';
 import { dateTimeFmt, money, qtyFmt } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Pager, SearchInput, Tabs, useToast } from '../components/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -37,6 +37,7 @@ export default function Products() {
   const setPage = (n: number) => setFilter('page', n > 1 ? String(n) : '');
   const setShowInactive = (v: boolean) => setFilter('inactive', v ? '1' : '');
   const { path: catPath, withSubs } = useCategories();
+  const hidePrices = useHidePrices();
   const [tidy, setTidy] = useState('');
   const [zoom, setZoom] = useState<string | null>(null);
 
@@ -91,9 +92,9 @@ export default function Products() {
                   <th>Name</th>
                   <th>Category</th>
                   <th>UOM</th>
-                  <th className="num">Cost</th>
+                  {!hidePrices && <><th className="num">Cost</th>
                   <th className="num">Retail</th>
-                  <th className="num">Wholesale</th>
+                  <th className="num">Wholesale</th></>}
                   <th className="num">Stock (all)</th>
                   <th />
                 </tr>
@@ -120,9 +121,9 @@ export default function Products() {
                       </td>
                       <td className="whitespace-nowrap">{catPath(p.category_id)}</td>
                       <td>{p.uom?.code}</td>
-                      <td className="num">{money(p.cost_price)}</td>
+                      {!hidePrices && <><td className="num">{money(p.cost_price)}</td>
                       <td className="num font-medium">{money(p.sell_price)}</td>
-                      <td className="num">{money(p.wholesale_price)}</td>
+                      <td className="num">{money(p.wholesale_price)}</td></>}
                       <td className="num">{p.track_stock ? <span className={low ? 'font-semibold text-rose-600' : ''}>{qtyFmt(qty)}</span> : '—'}</td>
                       <td className="w-10 text-ink-300"><Pencil size={14} /></td>
                     </tr>
@@ -144,6 +145,7 @@ export default function Products() {
 }
 
 export function ProductStock() {
+  const hidePrices = useHidePrices();
   const { data: locations } = useLookup('locations');
   const { withSubs } = useCategories();
   const [categoryId, setCategoryId] = useState('');
@@ -172,7 +174,7 @@ export function ProductStock() {
 
   return (
     <div>
-      <PageHeader title="Product Stock Report" subtitle={`Stock value at cost: ${money(totalValue)}`} actions={<ExportButtons title="Product Stock Report" subtitle={`Stock value at cost: ${money(totalValue)}`} />} />
+      <PageHeader title="Product Stock Report" subtitle={hidePrices ? `${rows.length} products` : `Stock value at cost: ${money(totalValue)}`} actions={<ExportButtons title="Product Stock Report" subtitle={hidePrices ? undefined : `Stock value at cost: ${money(totalValue)}`} />} />
       <div className="card overflow-hidden" data-report>
         <div className="no-print flex flex-wrap items-center gap-2 border-b border-ink-100 p-3">
           <div className="w-72"><SearchInput value={search} onChange={setSearch} /></div>
@@ -185,7 +187,7 @@ export function ProductStock() {
         </div>
         {list.isLoading ? <Loading /> : (
           <table className="table">
-            <thead><tr><th>Code</th><th>Name</th><th>UOM</th><th className="num">Min</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Value</th></tr></thead>
+            <thead><tr><th>Code</th><th>Name</th><th>UOM</th><th className="num">Min</th><th className="num">Qty</th>{!hidePrices && <><th className="num">Cost</th><th className="num">Value</th></>}</tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
@@ -194,8 +196,8 @@ export function ProductStock() {
                   <td>{r.uom?.code}</td>
                   <td className="num">{qtyFmt(r.min_stock)}</td>
                   <td className={`num font-medium ${r.qty <= r.min_stock ? 'text-rose-600' : ''}`}>{qtyFmt(r.qty)}</td>
-                  <td className="num">{money(r.cost_price)}</td>
-                  <td className="num">{money(r.value)}</td>
+                  {!hidePrices && <><td className="num">{money(r.cost_price)}</td>
+                  <td className="num">{money(r.value)}</td></>}
                 </tr>
               ))}
             </tbody>

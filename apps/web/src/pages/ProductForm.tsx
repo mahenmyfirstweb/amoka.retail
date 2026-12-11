@@ -5,12 +5,12 @@
  * Transaction History, Additional Info, Price Change Log.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Save, Trash2 } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useLookup, useSettings, type Row } from '../lib/data';
-import { useAuth } from '../lib/auth';
+import { useAuth, useHidePrices } from '../lib/auth';
 import { dateTimeFmt, money, qtyFmt } from '../lib/format';
 import { Badge, Loading, PageHeader, useToast } from '../components/ui';
 import { ProductImages } from '../components/ProductImages';
@@ -28,6 +28,8 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 /** On the view page these are already shown in the summary above the tabs. */
 const VIEW_HIDDEN: string[] = ['details', 'stock', 'barcode', 'uom'];
+/** Not shown when prices are hidden (store keeper). */
+const PRICE_TABS: string[] = ['details', 'cs', 'cprice', 'log'];
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const num = (v: unknown) => (v === '' || v === null || v === undefined ? 0 : Number(v));
@@ -42,6 +44,15 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
   const { can } = useAuth();
   const canEdit = can('products');
   const editable = canEdit && !view;
+  const hidePrices = useHidePrices();
+  // store keeper: may change photos on the product page, nothing else
+  const photoOnly = !canEdit && can('product_photos') && !isNew;
+  async function savePhoto(url: string | null) {
+    const { error } = await supabase.rpc('set_product_photo', { p_product: Number(id), p_url: url ?? '' });
+    if (error) return toast('err', errorMessage(error));
+    setP((x) => ({ ...(x ?? {}), image_url: url }));
+    qc.invalidateQueries({ queryKey: ['table', 'products'] });
+  }
   const { data: settings } = useSettings();
   const { categories } = useCategories();
   const { data: uoms = [] } = useLookup('uoms');
@@ -91,6 +102,8 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
     },
   });
 
+  // prices hidden (store keeper): only the read-only product page
+  if (hidePrices && !view) return <Navigate to={isNew ? '/products' : `/products/view/${id}`} replace />;
   if (!isNew && loaded.isLoading) return <Loading />;
   if (!p) return <div className="p-6 text-sm text-rose-600">{loaded.error ? errorMessage(loaded.error) : 'Product not found'}</div>;
 
@@ -200,7 +213,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
         return (
           <div className="space-y-4">
             <div className="card flex flex-col gap-5 p-5 md:flex-row">
-              <div className="shrink-0"><ProductImages product={p} editable={false} large onMainChange={() => {}} /></div>
+              <div className="shrink-0"><ProductImages product={p} editable={photoOnly} autoSave large onMainChange={savePhoto} />{photoOnly && <div className="mt-1 text-center text-xs text-ink-400">Click the photo to change it</div>}</div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md bg-ink-100 px-2 py-0.5 font-mono text-xs font-semibold text-ink-600">{p.code}</span>
@@ -238,7 +251,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
                   tone={p.track_stock && num(p.min_stock) > 0 ? ((stockTotal ?? 0) <= num(p.min_stock) ? 'bad' : 'good') : undefined} />
               </div>
             </div>
-            <div className="card p-5">
+            {!hidePrices && <div className="card p-5">
               <div className="mb-3 text-sm font-semibold text-ink-700">Cost &amp; prices</div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <Tile label={`Unit cost (${unit})`} value={m(p.cost_price)} />
@@ -254,7 +267,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
                 <Tile label="Wholesale price" value={m(p.wholesale_price)} />
                 <Tile label="Incentive" value={m(p.incentive)} />
               </div>
-            </div>
+            </div>}
           </div>
         );
       })() : (
@@ -317,7 +330,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
 
       <div className="card mt-4">
         <div className="no-scrollbar flex gap-1 overflow-x-auto border-b border-ink-100 px-3 pt-3">
-          {TABS.filter(([k]) => !view || !VIEW_HIDDEN.includes(k)).map(([k, l]) => (
+          {TABS.filter(([k]) => (!view || !VIEW_HIDDEN.includes(k)) && !(hidePrices && PRICE_TABS.includes(k))).map(([k, l]) => (
             <button key={k} className={`shrink-0 rounded-t-lg px-3 py-2 text-sm font-medium ${tab === k ? 'bg-brand-600 text-white' : 'text-ink-500 hover:bg-ink-50'}`} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>

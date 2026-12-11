@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CalendarDays, Clock4, Package, ShoppingBag, TrendingUp, Truck, Wallet, BarChart3 } from 'lucide-react';
 import { rpc, supabase } from '../lib/supabase';
-import { useAuth } from '../lib/auth';
+import { useAuth, useHidePrices } from '../lib/auth';
 import { useActiveCompany } from '../lib/company';
 import { useSettings, type Row } from '../lib/data';
 import { dateFmt, longDate, money, qtyFmt } from '../lib/format';
@@ -37,6 +37,7 @@ function BarChart({ data }: { data: { date: string; total: number }[] }) {
 export default function Dashboard() {
   const { companyId } = useActiveCompany();
   const { profile, locationId } = useAuth();
+  const hidePrices = useHidePrices();
   const { data: settings } = useSettings();
   const { data: d, isLoading } = useQuery({
     queryKey: ['dashboard', locationId, companyId],
@@ -51,6 +52,7 @@ export default function Dashboard() {
   const hour = new Date().getHours();
 
   if (isLoading || !d) return <Loading />;
+  if (hidePrices) return <StoreHome name={profile?.full_name} lowStock={d.low_stock ?? []} />;
   return (
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-500 to-grape-400 p-8 text-white shadow-xl">
@@ -143,6 +145,32 @@ export default function Dashboard() {
             )}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Store keeper home: stock only, no money. */
+function StoreHome({ name, lowStock }: { name?: string; lowStock: Row[] }) {
+  return (
+    <div className="mx-auto max-w-5xl space-y-5">
+      <div className="rounded-3xl bg-gradient-to-br from-brand-600 via-brand-500 to-grape-400 p-7 text-white shadow-xl">
+        <div className="text-xs uppercase tracking-[0.25em] text-gold-200">Stock & products</div>
+        <h1 className="mt-1 font-display text-3xl">Hello{name ? `, ${name.split(' ')[0]}` : ''}</h1>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[['/stock/ADJUST', 'Stock Adjustment'], ['/stock/STOCKTAKE', 'Stock Take'], ['/products/stock', 'Product Stock'], ['/products', 'Products & photos']].map(([to, l]) => (
+          <Link key={to} to={to} className="card p-4 font-semibold text-ink-900 hover:ring-2 hover:ring-brand-200">{l} →</Link>
+        ))}
+      </div>
+      <div className="card p-5">
+        <h3 className="mb-3 flex items-center gap-2 font-semibold text-ink-900"><AlertTriangle size={16} className="text-rose-500" /> Low stock ({lowStock.length})</h3>
+        {!lowStock.length ? <div className="text-sm text-ink-400">All products are above their minimum stock.</div> : (
+          <table className="table">
+            <thead><tr><th>Code</th><th>Product</th><th className="num">Stock</th><th className="num">Minimum</th></tr></thead>
+            <tbody>{lowStock.map((p) => <tr key={p.id}><td>{p.code}</td><td>{p.name}</td><td className="num font-semibold text-rose-600">{Number(p.qty)}</td><td className="num">{Number(p.min_stock)}</td></tr>)}</tbody>
+          </table>
+        )}
       </div>
     </div>
   );

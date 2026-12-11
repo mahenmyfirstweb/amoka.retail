@@ -133,3 +133,9 @@ export function useAuth() {
   if (!c) throw new Error('useAuth outside AuthProvider');
   return c;
 }
+
+/** Store keeper etc.: cost, margin, prices and sales money are hidden ("hide_prices"; never for ADMIN). */
+export function useHidePrices() {
+  const { can, profile } = useAuth();
+  return can('hide_prices') && String(profile?.role ?? '').toUpperCase() !== 'ADMIN';
+}

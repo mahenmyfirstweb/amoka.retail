@@ -81,7 +81,7 @@ export async function tidyAllPhotos(onProgress: (done: number, total: number, fa
  * Main photo + gallery for a product. Main photo is products.image_url; extra photos go to product_images.
  * `onMainChange` updates the form value; it is saved with the product.
  */
-export function ProductImages({ product, editable, onMainChange, large }: { product: Row; editable: boolean; onMainChange: (url: string | null) => void; large?: boolean }) {
+export function ProductImages({ product, editable, onMainChange, large, autoSave }: { product: Row; editable: boolean; onMainChange: (url: string | null) => void; large?: boolean; autoSave?: boolean }) {
   const [zoom, setZoom] = useState<string | null>(null);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -105,7 +105,7 @@ export function ProductImages({ product, editable, onMainChange, large }: { prod
         }
       }
       refetch();
-      toast('ok', asMain ? 'Photo uploaded — click Save' : 'Photos added');
+      toast('ok', asMain ? (autoSave ? 'Photo saved' : 'Photo uploaded — click Save') : 'Photos added');
     } catch (e) {
       toast('err', (e as Error).message);
     } finally {
