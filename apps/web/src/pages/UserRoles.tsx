@@ -12,7 +12,7 @@ import { PageHeader, useToast } from '../components/ui';
 import { INDIA_ROLES, itemRegion, MENU, menuVisible, type Group, type Item } from '../components/Layout';
 import { AREAS, ROLES } from './Admin';
 import { REPORT_MODULES, REPORTS, reportKey, type ReportDef } from './ReportCenter';
-import { CheckSquare, Square } from 'lucide-react';
+import { Check, CheckSquare, Pencil, Square } from 'lucide-react';
 import { actArea, READ_ONLY, type Act } from '../lib/pageCan';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -116,6 +116,7 @@ export default function UserRoles() {
   const [role, setRoleRaw] = useState('SALESMAN');
   const [tab, setTab] = useState<'module' | 'reports'>('module');
   const [busy, setBusy] = useState(false);
+  const [editMode, setEditMode] = useState(false);
   const { data: perms = [], refetch } = useQuery({
     queryKey: ['role_permissions'],
     queryFn: async () => ((await supabase.from('role_permissions').select('*')).data ?? []) as Row[],
@@ -141,7 +142,11 @@ export default function UserRoles() {
 
   function setRole(r: string) {
     if (dirty && !confirm('You have changes that are not saved. Leave them?')) return;
-    setDraft(null); setRoleRaw(r);
+    setDraft(null); setEditMode(false); setRoleRaw(r);
+  }
+  function cancel() {
+    if (dirty && !confirm('Leave without saving your changes?')) return;
+    setDraft(null); setEditMode(false);
   }
   /** Change the working copy (nothing is saved until Save). */
   function edit(fn: (w: Work) => void) {
@@ -180,6 +185,7 @@ export default function UserRoles() {
         return;
       }
       setDraft(null);
+      setEditMode(false);
       reload();
       toast('ok', `Saved access for ${role}`);
     } finally { setBusy(false); }
@@ -189,23 +195,38 @@ export default function UserRoles() {
   const groups = MENU.filter((g) => (tab === 'reports') === /report/i.test(g.label));
   const allOn = AREAS.every(([a]) => RESTRICT.includes(a) || P.has(a)) && MENU.every((g) => W.usable(g).every((i) => W.rowAllOn(g, i))) && REPORTS.every(W.repShows);
 
+  const rowAny = (g: Group, i: Item) => !W.na(g, i) && (W.shows(g, i) || W.acts(i).some((c) => W.actOn(i, c)));
+  const rows = (g: Group) => (editMode ? g.items : g.items.filter((i) => rowAny(g, i)));
+  const shownGroups = groups.filter((g) => rows(g).length);
+  const others = editMode ? OTHER : OTHER.filter(([a]) => P.has(a));
+  /** edit mode: a tick box; view mode: ✓ or a dash */
+  const box = (on: boolean, change: (v: boolean) => void, title?: string, disabled = false) => editMode
+    ? <input type="checkbox" title={title} className="h-4 w-4 accent-emerald-600" disabled={busy || disabled} checked={on} onChange={(e) => change(e.target.checked)} />
+    : on ? <Check size={16} className="mx-auto text-emerald-600" /> : <span className="text-ink-200">—</span>;
+  const head = (on: boolean, change: (v: boolean) => void, disabled = false) => editMode &&
+    <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy || disabled} checked={on} onChange={(e) => change(e.target.checked)} />;
+
   return (
     <div>
-      <PageHeader title="User Roles" subtitle="Choose a user group, tick what it may see and do, then press Save." />
+      <PageHeader title="User Roles" subtitle={editMode ? 'Tick what this group may see and do, then press Save.' : 'What each user group may see and do. Press Edit to change.'} />
       <div className="card mb-3 flex flex-wrap items-end gap-4 p-4">
         <label className="block w-64"><span className="label">User Group</span>
           <select className="input" value={role} onChange={(e) => setRole(e.target.value)}>
             {ROLES.map((r) => <option key={r}>{r}</option>)}
           </select>
         </label>
-        <div className="flex items-center gap-2 pb-1">
-          <button className="btn-secondary" disabled={busy || allOn} onClick={() => edit((w) => w.selectAll(true))}><CheckSquare size={15} /> Select all</button>
-          <button className="btn-secondary text-rose-600" disabled={busy} onClick={() => edit((w) => w.selectAll(false))}><Square size={15} /> Clear all</button>
-        </div>
+        {editMode && (
+          <div className="flex items-center gap-2 pb-1">
+            <button className="btn-secondary" disabled={busy || allOn} onClick={() => edit((w) => w.selectAll(true))}><CheckSquare size={15} /> Select all</button>
+            <button className="btn-secondary text-rose-600" disabled={busy} onClick={() => edit((w) => w.selectAll(false))}><Square size={15} /> Clear all</button>
+          </div>
+        )}
         <div className="ml-auto flex items-center gap-2 pb-1">
-          {dirty && <span className="text-xs font-semibold text-amber-600">Not saved yet</span>}
-          <button className="btn-secondary" disabled={busy || !dirty} onClick={() => setDraft(null)}>Cancel</button>
-          <button className="btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+          {editMode ? <>
+            {dirty && <span className="text-xs font-semibold text-amber-600">Not saved yet</span>}
+            <button className="btn-secondary" disabled={busy} onClick={cancel}>Cancel</button>
+            <button className="btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+          </> : <button className="btn-primary" onClick={() => setEditMode(true)}><Pencil size={15} /> Edit</button>}
         </div>
       </div>
 
@@ -220,12 +241,12 @@ export default function UserRoles() {
             <tr><th className="px-3 py-2.5">Module</th><th className="px-3 py-2.5">Sub Module</th><th className="px-3 py-2.5 text-center">Have View</th>{COLS.map(([, l]) => <th key={l} className="px-3 py-2.5 text-center">{l}</th>)}</tr>
           </thead>
           <tbody>
-            {groups.map((g) => (
+            {shownGroups.map((g) => (
               <Fragment key={g.label}>
                 <tr className="border-t border-ink-200 bg-ink-50/60"><td colSpan={8} className="px-3 py-2 font-bold text-ink-900">
-                  <label className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy || !W.usable(g).length} checked={W.groupAllOn(g)} onChange={(e) => edit((w) => { for (const i of g.items) w.setRow(g, i, e.target.checked); })} /> {g.label}</label>
+                  <label className="flex items-center gap-2">{head(W.groupAllOn(g), (v) => edit((w) => { for (const i of g.items) w.setRow(g, i, v); }), !W.usable(g).length)} {g.label}</label>
                 </td></tr>
-                {g.items.map((i) => {
+                {rows(g).map((i) => {
                   if (W.na(g, i)) return (
                     <tr key={i.to} className="border-t border-ink-100 text-ink-300">
                       <td /><td className="px-3 py-2 pl-9">{i.label}</td>
@@ -236,16 +257,12 @@ export default function UserRoles() {
                     <tr key={i.to} className="border-t border-ink-100 hover:bg-gold-50/30">
                       <td />
                       <td className="px-3 py-2">
-                        <label className="flex items-center gap-2">
-                          <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy} checked={W.rowAllOn(g, i)}
-                            onChange={(e) => edit((w) => w.setRow(g, i, e.target.checked))} />
-                          {i.label}
-                        </label>
+                        <label className="flex items-center gap-2">{head(W.rowAllOn(g, i), (v) => edit((w) => w.setRow(g, i, v)))} {i.label}</label>
                       </td>
-                      <td className="px-3 py-2 text-center"><input type="checkbox" className="h-4 w-4 accent-emerald-600" disabled={busy} checked={W.shows(g, i)} onChange={(e) => edit((w) => w.setView(g, i, e.target.checked))} /></td>
+                      <td className="px-3 py-2 text-center">{box(W.shows(g, i), (v) => edit((w) => w.setView(g, i, v)))}</td>
                       {COLS.map(([c]) => (
                         <td key={c} className="px-3 py-2 text-center">
-                          {actArea(i.to, c) ? <input type="checkbox" title={AREAS.find(([k]) => k === actArea(i.to, c))?.[1]} className="h-4 w-4 accent-emerald-600" disabled={busy} checked={W.actOn(i, c)} onChange={(e) => edit((w) => w.setAct(g, i, c, e.target.checked))} />
+                          {actArea(i.to, c) ? box(W.actOn(i, c), (v) => edit((w) => w.setAct(g, i, c, v)), AREAS.find(([k]) => k === actArea(i.to, c))?.[1])
                             : c === 'add' && READ_ONLY.has(i.to) ? <span className="text-[10px] text-ink-300">view only</span> : null}
                         </td>
                       ))}
@@ -254,16 +271,19 @@ export default function UserRoles() {
                 })}
               </Fragment>
             ))}
-            {tab === 'module' && (
+            {tab === 'module' && !editMode && !shownGroups.length && (
+              <tr><td colSpan={8} className="px-3 py-8 text-center text-ink-400">No pages given to {role} yet — press Edit to give access.</td></tr>
+            )}
+            {tab === 'module' && others.length > 0 && (
               <>
                 <tr className="border-t border-ink-200 bg-ink-50/60"><td colSpan={8} className="px-3 py-2 font-bold text-ink-900">Other access</td></tr>
-                {OTHER.map(([a, label]) => (
+                {others.map(([a, label]) => (
                   <tr key={a} className="border-t border-ink-100 hover:bg-gold-50/30">
                     <td />
                     <td className="px-3 py-2" colSpan={7}>
                       <label className="flex items-center gap-2">
-                        <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy} checked={P.has(a)}
-                          onChange={(e) => edit((w) => { if (e.target.checked) w.P.add(a); else w.P.delete(a); })} />
+                        {editMode ? <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy} checked={P.has(a)}
+                          onChange={(e) => edit((w) => { if (e.target.checked) w.P.add(a); else w.P.delete(a); })} /> : <Check size={16} className="text-emerald-600" />}
                         {label}
                       </label>
                     </td>
@@ -272,37 +292,39 @@ export default function UserRoles() {
               </>
             )}
             {tab === 'reports' && REPORT_MODULES.map((m) => {
-              const list = REPORTS.filter((r) => r.module === m);
+              const all = REPORTS.filter((r) => r.module === m);
+              const list = editMode ? all : all.filter(W.repShows);
               if (!list.length) return null;
               return (
                 <Fragment key={m}>
                   <tr className="border-t border-ink-200 bg-ink-50/60">
                     <td colSpan={8} className="px-3 py-2 font-bold text-ink-900">
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy} checked={list.every(W.repShows)}
-                          onChange={(e) => edit((w) => w.setReports(list, e.target.checked))} />
-                        {m}
-                      </label>
+                      <label className="flex items-center gap-2">{head(all.every(W.repShows), (v) => edit((w) => w.setReports(all, v)))} {m}</label>
                     </td>
                   </tr>
                   {list.map((r) => (
                     <tr key={r.id} className="border-t border-ink-100 hover:bg-gold-50/30">
                       <td />
                       <td className="px-3 py-2">{r.name}{r.region && <span className="ml-2 text-[10px] font-semibold text-ink-400">{r.region === 'IN' ? 'INDIA' : 'SINGAPORE'}</span>}</td>
-                      <td className="px-3 py-2 text-center"><input type="checkbox" className="h-4 w-4 accent-emerald-600" disabled={busy} checked={W.repShows(r)} onChange={(e) => edit((w) => w.setReports([r], e.target.checked))} /></td>
+                      <td className="px-3 py-2 text-center">{box(W.repShows(r), (v) => edit((w) => w.setReports([r], v)))}</td>
                       <td colSpan={5} />
                     </tr>
                   ))}
                 </Fragment>
               );
             })}
+            {tab === 'reports' && !editMode && !REPORTS.some(W.repShows) && (
+              <tr><td colSpan={8} className="px-3 py-8 text-center text-ink-400">No reports given to {role}.</td></tr>
+            )}
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-ink-500">
-        Every tick is for that page only (Delete on Quotes does not change Delete on Orders). Tick a module name to select / unselect all its pages, or the page name for all its boxes.
-        “view only” = a report / balance screen. Hover a box to see the permission behind it. Sales app features are under <b>Mobile User Roles</b>.
-      </p>
+      {editMode && (
+        <p className="mt-3 text-xs text-ink-500">
+          Every tick is for that page only (Delete on Quotes does not change Delete on Orders). Tick a module name to select / unselect all its pages, or the page name for all its boxes.
+          “view only” = a report / balance screen. Hover a box to see the permission behind it. Sales app features are under <b>Mobile User Roles</b>.
+        </p>
+      )}
     </div>
   );
 }
