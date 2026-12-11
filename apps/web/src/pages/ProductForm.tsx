@@ -74,6 +74,11 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
     enabled: !isNew,
     queryFn: async () => Number((await supabase.rpc('product_avg_cost', { p_product: Number(id) })).data ?? 0),
   });
+  const { data: stockTotal } = useQuery({
+    queryKey: ['product-stock-total', id],
+    enabled: !isNew && view,
+    queryFn: async () => ((await supabase.from('stocks').select('qty').eq('product_id', Number(id))).data ?? []).reduce((a, r) => a + Number(r.qty), 0),
+  });
   // Suggestions for free-text masters
   const { data: suggest } = useQuery({
     queryKey: ['product-suggest'],
@@ -217,10 +222,20 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
                   <V label="Country of origin" value={p.country_of_origin} />
                   <V label="Department" value={p.department} />
                   <V label="Product group" value={p.product_group} />
-                  <V label="Min stock alert" value={p.min_stock ? `${qtyFmt(p.min_stock)} ${unit}` : null} />
                   <V label="Display order" value={p.display_order} />
                   {p.specification && <div className="col-span-full"><V label="Specification" value={p.specification} /></div>}
                 </dl>
+              </div>
+            </div>
+            <div className="card p-5">
+              <div className="mb-3 text-sm font-semibold text-ink-700">Stock</div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <Tile label={`Stock now (all warehouses)`} value={p.track_stock ? `${qtyFmt(stockTotal ?? 0)} ${unit}` : 'Not tracked'}
+                  sub={p.track_stock && per > 1 ? `${qtyFmt(Math.floor((stockTotal ?? 0) / per))} ${ctnUnit} + ${qtyFmt((stockTotal ?? 0) % per)} ${unit}` : undefined}
+                  tone={p.track_stock && num(p.min_stock) > 0 && (stockTotal ?? 0) <= num(p.min_stock) ? 'bad' : undefined} strong />
+                <Tile label="Minimum stock alert" value={num(p.min_stock) > 0 ? `${qtyFmt(p.min_stock)} ${unit}` : 'Not set'}
+                  sub={p.track_stock && num(p.min_stock) > 0 ? ((stockTotal ?? 0) <= num(p.min_stock) ? 'Low stock — reorder' : 'Stock is OK') : undefined}
+                  tone={p.track_stock && num(p.min_stock) > 0 ? ((stockTotal ?? 0) <= num(p.min_stock) ? 'bad' : 'good') : undefined} />
               </div>
             </div>
             <div className="card p-5">
@@ -565,14 +580,19 @@ function PriceLog({ productId }: { productId: number }) {
   });
   return (
     <table className="table">
-      <thead><tr><th>Date</th><th className="num">Sales price</th><th className="num">Cost</th></tr></thead>
+      <thead><tr><th className="w-56">Date</th><th className="num w-48">Sales price</th><th className="num w-48">Cost</th><th /></tr></thead>
       <tbody>
-        {(rows as Row[]).map((r) => (
-          <tr key={r.id}><td>{dateTimeFmt(r.created_at)}</td>
-            <td className="num">{money(r.old_sell_price)} → <b>{money(r.new_sell_price)}</b></td>
-            <td className="num">{money(r.old_cost_price)} → <b>{money(r.new_cost_price)}</b></td></tr>
-        ))}
-        {!rows.length && <tr><td colSpan={3} className="text-center text-ink-400">No price changes yet</td></tr>}
+        {(rows as Row[]).map((r) => {
+          const cell = (a: unknown, b: unknown) => Number(a) === Number(b)
+            ? <span className="text-ink-300">{money(Number(b))} · no change</span>
+            : <span>{money(Number(a))} → <b className={Number(b) > Number(a) ? 'text-emerald-700' : 'text-rose-600'}>{money(Number(b))}</b></span>;
+          return (
+            <tr key={r.id}><td className="whitespace-nowrap">{dateTimeFmt(r.created_at)}</td>
+              <td className="num">{cell(r.old_sell_price, r.new_sell_price)}</td>
+              <td className="num">{cell(r.old_cost_price, r.new_cost_price)}</td><td /></tr>
+          );
+        })}
+        {!rows.length && <tr><td colSpan={4} className="text-center text-ink-400">No price changes yet</td></tr>}
       </tbody>
     </table>
   );
