@@ -21,7 +21,7 @@ export default function Products() {
   const nav = useNavigate();
   const toast = useToast();
   const [search, setSearch] = useState('');
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryId, setCategoryId] = useState(() => new URLSearchParams(location.search).get('category') ?? '');
   const [page, setPage] = useState(1);
   const [showInactive, setShowInactive] = useState(false);
   const { path: catPath, withSubs } = useCategories();

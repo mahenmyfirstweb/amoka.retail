@@ -17,6 +17,7 @@ import MasterPage from './pages/MasterPage';
 import Products, { PriceChanges, ProductStock, StockMovements } from './pages/Products';
 import ProductBulk from './pages/ProductBulk';
 import CartonSizes from './pages/CartonSizes';
+import Categories from './pages/Categories';
 import ProductForm from './pages/ProductForm';
 import UserGroups from './pages/UserGroups';
 import UserRoles from './pages/UserRoles';
@@ -200,6 +201,8 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="products" element={<Products />} />
                   <Route path="products/bulk" element={<ProductBulk />} />
                   <Route path="products/cartons" element={<CartonSizes />} />
+                  <Route path="categories" element={<Categories />} />
+                  <Route path="m/categories" element={<Navigate to="/categories" replace />} />
                   <Route path="products/new" element={<ProductForm />} />
                   <Route path="products/edit/:id" element={<ProductForm key="edit" />} />
                   <Route path="products/view/:id" element={<ProductForm key="view" view />} />

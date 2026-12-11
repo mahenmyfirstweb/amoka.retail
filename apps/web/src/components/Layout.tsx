@@ -94,7 +94,7 @@ export const MENU: Group[] = [
     region: 'SG',
     icon: <Package size={17} />,
     items: [
-      { to: '/m/categories', label: 'Category & Sub Category' },
+      { to: '/categories', label: 'Category & Sub Category' },
       { to: '/m/uoms', label: 'UOM' },
       { to: '/m/brands', label: 'Brand' },
       { to: '/products', label: 'Products' },
