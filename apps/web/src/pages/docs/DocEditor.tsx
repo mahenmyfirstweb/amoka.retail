@@ -62,7 +62,7 @@ export default function DocEditor({ kind }: { kind: DocKind }) {
     (async () => {
       const { data: raw, error: e } = await supabase
         .from(def.table)
-        .select(`*, party:${def.partyTable}(*), lines:${def.linesTable}(*, product:products(code, name, taxable, uom:uoms(code)))`)
+        .select(`*, party:${def.partyTable}(*), lines:${def.linesTable}(*, product:products(code, name, taxable, uom:uoms!uom_id(code)))`)
         .eq('id', Number(loadId))
         .single();
       const d = raw as Row | null;

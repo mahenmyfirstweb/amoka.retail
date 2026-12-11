@@ -60,7 +60,7 @@ export default function DocView({ kind }: { kind: DocKind }) {
         .from(def.table)
         .select(
           `*, party:${def.partyTable}(*), location:locations(name, address, phone), user:profiles(full_name, username),
-           lines:${def.linesTable}(*, product:products(code, pcs_per_carton, uom:uoms(code))),
+           lines:${def.linesTable}(*, product:products(code, pcs_per_carton, uom:uoms!uom_id(code))),
            source:${def.table}!source_id(id, doc_no, type),
            allocations:${allocTable}(amount, ${payRel})`,
         )

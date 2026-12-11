@@ -23,7 +23,7 @@ export default function CartonSizes() {
   const { data = [], error, isLoading } = useQuery({
     queryKey: ['carton-sizes'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('products').select('id, code, name, category_id, pcs_per_carton, uom:uoms(code)').eq('is_active', true).order('name').limit(5000);
+      const { data, error } = await supabase.from('products').select('id, code, name, category_id, pcs_per_carton, uom:uoms!uom_id(code)').eq('is_active', true).order('name').limit(5000);
       if (error) throw error;
       return data as Row[];
     },

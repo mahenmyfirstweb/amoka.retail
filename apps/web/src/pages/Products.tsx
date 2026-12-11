@@ -26,7 +26,7 @@ export default function Products() {
   const { path: catPath, withSubs } = useCategories();
 
   const list = useTable('products', {
-    select: '*, category:categories(name), uom:uoms(code), stocks(qty)',
+    select: '*, category:categories(name), uom:uoms!uom_id(code), stocks(qty)',
     key: [search, categoryId, page, withSubs(Number(categoryId)).length],
     build: (q) => {
       if (search) q = q.or(`code.ilike.${like(search)},name.ilike.${like(search)},barcode.eq.${search.replace(/[,()]/g, '')}`);
@@ -122,7 +122,7 @@ export function ProductStock() {
   const [search, setSearch] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
   const list = useTable('products', {
-    select: 'id, code, name, cost_price, sell_price, min_stock, category:categories(name), uom:uoms(code), stocks(qty, location_id)',
+    select: 'id, code, name, cost_price, sell_price, min_stock, category:categories(name), uom:uoms!uom_id(code), stocks(qty, location_id)',
     key: [search, categoryId, withSubs(Number(categoryId)).length],
     build: (q) => {
       q = q.eq('track_stock', true).eq('is_active', true);

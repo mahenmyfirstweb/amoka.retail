@@ -113,7 +113,7 @@ export function IntakeEdit() {
 
   useEffect(() => {
     if (!id) return;
-    supabase.from('stock_intakes').select('*, lines:stock_intake_lines(*, product:products(code, name, pcs_per_carton, uom:uoms(code)))').eq('id', Number(id)).single().then(({ data }) => {
+    supabase.from('stock_intakes').select('*, lines:stock_intake_lines(*, product:products(code, name, pcs_per_carton, uom:uoms!uom_id(code)))').eq('id', Number(id)).single().then(({ data }) => {
       if (!data) return;
       setReadyDate(data.ready_date); setRef(data.shipment_ref ?? ''); setNotes(data.notes ?? ''); setOrigin(data.origin ?? '');
       setLines((data.lines as Row[]).sort((a, b) => a.line_no - b.line_no).map((l) => {
@@ -235,7 +235,7 @@ export function IntakeView() {
     queryKey: ['intake', id],
     queryFn: async () => {
       const { data, error } = await supabase.from('stock_intakes')
-        .select('*, location:locations(name), creator:profiles!stock_intakes_created_by_fkey(full_name), approver:profiles!stock_intakes_approved_by_fkey(full_name), lines:stock_intake_lines(*, product:products(code, name, pcs_per_carton, uom:uoms(code)))')
+        .select('*, location:locations(name), creator:profiles!stock_intakes_created_by_fkey(full_name), approver:profiles!stock_intakes_approved_by_fkey(full_name), lines:stock_intake_lines(*, product:products(code, name, pcs_per_carton, uom:uoms!uom_id(code)))')
         .eq('id', Number(id)).single();
       if (error) throw new Error(error.message);
       return data as Row;

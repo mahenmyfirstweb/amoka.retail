@@ -248,7 +248,7 @@ export function SalesReturn() {
   const { data: invLines = [] } = useQuery({
     queryKey: ['inv-lines', invoiceId],
     enabled: !!invoiceId,
-    queryFn: async () => (await supabase.from('sales_lines').select('product_id, description, qty, price, product:products(code, image_url, uom:uoms(code))').eq('doc_id', invoiceId!).order('line_no')).data ?? [],
+    queryFn: async () => (await supabase.from('sales_lines').select('product_id, description, qty, price, product:products(code, image_url, uom:uoms!uom_id(code))').eq('doc_id', invoiceId!).order('line_no')).data ?? [],
   });
 
   // When an invoice is chosen, list its items (qty 0) so the salesman just enters return qty.

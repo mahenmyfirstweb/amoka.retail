@@ -46,7 +46,7 @@ function ContainerInvoiceModal({ intake, seller, buyer, onClose }: { intake: Row
     queryKey: ['container-products', intake.id],
     queryFn: async () => {
       const ids = (intake.lines as Row[]).map((l) => l.product_id);
-      return ((await supabase.from('products').select('id, code, name, cost_price, import_cost, uom:uoms(code)').in('id', ids)).data ?? []) as Row[];
+      return ((await supabase.from('products').select('id, code, name, cost_price, import_cost, uom:uoms!uom_id(code)').in('id', ids)).data ?? []) as Row[];
     },
   });
   const [margin, setMargin] = useState('10');

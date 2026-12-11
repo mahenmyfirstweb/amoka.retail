@@ -212,7 +212,7 @@ export function OrderView() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('sales_docs')
-        .select('*, customer:customers(*), user:profiles(full_name, username), lines:sales_lines(*, product:products(code, image_url, pcs_per_carton, uom:uoms(code))), allocations:receipt_allocations(amount, receipt:receipts(status, paymode:paymodes(name)))')
+        .select('*, customer:customers(*), user:profiles(full_name, username), lines:sales_lines(*, product:products(code, image_url, pcs_per_carton, uom:uoms!uom_id(code))), allocations:receipt_allocations(amount, receipt:receipts(status, paymode:paymodes(name)))')
         .eq('id', Number(id))
         .single();
       if (error) throw new Error(error.message);

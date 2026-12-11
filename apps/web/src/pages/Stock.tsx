@@ -93,7 +93,7 @@ export function StockNew({ kind }: { kind: StockKind }) {
     if (kind !== 'TRANSFER' || !rid) return;
     supabase
       .from('stock_requests')
-      .select('*, lines:stock_request_lines(qty, product:products(id, code, name, uom:uoms(code)))')
+      .select('*, lines:stock_request_lines(qty, product:products(id, code, name, uom:uoms!uom_id(code)))')
       .eq('id', rid)
       .single()
       .then(({ data }) => {
@@ -227,7 +227,7 @@ export function StockView({ kind }: { kind: StockKind }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from(c.table)
-        .select(`*, ${isAdj ? 'location:locations(name)' : locSelect}, lines:${c.linesTable}(*, product:products(code, name, uom:uoms(code)))`)
+        .select(`*, ${isAdj ? 'location:locations(name)' : locSelect}, lines:${c.linesTable}(*, product:products(code, name, uom:uoms!uom_id(code)))`)
         .eq('id', Number(id))
         .single();
       if (error) throw new Error(error.message);
