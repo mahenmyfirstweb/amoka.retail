@@ -16,6 +16,7 @@ import Dashboard from './pages/Dashboard';
 import MasterPage from './pages/MasterPage';
 import Products, { PriceChanges, ProductStock, StockMovements } from './pages/Products';
 import ProductBulk from './pages/ProductBulk';
+import CartonSizes from './pages/CartonSizes';
 import { LoaEdit, LoaList, LoaView } from './pages/sg/Loa';
 import { ShippingInstructionEdit, ShippingInstructionList, ShippingInstructionView } from './pages/ShippingInstruction';
 import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages/ExportInvoice';
@@ -190,6 +191,7 @@ createRoot(document.getElementById('root')!).render(
 
                   <Route path="products" element={<Products />} />
                   <Route path="products/bulk" element={<ProductBulk />} />
+                  <Route path="products/cartons" element={<CartonSizes />} />
                   <Route path="products/stock" element={<ProductStock />} />
                   <Route path="products/price-changes" element={<PriceChanges />} />
                   <Route path="prices/customer" element={<PriceList kind="customer" />} />

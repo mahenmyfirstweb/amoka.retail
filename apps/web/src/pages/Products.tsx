@@ -160,6 +160,7 @@ export default function Products() {
           can('products') && (
             <div className="flex gap-2">
             <button className="btn-secondary" onClick={() => nav('/products/bulk')}><Plus size={16} /> Add by category</button>
+            <button className="btn-secondary" onClick={() => nav('/products/cartons')}>Carton sizes</button>
             <button className="btn-primary" onClick={() => setEditing({ is_active: true, taxable: true, track_stock: true, pcs_per_carton: 1 })}>
               <Plus size={16} /> New Product
             </button>
