@@ -19,7 +19,7 @@ export function Home() {
   // Admin: the same company figures as the office dashboard (today / this week / this month)
   const { data: dash } = useQuery({
     queryKey: ['admin-dash', company?.id],
-    enabled: online && isAdmin,
+    enabled: online && !!profile, // admin: all figures; salesmen: total receivable only
     refetchInterval: 120_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('dashboard_summary', { p_location: null, p_company: company?.id ?? null });
@@ -65,6 +65,14 @@ export function Home() {
         </div>}
       </div>
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
+        {!isAdmin && dash?.receivable && (
+          <div className="px-4 pt-4">
+            <div className="rounded-2xl border border-ink-100 bg-white p-3 shadow-sm">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">Total receivable{company?.name ? ` · ${company.name}` : ''}</div>
+              <div className="mt-1 text-lg font-bold leading-tight tabular-nums text-ink-900">{settings?.currency ?? ''} {money(Number(dash.receivable.total ?? 0))}</div>
+            </div>
+          </div>
+        )}
         {isAdmin && dash?.sales && (
           <div className="px-4 pt-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">Company sales{company?.name ? ` · ${company.name}` : ''}</div>
