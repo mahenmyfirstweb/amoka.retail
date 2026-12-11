@@ -395,7 +395,7 @@ export function Statement() {
   const toast = useToast();
   const { settings, profile } = useStore();
   // Sending the outstanding statement as a PDF / on WhatsApp is for admin users only.
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = String(profile?.role ?? '').toUpperCase() === 'ADMIN';
   const customer = useCustomer(customerId);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [from, setFrom] = useState(isoDate(new Date(new Date().getFullYear(), new Date().getMonth() - 2, 1)));

@@ -15,7 +15,7 @@ import { Sheet, TopBar, useToast, CompanyPicker , useCan } from '../ui';
 export function Home() {
   const can = useCan();
   const { profile, customer, pending, online, products, customers, lastSync, settings, permissions, company } = useStore();
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = String(profile?.role ?? '').toUpperCase() === 'ADMIN';
   // Admin: the same company figures as the office dashboard (today / this week / this month)
   const { data: dash } = useQuery({
     queryKey: ['admin-dash', company?.id],
@@ -91,7 +91,7 @@ export function Home() {
           {can('m_customers') && <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />}
           {can('receipts') && <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />}
           {can('sales_return') && <Tile icon={<Undo2 size={22} />} title="Sales returns" sub="New return & returns list" onClick={() => nav('/orders?type=RETURN')} />}
-          {(can('m_statement') || profile?.role === 'admin') && <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />}
+          {(can('m_statement') || String(profile?.role ?? '').toUpperCase() === 'ADMIN') && <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />}
           {can('receipts') && <Tile icon={<HandCoins size={22} />} title={team ? 'All receipts' : 'My receipts'} sub="Payments collected" onClick={() => nav('/receipts')} />}
           {can('m_expense') && <Tile icon={<Receipt size={22} />} title="My expenses" sub="Claim with receipt photo" onClick={() => nav('/expenses')} />}
           {can('m_fuel') && <Tile icon={<FuelIcon size={22} />} title="Diesel top-up" sub="Litres, time & proof" onClick={() => nav('/fuel')} />}
