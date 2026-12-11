@@ -68,11 +68,12 @@ export function Home() {
         {isAdmin && dash?.sales && (
           <div className="px-4 pt-4">
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">Company sales{company?.name ? ` · ${company.name}` : ''}</div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {[
                 ['Today', dash.sales.today, `${dash.sales.today_count ?? 0} inv`, '/orders?day=today'],
                 ['This week', dash.sales.week, '', ''],
                 ['This month', dash.sales.month, `${dash.sales.month_count ?? 0} inv`, ''],
+                [`Year ${new Date().getFullYear()}`, dash.sales.year, `${dash.sales.year_count ?? 0} inv`, ''],
               ].map(([l, v, sub, to]) => (
                 <button key={l as string} disabled={!to} onClick={() => to && nav(to as string)}
                   className="rounded-2xl border border-ink-100 bg-white p-3 text-left shadow-sm">

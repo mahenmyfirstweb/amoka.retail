@@ -2,7 +2,7 @@ import { BrandLogo } from '../components/Brand';
 import { ExportShipmentStatus } from './IndiaItems';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, CalendarDays, Clock4, Package, ShoppingBag, TrendingUp, Truck, Wallet } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Clock4, Package, ShoppingBag, TrendingUp, Truck, Wallet, BarChart3 } from 'lucide-react';
 import { rpc, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useActiveCompany } from '../lib/company';
@@ -69,6 +69,7 @@ export default function Dashboard() {
         <Stat label="Sales today" value={`${cur} ${money(d.sales.today)}`} sub={`${d.sales.today_count} invoices`} icon={<ShoppingBag size={18} />} />
         <Stat label="This week" value={`${cur} ${money(d.sales.week)}`} icon={<CalendarDays size={18} />} />
         <Stat label="This month" value={`${cur} ${money(d.sales.month)}`} sub={`${d.sales.month_count} invoices`} icon={<TrendingUp size={18} />} />
+        <Stat label={`This year (${new Date().getFullYear()})`} value={`${cur} ${money(d.sales.year ?? 0)}`} sub={`${d.sales.year_count ?? 0} invoices`} icon={<BarChart3 size={18} />} />
         <Stat label="Purchases this month" value={`${cur} ${money(d.purchase_month)}`} icon={<Truck size={18} />} />
         <Stat label="Receivable" value={`${cur} ${money(d.receivable.total)}`} sub={<span className={d.receivable.overdue > 0 ? 'text-rose-600' : ''}>{money(d.receivable.overdue)} overdue</span>} icon={<Wallet size={18} />} />
         <Stat label="Payable" value={`${cur} ${money(d.payable)}`} icon={<Wallet size={18} />} />
