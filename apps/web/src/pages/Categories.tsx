@@ -65,7 +65,7 @@ export default function Categories() {
     return true;
   }
   async function add(name: string, parent: Row | null) {
-    const n = name.trim();
+    const n = name.trim().toUpperCase();
     if (!n) return;
     if ((data?.cats ?? []).some((c) => c.name.toLowerCase() === n.toLowerCase() && (c.parent_id ?? null) === (parent?.id ?? null))) return toast('err', `"${n}" is already there`);
     const code = makeCode(n, parent?.code ?? null, taken);
@@ -73,7 +73,7 @@ export default function Categories() {
     if (done) { if (parent) setNewSub(''); else setNewMain(''); }
   }
   async function rename(c: Row) {
-    const n = editName.trim();
+    const n = editName.trim().toUpperCase();
     setEditId(null);
     if (!n || n === c.name) return;
     await run(() => supabase.from('categories').update({ name: n }).eq('id', c.id), 'Name changed');
@@ -89,12 +89,12 @@ export default function Categories() {
 
   const nameCell = (c: Row, big = false) => editId === c.id ? (
     <div className="flex flex-1 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-      <input autoFocus className="input py-1" value={editName} onChange={(e) => setEditName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') rename(c); if (e.key === 'Escape') setEditId(null); }} />
+      <input autoFocus className="input py-1" value={editName} onChange={(e) => setEditName(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === 'Enter') rename(c); if (e.key === 'Escape') setEditId(null); }} />
       <button className="btn-ghost p-1.5 text-emerald-600" onClick={() => rename(c)}><Check size={16} /></button>
       <button className="btn-ghost p-1.5" onClick={() => setEditId(null)}><X size={16} /></button>
     </div>
   ) : (
-    <span className={`flex-1 truncate ${big ? 'font-semibold' : 'font-medium'} ${c.is_active ? 'text-ink-900' : 'text-ink-400 line-through'}`}>{c.name}</span>
+    <span className={`flex-1 truncate ${big ? 'font-semibold' : 'text-[15px] font-semibold tracking-wide'} ${c.is_active ? 'text-ink-900' : 'text-ink-400 line-through'}`}>{c.name}</span>
   );
   const tools = (c: Row) => editable && editId !== c.id && (
     <span className="flex shrink-0 items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
@@ -129,7 +129,7 @@ export default function Categories() {
           </div>
           {editable && (
             <form className="flex gap-2 border-t border-ink-100 p-3" onSubmit={(e) => { e.preventDefault(); add(newMain, null); }}>
-              <input className="input" placeholder="New main category name" value={newMain} onChange={(e) => setNewMain(e.target.value)} />
+              <input className="input" placeholder="New main category name" value={newMain} onChange={(e) => setNewMain(e.target.value.toUpperCase())} />
               <button className="btn-primary shrink-0" disabled={busy || !newMain.trim()}><Plus size={16} /> Add</button>
             </form>
           )}
@@ -139,18 +139,23 @@ export default function Categories() {
         <div className="card overflow-hidden">
           {!main ? <div className="p-6 text-sm text-ink-400">Add a main category first.</div> : (
             <>
-              <div className="flex items-center justify-between border-b border-ink-100 bg-ink-50/60 px-4 py-2.5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-ink-500">Sub categories of <span className="text-ink-900">{main.name}</span> ({subs.length})</div>
-                <button className="text-xs font-medium text-gold-700 hover:underline" onClick={() => nav(`/products?category=${main.id}`)}>View products</button>
+              <div className="flex items-center justify-between bg-gradient-to-r from-brand-600 to-grape-500 px-5 py-4 text-white">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">Sub categories of</div>
+                  <div className="font-display text-2xl leading-tight">{main.name}</div>
+                  <div className="mt-0.5 text-xs text-white/80">{subs.length} sub categories · {total(main)} products</div>
+                </div>
+                <button className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/30 hover:bg-white/25" onClick={() => nav(`/products?category=${main.id}`)}>View all products</button>
               </div>
               {count(main.id) > 0 && (
                 <div className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-800">{count(main.id)} products are directly under "{main.name}" without a sub category.</div>
               )}
               <div className="divide-y divide-ink-100">
-                {subs.map((s) => (
-                  <div key={s.id} className="flex items-center gap-2 px-4 py-2.5">
+                {subs.map((s, i) => (
+                  <div key={s.id} className="flex items-center gap-3 px-5 py-3.5 even:bg-ink-50/40 hover:bg-gold-50/60">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>
                     {nameCell(s)}
-                    <button className="flex shrink-0 items-center gap-1 text-xs text-ink-500 hover:text-gold-700" title="View products" onClick={() => nav(`/products?category=${s.id}`)}><Package size={13} /> {count(s.id)}</button>
+                    <button className="flex shrink-0 items-center gap-1 text-xs text-ink-500 hover:text-gold-700" title="View products" onClick={() => nav(`/products?category=${s.id}`)}><span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-200"><Package size={13} /> {count(s.id)} products</span></button>
                     {editable && editId !== s.id && (
                       <select className="input w-36 shrink-0 py-1 text-xs" title="Move to another main category" value={s.parent_id} disabled={busy} onChange={(e) => move(s, Number(e.target.value))}>
                         {mains.map((m) => <option key={m.id} value={m.id}>{m.id === s.parent_id ? `In ${m.name}` : `Move to ${m.name}`}</option>)}
@@ -163,7 +168,7 @@ export default function Categories() {
               </div>
               {editable && (
                 <form className="flex gap-2 border-t border-ink-100 p-3" onSubmit={(e) => { e.preventDefault(); add(newSub, main); }}>
-                  <input className="input" placeholder={`New sub category in ${main.name}`} value={newSub} onChange={(e) => setNewSub(e.target.value)} />
+                  <input className="input" placeholder={`New sub category in ${main.name}`} value={newSub} onChange={(e) => setNewSub(e.target.value.toUpperCase())} />
                   <button className="btn-primary shrink-0" disabled={busy || !newSub.trim()}><Plus size={16} /> Add</button>
                 </form>
               )}
