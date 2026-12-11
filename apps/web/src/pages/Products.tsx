@@ -79,7 +79,7 @@ export default function Products() {
                   const qty = (p.stocks ?? []).reduce((s: number, x: Row) => s + Number(x.qty), 0);
                   const low = p.track_stock && qty <= p.min_stock;
                   return (
-                    <tr key={p.id} className="cursor-pointer" onClick={() => nav(`/products/edit/${p.id}`)}>
+                    <tr key={p.id} className="cursor-pointer" onClick={() => nav(`/products/view/${p.id}`)}>
                       <td className="w-12">
                         {p.image_url ? (
                           <img src={p.image_url} alt="" className="h-9 w-9 rounded-lg object-cover" />

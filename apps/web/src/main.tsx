@@ -201,7 +201,8 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="products/bulk" element={<ProductBulk />} />
                   <Route path="products/cartons" element={<CartonSizes />} />
                   <Route path="products/new" element={<ProductForm />} />
-                  <Route path="products/edit/:id" element={<ProductForm />} />
+                  <Route path="products/edit/:id" element={<ProductForm key="edit" />} />
+                  <Route path="products/view/:id" element={<ProductForm key="view" view />} />
                   <Route path="products/stock" element={<ProductStock />} />
                   <Route path="products/price-changes" element={<PriceChanges />} />
                   <Route path="prices/customer" element={<PriceList kind="customer" />} />

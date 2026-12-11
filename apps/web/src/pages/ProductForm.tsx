@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Save, Trash2 } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useLookup, useSettings, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -30,14 +30,16 @@ type Tab = (typeof TABS)[number][0];
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const num = (v: unknown) => (v === '' || v === null || v === undefined ? 0 : Number(v));
 
-export default function ProductForm() {
+/** view = read-only product page (after Save, or opened from the list); Edit opens the edit page. */
+export default function ProductForm({ view = false }: { view?: boolean }) {
   const { id } = useParams();
   const isNew = !id || id === 'new';
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
   const { can } = useAuth();
-  const editable = can('products');
+  const canEdit = can('products');
+  const editable = canEdit && !view;
   const { data: settings } = useSettings();
   const { categories } = useCategories();
   const { data: uoms = [] } = useLookup('uoms');
@@ -144,7 +146,7 @@ export default function ProductForm() {
     toast('ok', 'Product saved');
     qc.invalidateQueries({ queryKey: ['table', 'products'] });
     qc.invalidateQueries({ queryKey: ['product-form'] });
-    if (isNew) nav(`/products/edit/${data.id}`, { replace: true });
+    nav(`/products/view/${data.id}`, { replace: true });
   }
 
   // ---------- small field helpers ----------
@@ -170,11 +172,12 @@ export default function ProductForm() {
   return (
     <div className="mx-auto max-w-7xl pb-10">
       <PageHeader
-        title={isNew ? 'Add Product' : `Edit Product · ${p.code ?? ''}`}
+        title={isNew ? 'Add Product' : `${view ? 'Product' : 'Edit Product'} · ${p.code ?? ''}`}
         subtitle={isNew ? 'Fill the details and Save' : p.name}
         actions={
           <div className="flex gap-2">
             <button className="btn-secondary" onClick={() => nav('/products')}><ArrowLeft size={16} /> Back</button>
+            {view && canEdit && <button className="btn-primary" onClick={() => nav(`/products/edit/${id}`)}><Pencil size={16} /> Edit</button>}
             {editable && <button className="btn-primary" disabled={busy} onClick={save}><Save size={16} /> {busy ? 'Saving…' : 'Save'}</button>}
           </div>
         }
@@ -298,8 +301,8 @@ export default function ProductForm() {
             )}
           </fieldset>
           {tab === 'bin' && (isNew ? <SaveFirst /> : <BinTab productId={Number(id)} editable={editable} />)}
-          {tab === 'cs' && (isNew ? <SaveFirst /> : <PriceList productId={Number(id)} kind="supplier" editable={can('prices')} />)}
-          {tab === 'cprice' && (isNew ? <SaveFirst /> : <PriceList productId={Number(id)} kind="customer" editable={can('prices')} />)}
+          {tab === 'cs' && (isNew ? <SaveFirst /> : <PriceList productId={Number(id)} kind="supplier" editable={!view && can('prices')} />)}
+          {tab === 'cprice' && (isNew ? <SaveFirst /> : <PriceList productId={Number(id)} kind="customer" editable={!view && can('prices')} />)}
           {tab === 'location' && (isNew ? <SaveFirst /> : <LocationTab productId={Number(id)} unit={unit} per={per} />)}
           {tab === 'history' && (isNew ? <SaveFirst /> : <HistoryTab productId={Number(id)} />)}
           {tab === 'log' && (isNew ? <SaveFirst /> : <PriceLog productId={Number(id)} />)}
@@ -315,7 +318,7 @@ export default function ProductForm() {
       </div>
       {editable && (
         <div className="mt-4 flex justify-end gap-2">
-          <button className="btn-secondary" onClick={() => nav('/products')}>Cancel</button>
+          <button className="btn-secondary" onClick={() => nav(isNew ? '/products' : `/products/view/${id}`)}>Cancel</button>
           <button className="btn-primary" disabled={busy} onClick={save}><Save size={16} /> {busy ? 'Saving…' : 'Save'}</button>
         </div>
       )}
