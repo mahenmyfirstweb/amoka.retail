@@ -160,13 +160,13 @@ export function PackingRegister() {
           <table ref={tableRef} className="table min-w-[920px] table-fixed">
             <colgroup>
               <col style={{ width: 48 }} /><col style={{ width: 64 }} /><col /><col style={{ width: 170 }} />
-              {inward ? <><col style={{ width: 150 }} /><col style={{ width: 160 }} /><col style={{ width: 150 }} /></> : <><col style={{ width: 130 }} /><col style={{ width: 150 }} /><col style={{ width: 200 }} /></>}
+              {inward ? <><col style={{ width: 130 }} /><col style={{ width: 140 }} /><col style={{ width: 150 }} /><col style={{ width: 140 }} /></> : <><col style={{ width: 130 }} /><col style={{ width: 150 }} /><col style={{ width: 200 }} /></>}
               <col style={{ width: 44 }} />
             </colgroup>
             <thead>
               <tr>
                 <th>S.No</th><th>Photo</th><th>Product name</th><th>{k.title} size</th>
-                {inward ? <><th className="num">Qty received</th><th className="num">Total value (₹)</th><th className="num">Price per {k.one}</th></>
+                {inward ? <><th className="num">Old stock</th><th className="num">Qty received</th><th className="num">Total value (₹)</th><th className="num">Price per {k.one}</th></>
                   : <><th className="num">In stock</th><th className="num">Qty used</th><th>Note</th></>}
                 <th />
               </tr>
@@ -204,6 +204,12 @@ export function PackingRegister() {
                     </td>
                     {inward ? (
                       <>
+                        <td className="num">
+                          {!l.product.trim() ? '' : avail === null
+                            ? <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">New {k.one}</span>
+                            : <div><span className="font-semibold text-ink-800">{qty(avail)}</span>
+                                {n(l.qty) > 0 && <div className="text-[11px] text-emerald-700">after: <b>{qty(avail + n(l.qty))}</b></div>}</div>}
+                        </td>
                         <td className="px-1 py-1"><input className={`${CELL} num`} inputMode="numeric" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} /></td>
                         <td className="px-1 py-1"><input className={`${CELL} num`} inputMode="decimal" placeholder="optional" value={l.total} onChange={(e) => setLine(i, { total: e.target.value })} /></td>
                         <td className="num font-medium">{per ? unitPrice(per) : ''}</td>
@@ -225,6 +231,7 @@ export function PackingRegister() {
                 <td colSpan={4} className="text-right">Total</td>
                 {inward ? (
                   <>
+                    <td />
                     <td className="num">{qty(totQty)}</td>
                     <td className="num">{totVal ? inr(totVal) : ''}</td>
                     <td className="num">{totQty && totVal ? <span title="Average price per piece">{unitPrice(totVal / totQty)}</span> : ''}</td>
