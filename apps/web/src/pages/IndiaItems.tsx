@@ -12,6 +12,7 @@ import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, FileText, History, Ima
 import { supabase, rpc, errorMessage } from '../lib/supabase';
 import type { Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { dateFmt, isoDate } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, useToast } from '../components/ui';
 import { ExportButtons } from '../components/ExportButtons';
@@ -49,6 +50,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const [search, setSearch] = useState('');
   const [params] = useSearchParams();
   const [onlyLow, setOnlyLow] = useState(params.get('low') === '1');
@@ -121,7 +123,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title={master ? (category === 'GOODS' ? 'Products' : meta.title) : category === 'GOODS' ? meta.title : `${meta.one} Stock`} subtitle={master ? `${items.data?.length ?? 0} set up — add the name, size and image once; use them in inward / outward` : lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
-        actions={master ? (can(area) ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
+        actions={master ? (canDo('add', area) ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
           {packing ? <>
             <button className="btn-primary" onClick={() => nav(`/india/${meta.path}/inward/new`)}><ArrowDownToLine size={15} /> {meta.one} inward</button>
             <button className="btn-gold" onClick={() => nav(`/india/${meta.path}/outward/new`)}><ArrowUpFromLine size={15} /> {meta.one} outward</button>
@@ -129,7 +131,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
             <button className="btn-secondary" title="Several items on one bill" onClick={() => nav('/india/purchases/new')}><ArrowDownToLine size={15} /> Inward (many items)</button>
             <button className="btn-secondary" title="Several items at once" onClick={() => nav('/india/releases/new')}><ArrowUpFromLine size={15} /> Outward (many items)</button>
           </>}
-          {can(area) && <button className="btn-secondary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> {packing ? `Add ${meta.one.toLowerCase()} details` : `New ${meta.one.toLowerCase()}`}</button>}
+          {canDo('add', area) && <button className="btn-secondary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> {packing ? `Add ${meta.one.toLowerCase()} details` : `New ${meta.one.toLowerCase()}`}</button>}
         </>} />
       <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
         <div className="relative w-72"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-300" /><input className="input pl-9" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
@@ -155,7 +157,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
                   <td className="num">{Number(r.min_stock) ? qty(r.min_stock) : '—'}</td>
                   <td>{r.hsn}</td>
                   <td>{r.is_active ? <Badge color="green">Active</Badge> : <Badge color="gray">Inactive</Badge>}</td>
-                  <td className="text-right">{can(area) && <button className="btn-secondary btn-sm" onClick={() => setEdit({ ...r })}><Pencil size={13} /> Edit</button>}</td>
+                  <td className="text-right">{canDo('edit', area) && <button className="btn-secondary btn-sm" onClick={() => setEdit({ ...r })}><Pencil size={13} /> Edit</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -227,7 +229,7 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
                         <button className="btn-secondary btn-sm ml-1" disabled={!Number(s?.available)} onClick={() => setMove({ item: r, dir: 'OUT', available: Number(s?.available ?? 0) })}><ArrowUpFromLine size={13} /> Out</button>
                       </>}
                       <button className="btn-ghost ml-1 p-1.5" title="History" onClick={() => setHistory(r)}><History size={14} /></button>
-                      {can(area) && <button className="btn-ghost p-1.5" title="Edit" onClick={() => setEdit({ ...r })}><Pencil size={14} /></button>}
+                      {canDo('edit', area) && <button className="btn-ghost p-1.5" title="Edit" onClick={() => setEdit({ ...r })}><Pencil size={14} /></button>}
                     </td>
                   </tr>
                 );

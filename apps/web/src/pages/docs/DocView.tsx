@@ -9,6 +9,7 @@ import { ArrowRightLeft, Ban, FileDown, HandCoins, MessageCircle, Pencil, Printe
 import { supabase, rpc } from '../../lib/supabase';
 import { useSettings, type Row } from '../../lib/data';
 import { useAuth } from '../../lib/auth';
+import { usePageCan } from '../../lib/pageCan';
 import { dateFmt, dateTimeFmt, money, qtyFmt } from '../../lib/format';
 import { BackButton, Badge, ErrorBox, Field, Loading, Modal, StatusBadge, useToast } from '../../components/ui';
 import { kindDef, type DocKind } from './config';
@@ -44,6 +45,7 @@ export default function DocView({ kind }: { kind: DocKind }) {
   const nav = useNavigate();
   const toast = useToast();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const { data: baseSettings } = useSettings();
   const { data: companies } = useCompanies();
   const [voidOpen, setVoidOpen] = useState(false);
@@ -114,9 +116,9 @@ export default function DocView({ kind }: { kind: DocKind }) {
   const isInvoice = kind === 'sales' && doc.type === 'INVOICE';
   // Invoices: edit / delete by their own permission (Admin decides); other documents as before.
   const canEdit = isInvoice
-    ? doc.status !== 'VOID' && can('sales_invoice_edit') && Number(doc.paid) === 0 && Number(doc.credited) === 0 && !doc.linked_purchase_id
-    : t.editable && isOpen && can(t.area);
-  const canVoid = doc.status !== 'VOID' && can(isInvoice ? 'sales_invoice_delete' : 'void_docs');
+    ? doc.status !== 'VOID' && canDo('edit', 'sales_invoice_edit') && Number(doc.paid) === 0 && Number(doc.credited) === 0 && !doc.linked_purchase_id
+    : t.editable && isOpen && canDo('edit', t.area);
+  const canVoid = doc.status !== 'VOID' && canDo('delete', isInvoice ? 'sales_invoice_delete' : 'void_docs');
   const lines = [...doc.lines].sort((a: Row, b: Row) => a.line_no - b.line_no);
   const party = doc.party;
 
@@ -149,7 +151,7 @@ export default function DocView({ kind }: { kind: DocKind }) {
           {canEdit && (
             <button className="btn-secondary" onClick={() => nav(`${def.base}/edit/${doc.id}`, { replace: true })}><Pencil size={15} /> Edit</button>
           )}
-          {isOpen && t.convertTo.filter((c) => can(def.types[c].area)).map((c) => (
+          {isOpen && t.convertTo.filter((c) => canDo('conv', def.types[c].area)).map((c) => (
             <button key={c} className="btn-secondary" onClick={() => nav(`${def.base}/new/${c}?from=${doc.id}`)}>
               <ArrowRightLeft size={15} /> {def.types[c].short}
             </button>

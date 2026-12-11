@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { Pencil, Plus, Sparkles } from 'lucide-react';
 import { like, useLookup, useSave, useTable, type Row } from '../lib/data';
 import { useAuth, useHidePrices } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { dateTimeFmt, money, qtyFmt } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Pager, SearchInput, Tabs, useToast } from '../components/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -18,6 +19,7 @@ const PAGE = 50;
 
 export default function Products() {
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const nav = useNavigate();
   const toast = useToast();
   // Filters live in the address (?q=&category=&page=&inactive=1) so the back arrow returns to the same filtered list.
@@ -58,7 +60,7 @@ export default function Products() {
         title="Products"
         subtitle={`${list.data?.count ?? 0} products`}
         actions={
-          can('products') && (
+          canDo('add', 'products') && (
             <div className="flex gap-2">
             <button className="btn-secondary" onClick={() => nav('/products/bulk')}><Plus size={16} /> Add by category</button>
             <button className="btn-secondary" onClick={() => nav('/products/cartons')}>Carton sizes</button>

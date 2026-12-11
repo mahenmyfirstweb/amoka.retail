@@ -9,6 +9,7 @@ import { FileText, ImageUp, Plus, Trash2 } from 'lucide-react';
 import { supabase, rpc, errorMessage } from '../lib/supabase';
 import type { Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { dateFmt, dateTimeFmt, isoDate } from '../lib/format';
 import { Empty, ErrorBox, Loading, PageHeader, useToast } from '../components/ui';
 import { useUrlState } from '../lib/urlState';
@@ -54,6 +55,7 @@ export function PackingList() {
   const inward = dir !== 'outward';
   const nav = useNavigate();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const [search, setSearch] = useUrlState('q');
   const [from, setFrom] = useUrlState('from', isoDate(new Date(Date.now() - 90 * 86400_000)));
   const [to, setTo] = useUrlState('to');
@@ -68,7 +70,7 @@ export function PackingList() {
       <PageHeader title={`${k.title} ${inward ? 'Inward' : 'Outward'}`} subtitle={`${rows.length} entries · ${qty(totQty)} pcs${totVal ? ` · ${inr(totVal)}` : ''}`}
         actions={<>
           <Link className="btn-secondary" to={`/india/${kind}/${inward ? 'outward' : 'inward'}`}>{inward ? 'Go to outward' : 'Go to inward'}</Link>
-          {can('india_packing') && <button className={inward ? 'btn-primary' : 'btn-gold'} onClick={() => nav(`${base}/new`)}><Plus size={16} /> New {k.one} {inward ? 'inward' : 'outward'}</button>}
+          {canDo('add', 'india_packing') && <button className={inward ? 'btn-primary' : 'btn-gold'} onClick={() => nav(`${base}/new`)}><Plus size={16} /> New {k.one} {inward ? 'inward' : 'outward'}</button>}
         </>} />
       <div className="card mb-4 flex flex-wrap items-center gap-3 p-3">
         <input className="input w-64" placeholder={`Doc no, ${inward ? 'supplier, ' : ''}product…`} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -121,6 +123,7 @@ export function PackingDocView() {
   const qc = useQueryClient();
   const toast = useToast();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const base = `/india/${kind}/${dir}`;
   const doc = useQuery({
     queryKey: [inward ? 'india-purchases' : 'india-releases', 'packing-doc', docId],
@@ -151,8 +154,8 @@ export function PackingDocView() {
     <div className="mx-auto max-w-6xl">
       <PageHeader title={`${k.title} ${inward ? 'Inward' : 'Outward'} · ${d.doc_no}`} subtitle={`${dateFmt(inward ? d.purchase_date : d.release_date)} · entered ${dateTimeFmt(d.created_at)}`} back={base}
         actions={<>
-          {can('india_packing') && <button className="btn-secondary text-rose-600" onClick={remove}><Trash2 size={15} /> Delete</button>}
-          {can('india_packing') && <button className={inward ? 'btn-primary' : 'btn-gold'} onClick={() => nav(`${base}/new`)}><Plus size={16} /> New {inward ? 'inward' : 'outward'}</button>}
+          {canDo('delete', 'india_packing') && <button className="btn-secondary text-rose-600" onClick={remove}><Trash2 size={15} /> Delete</button>}
+          {canDo('add', 'india_packing') && <button className={inward ? 'btn-primary' : 'btn-gold'} onClick={() => nav(`${base}/new`)}><Plus size={16} /> New {inward ? 'inward' : 'outward'}</button>}
         </>} />
       <div className="card mb-4 grid grid-cols-2 gap-4 p-5 sm:grid-cols-4">
         <Info label="Date" value={dateFmt(inward ? d.purchase_date : d.release_date)} />

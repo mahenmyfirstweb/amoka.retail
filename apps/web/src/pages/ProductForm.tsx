@@ -11,6 +11,7 @@ import { Pencil, Save, Trash2 } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useLookup, useSettings, type Row } from '../lib/data';
 import { useAuth, useHidePrices } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { dateTimeFmt, money, qtyFmt } from '../lib/format';
 import { Badge, Loading, PageHeader, useToast } from '../components/ui';
 import { ProductImages } from '../components/ProductImages';
@@ -42,7 +43,8 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const { can } = useAuth();
-  const canEdit = can('products');
+  const { canDo } = usePageCan();
+  const canEdit = canDo(isNew ? 'add' : 'edit', 'products');
   const editable = canEdit && !view;
   const hidePrices = useHidePrices();
   // store keeper: may change photos on the product page, nothing else

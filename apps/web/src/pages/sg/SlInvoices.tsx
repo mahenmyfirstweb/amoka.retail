@@ -10,6 +10,7 @@ import { Download, Pencil, Plus, Printer, Trash2, Wallet, X } from 'lucide-react
 import { rpc, supabase, errorMessage } from '../../lib/supabase';
 import type { Row } from '../../lib/data';
 import { useAuth } from '../../lib/auth';
+import { usePageCan } from '../../lib/pageCan';
 import { useActiveCompany } from '../../lib/company';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, SearchInput, useToast } from '../../components/ui';
 import { ExportButtons } from '../../components/ExportButtons';
@@ -71,6 +72,7 @@ export function TermsInput({ value, onChange }: { value: unknown; onChange: (v: 
 export function SlInvoiceList() {
   const { company, companyId } = useActiveCompany();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const nav = useNavigate();
   const [from, setFrom] = useState(`${sgToday().slice(0, 4)}-01-01`);
   const [to, setTo] = useState(sgToday());
@@ -100,7 +102,7 @@ export function SlInvoiceList() {
       <PageHeader title="Customer Invoices" subtitle={`${company?.name ?? ''} · cargo, freight & delivery tax invoices`}
         actions={<><ExportButtons title="Customer Invoices" subtitle={`${dmy(from)} – ${dmy(to)}`} landscape />
           <Link to="/sl/customers" className="btn-secondary">Customers</Link>
-          {can('sg_invoices') && <Link to="/sl/invoices/new" className="btn-primary"><Plus size={15} /> New invoice</Link>}</>} />
+          {canDo('add', 'sg_invoices') && <Link to="/sl/invoices/new" className="btn-primary"><Plus size={15} /> New invoice</Link>}</>} />
       <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
         <Field label="From"><input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
         <Field label="To"><input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
@@ -285,6 +287,7 @@ export function SlInvoiceEdit() {
 export function SlInvoiceView() {
   const id = Number(useParams().id);
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const { companies } = useActiveCompany();
   const qc = useQueryClient();
   const toast = useToast();
@@ -324,8 +327,8 @@ export function SlInvoiceView() {
         actions={<>
           <button className="btn-secondary" disabled={!!busy} onClick={() => run('print', () => printSlInvoice(inv, co))}><Printer size={15} /> {busy === 'print' ? 'Preparing…' : 'Print'}</button>
           <button className="btn-secondary" disabled={!!busy} onClick={() => run('pdf', () => downloadSlInvoice(inv, co))}><Download size={15} /> {busy === 'pdf' ? 'Preparing…' : 'PDF'}</button>
-          {!isVoid && can('sg_invoices_edit') && <Link to={`/sl/invoices/${id}/edit`} replace className="btn-secondary"><Pencil size={15} /> Edit</Link>}
-          {!isVoid && can('sg_invoices_delete') && <button className="btn-secondary text-rose-600" onClick={() => {
+          {!isVoid && canDo('edit', 'sg_invoices_edit') && <Link to={`/sl/invoices/${id}/edit`} replace className="btn-secondary"><Pencil size={15} /> Edit</Link>}
+          {!isVoid && canDo('delete', 'sg_invoices_delete') && <button className="btn-secondary text-rose-600" onClick={() => {
             const reason = prompt(`Delete (void) invoice ${inv.invoice_no}? It stays in the list as "Deleted" and is removed from the accounts and GST.\n\nReason:`);
             if (reason === null) return;
             run('void', async () => { await rpc('sg_void_invoice', { p_id: id, p_reason: reason }); toast('ok', 'Invoice deleted (void)'); refresh(); });
@@ -361,7 +364,7 @@ export function SlInvoiceView() {
             <thead><tr><th>Date</th><th>Received in</th><th>Reference</th><th className="num">Amount</th><th /></tr></thead>
             <tbody>{(inv.payments as Row[]).map((p) => (
               <tr key={p.id}><td>{dmy(p.pay_date)}</td><td>{p.acc?.name}</td><td>{p.reference}</td><td className="num">{sgd(p.amount)}</td>
-                <td>{can('sg_invoices_delete') && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Remove payment" onClick={() => {
+                <td>{canDo('delete', 'sg_invoices_delete') && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Remove payment" onClick={() => {
                   if (!confirm(`Remove payment of ${sgd(p.amount)} on ${dmy(p.pay_date)}?`)) return;
                   run('delpay', async () => { await rpc('sg_delete_invoice_payment', { p_id: p.id }); refresh(); });
                 }}><Trash2 size={14} /></button>}</td></tr>
@@ -426,6 +429,7 @@ function CustomerModal({ open, companyId, customer, onClose, onSaved }: { open: 
 export function SlCustomers() {
   const { company, companyId } = useActiveCompany();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const qc = useQueryClient();
   const toast = useToast();
   const customers = useSgCustomers(companyId);
@@ -451,17 +455,17 @@ export function SlCustomers() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader title="Invoice Customers" subtitle={company?.name} back="/sl/invoices"
-        actions={<>{can('sg_invoices') && <button className="btn-primary" onClick={() => setEdit(null)}><Plus size={15} /> New customer</button>}</>} />
+        actions={<>{canDo('add', 'sg_invoices') && <button className="btn-primary" onClick={() => setEdit(null)}><Plus size={15} /> New customer</button>}</>} />
       <div className="mb-4 max-w-md"><SearchInput value={q} onChange={setQ} placeholder="Search name, ID, phone…" /></div>
       <div className="card overflow-x-auto">
         {customers.isLoading ? <Loading /> : !rows.length ? <Empty>No customers yet.</Empty> : (
           <table className="table">
             <thead><tr><th>ID</th><th>Customer</th><th>UEN</th><th>Address</th><th>Phone</th><th>Terms</th><th className="num">Invoices</th><th className="num">Balance owed</th><th /></tr></thead>
             <tbody>{rows.map((c) => { const o = owed.data?.get(c.id); return (
-              <tr key={c.id} className={`${can('sg_invoices_edit') ? 'cursor-pointer hover:bg-ink-50' : ''} ${c.is_active ? '' : 'text-ink-300'}`} onClick={() => can('sg_invoices_edit') && setEdit(c)}>
+              <tr key={c.id} className={`${canDo('edit', 'sg_invoices_edit') ? 'cursor-pointer hover:bg-ink-50' : ''} ${c.is_active ? '' : 'text-ink-300'}`} onClick={() => canDo('edit', 'sg_invoices_edit') && setEdit(c)}>
                 <td>{c.code}</td><td className="font-medium">{c.name}</td><td>{c.uen}</td><td className="whitespace-pre-line text-xs">{c.address}</td><td>{c.phone}</td><td>{termsText(c.terms_days)}</td>
                 <td className="num">{o?.n ?? 0}</td><td className="num">{o && o.bal > 0.004 ? sgd(o.bal) : ''}</td>
-                <td>{can('sg_invoices_delete') && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={(e) => { e.stopPropagation(); remove(c); }}><Trash2 size={14} /></button>}</td>
+                <td>{canDo('delete', 'sg_invoices_delete') && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={(e) => { e.stopPropagation(); remove(c); }}><Trash2 size={14} /></button>}</td>
               </tr>); })}</tbody>
           </table>
         )}

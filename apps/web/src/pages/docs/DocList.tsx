@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Plus } from 'lucide-react';
 import { like, useTable } from '../../lib/data';
 import { useAuth } from '../../lib/auth';
+import { usePageCan } from '../../lib/pageCan';
 import { dateFmt, money } from '../../lib/format';
 import { Empty, ErrorBox, Loading, PageHeader, Pager, SearchInput, StatusBadge } from '../../components/ui';
 import { kindDef, type DocKind } from './config';
@@ -17,6 +18,7 @@ export default function DocList({ kind, voidOnly }: { kind: DocKind; voidOnly?: 
   const type = voidOnly ? 'INVOICE' : (params.type ?? '').toUpperCase();
   const t = def.types[type];
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const nav = useNavigate();
   const [search, setSearch] = useUrlState('q');
   const [status, setStatus] = useUrlState('status');
@@ -52,7 +54,7 @@ export default function DocList({ kind, voidOnly }: { kind: DocKind; voidOnly?: 
         subtitle={voidOnly ? 'Invoices that were voided, with the reason' : undefined}
         actions={
           !voidOnly &&
-          can(t.area) && (
+          canDo('add', t.area) && (
             <button className="btn-primary" onClick={() => nav(`${def.base}/new/${type}`)}>
               <Plus size={16} /> New {t.short}
             </button>

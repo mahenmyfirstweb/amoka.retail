@@ -3,10 +3,10 @@ import { CategorySelect } from '../components/CategorySelect';
 import { useParams } from 'react-router';
 import { Pencil, Plus } from 'lucide-react';
 import { like, useLookup, useSave, useTable, type Row } from '../lib/data';
-import { useAuth } from '../lib/auth';
 import { money } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Pager, SearchInput, useToast } from '../components/ui';
-import { rpc, supabase } from '../lib/supabase';
+import { errorMessage, rpc, supabase } from '../lib/supabase';
+import { usePageCan } from '../lib/pageCan';
 import { STATES } from './gst/gstLib';
 import { useQuery } from '@tanstack/react-query';
 
@@ -360,7 +360,7 @@ const PAGE = 50;
 export default function MasterPage() {
   const { entity = '' } = useParams();
   const def = MASTERS[entity];
-  const { can } = useAuth();
+  const { canDo } = usePageCan(`/m/${entity}`);
   const toast = useToast();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -387,15 +387,20 @@ export default function MasterPage() {
   });
 
   if (!def) return <ErrorBox error={`Unknown master: ${entity}`} />;
-  const editable = can(def.area);                       // add
-  const canEdit = can(def.editArea ?? def.area);        // modify
-  const canDelete = !!def.deleteFn && can(def.deleteArea ?? def.area);
+  // permission + the page's own Add / Edit / Delete ticks (User Roles)
+  const editable = canDo('add', def.area);
+  const canEdit = canDo('edit', def.editArea ?? def.area);
+  const canDelete = canDo('delete', def.deleteArea ?? def.editArea ?? def.area);
 
   async function remove() {
-    if (!editing || !def.deleteFn) return;
+    if (!editing) return;
     if (!confirm(`Delete ${def.singular.toLowerCase()} "${editing.name ?? editing.code}"? This cannot be undone.`)) return;
     try {
-      await rpc(def.deleteFn, { p_id: editing.id });
+      if (def.deleteFn) await rpc(def.deleteFn, { p_id: editing.id });
+      else {
+        const { error } = await supabase.from(entity).delete().eq(idKey, editing[idKey]);
+        if (error) throw new Error(error.code === '23503' ? `This ${def.singular.toLowerCase()} is used in other records — switch it to inactive instead` : errorMessage(error));
+      }
       toast('ok', `${def.singular} deleted`);
       setEditing(null);
       list.refetch();

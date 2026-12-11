@@ -8,6 +8,7 @@ import { Ban, FileDown, MessageCircle, Pencil, Plus, Printer } from 'lucide-reac
 import { supabase, rpc } from '../lib/supabase';
 import { like, useBanks, usePaymodes, useSettings, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { dateFmt, isoDate, money, round2 } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, PageHeader, Pager, SearchInput, useToast } from '../components/ui';
 import { PartyPicker } from '../components/Pickers';
@@ -33,6 +34,7 @@ const PAGE = 50;
 export function PaymentList({ kind }: { kind: Kind }) {
   const c = CFG[kind];
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const nav = useNavigate();
   const [search, setSearch] = useUrlState('q');
   const [page, setPage] = useUrlPage();
@@ -50,7 +52,7 @@ export function PaymentList({ kind }: { kind: Kind }) {
     <div>
       <PageHeader
         title={c.title}
-        actions={can(c.area) && <button className="btn-primary" onClick={() => nav(`${c.base}/new`)}><Plus size={16} /> New {c.singular}</button>}
+        actions={canDo('add', c.area) && <button className="btn-primary" onClick={() => nav(`${c.base}/new`)}><Plus size={16} /> New {c.singular}</button>}
       />
       <div className="card overflow-hidden">
         <div className="border-b border-ink-100 p-3"><div className="w-64"><SearchInput value={search} onChange={(v) => setSearch(v)} placeholder={`${c.singular} no…`} /></div></div>
@@ -287,6 +289,7 @@ export function PaymentView({ kind }: { kind: Kind }) {
   const nav = useNavigate();
   const toast = useToast();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const { data: baseSettings } = useSettings();
   const { data: companies } = useCompanies();
   const [previewData, setPreviewData] = useState<PaymentReceiptData | null>(null);
@@ -344,8 +347,8 @@ export function PaymentView({ kind }: { kind: Kind }) {
           ) : (
             <button className="btn-primary" onClick={() => window.print()}><Printer size={15} /> Print</button>
           )}
-          {kind === 'receipt' && r.status !== 'VOID' && can('receipts_edit') && <button className="btn-secondary" onClick={() => nav(`${c.base}/${r.id}/edit`, { replace: true })}><Pencil size={15} /> Edit</button>}
-          {r.status !== 'VOID' && can(kind === 'receipt' ? 'receipts_delete' : 'void_docs') && <button className="btn-ghost text-rose-600" onClick={doVoid}><Ban size={15} /> {kind === 'receipt' ? 'Delete (void)' : 'Void'}</button>}
+          {kind === 'receipt' && r.status !== 'VOID' && canDo('edit', 'receipts_edit') && <button className="btn-secondary" onClick={() => nav(`${c.base}/${r.id}/edit`, { replace: true })}><Pencil size={15} /> Edit</button>}
+          {r.status !== 'VOID' && canDo('delete', kind === 'receipt' ? 'receipts_delete' : 'void_docs') && <button className="btn-ghost text-rose-600" onClick={doVoid}><Ban size={15} /> {kind === 'receipt' ? 'Delete (void)' : 'Void'}</button>}
         </div>
       </div>
       <PrintPreview html={previewData ? receiptHtml80(previewData) : null} title={`Receipt ${previewData?.receipt.receipt_no ?? ""}`} onClose={() => setPreviewData(null)} onPrint={() => printReceipt80(previewData!)} onPdf={() => downloadReceiptPdf(previewData!)} onWhatsapp={() => whatsappReceipt(previewData!)} />

@@ -11,6 +11,7 @@ import { CheckCircle2, Plus, Printer, Send, Trash2, XCircle } from 'lucide-react
 import { supabase, rpc } from '../lib/supabase';
 import { useLookup, useSettings, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { dateFmt, dateTimeFmt, isoDate, qtyFmt } from '../lib/format';
 import { BackButton, Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, useToast } from '../components/ui';
 import { ProductPicker } from '../components/Pickers';
@@ -24,6 +25,7 @@ const REASONS = ['Customs sample', 'Damaged', 'Short shipped', 'Expired', 'Other
 
 export function IntakeList() {
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const nav = useNavigate();
   const [params] = useSearchParams();
   const [status, setStatus] = useState(params.get('status') ?? '');
@@ -42,7 +44,7 @@ export function IntakeList() {
       <PageHeader
         title="Stock Intake (Export)"
         subtitle="Exporter submits ready stock → admin approves on container arrival → stock goes into inventory"
-        actions={can('stock_intake') && <button className="btn-primary" onClick={() => nav('/intake/new')}><Plus size={16} /> New intake</button>}
+        actions={canDo('add', 'stock_intake') && <button className="btn-primary" onClick={() => nav('/intake/new')}><Plus size={16} /> New intake</button>}
       />
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-ink-100 p-3">
@@ -219,6 +221,7 @@ export function IntakeView() {
   const toast = useToast();
   const qc = useQueryClient();
   const { can, locationId } = useAuth();
+  const { canDo } = usePageCan('/intake');
   const { data: settings } = useSettings();
   const { data: locations } = useLookup('locations');
   const { data: companies } = useCompanies();
@@ -258,7 +261,7 @@ export function IntakeView() {
   }, [doc, locationId, locations, importLoc]);
 
   if (isLoading || !doc) return <Loading />;
-  const approving = doc.status === 'SUBMITTED' && can('stock_intake_approve');
+  const approving = doc.status === 'SUBMITTED' && canDo('approve', 'stock_intake_approve');
   const setLine = (i: number, patch: Partial<ALine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const rec = (l: ALine) => (l.extra ? 0 : joinQty(l.rc, l.rl, l.pcs));
   const ded = (l: ALine) => joinQty(l.dc, l.dl, l.pcs);
@@ -317,7 +320,7 @@ export function IntakeView() {
           </div>
         </div>
         <div className="flex gap-2">
-          {['DRAFT', 'REJECTED'].includes(doc.status) && can('stock_intake') && (
+          {['DRAFT', 'REJECTED'].includes(doc.status) && canDo('edit', 'stock_intake') && (
             <>
               <button className="btn-secondary" onClick={() => nav(`/intake/${doc.id}/edit`, { replace: true })}>Edit</button>
               <button className="btn-gold" onClick={submit}><Send size={15} /> Submit</button>

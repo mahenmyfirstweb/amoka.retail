@@ -8,15 +8,17 @@ import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronRight, FolderOpen, Package, Pencil, Plus, Trash2, X, Check } from 'lucide-react';
 import { errorMessage, supabase } from '../lib/supabase';
-import { useAuth } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { type Row } from '../lib/data';
 import { ErrorBox, Loading, PageHeader, useToast } from '../components/ui';
 
 export default function Categories() {
   const toast = useToast();
   const nav = useNavigate();
-  const { can } = useAuth();
-  const editable = can('products');
+  const { canDo } = usePageCan('/categories');
+  const editable = canDo('add');
+  const canEdit = canDo('edit');
+  const canDelete = canDo('delete');
   const [sel, setSel] = useState<number | null>(null);
   const [showOff, setShowOff] = useState(false);
   const [newMain, setNewMain] = useState('');
@@ -101,13 +103,13 @@ export default function Categories() {
   ) : (
     <span className={`block flex-1 truncate ${big ? 'font-semibold' : 'text-[15px] font-semibold tracking-wide'} ${c.is_active ? 'text-ink-900' : 'text-ink-400 line-through'}`}>{c.name}</span>
   );
-  const tools = (c: Row) => editable && editId !== c.id && (
+  const tools = (c: Row) => (canEdit || canDelete) && editId !== c.id && (
     <span className="flex shrink-0 items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
-      <button className="btn-ghost p-1 text-ink-400 hover:text-brand-700" title="Show earlier" disabled={busy} onClick={() => shift(c, -1)}><ArrowUp size={15} /></button>
-      <button className="btn-ghost p-1 text-ink-400 hover:text-brand-700" title="Show later" disabled={busy} onClick={() => shift(c, 1)}><ArrowDown size={15} /></button>
-      <button className="btn-ghost p-1.5 text-ink-400 hover:text-ink-700" title="Rename" onClick={() => { setEditId(c.id); setEditName(c.name); }}><Pencil size={14} /></button>
-      <button className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${c.is_active ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-ink-50 text-ink-400 ring-ink-200'}`} title="Switch on / off" disabled={busy} onClick={() => toggle(c)}>{c.is_active ? 'Active' : 'Off'}</button>
-      <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Delete" disabled={busy} onClick={() => remove(c)}><Trash2 size={14} /></button>
+      <button className="btn-ghost p-1 text-ink-400 hover:text-brand-700" title="Show earlier" hidden={!canEdit} disabled={busy} onClick={() => shift(c, -1)}><ArrowUp size={15} /></button>
+      <button className="btn-ghost p-1 text-ink-400 hover:text-brand-700" title="Show later" hidden={!canEdit} disabled={busy} onClick={() => shift(c, 1)}><ArrowDown size={15} /></button>
+      <button className="btn-ghost p-1.5 text-ink-400 hover:text-ink-700" title="Rename" hidden={!canEdit} onClick={() => { setEditId(c.id); setEditName(c.name); }}><Pencil size={14} /></button>
+      <button className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${c.is_active ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-ink-50 text-ink-400 ring-ink-200'}`} title="Switch on / off" hidden={!canEdit} disabled={busy} onClick={() => toggle(c)}>{c.is_active ? 'Active' : 'Off'}</button>
+      <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Delete" hidden={!canDelete} disabled={busy} onClick={() => remove(c)}><Trash2 size={14} /></button>
     </span>
   );
 
@@ -174,7 +176,7 @@ export default function Categories() {
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>
                     {nameCell(s)}
                     <button className="flex shrink-0 items-center gap-1 text-xs text-ink-500 hover:text-gold-700" title="Show these products (to move them)" onClick={() => openProducts([s.id], `${main.name} › ${s.name}`)}><span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-200"><Package size={13} /> {count(s.id)} products</span></button>
-                    {editable && editId !== s.id && (
+                    {canEdit && editId !== s.id && (
                       <select className="input w-36 shrink-0 py-1 text-xs" title="Move to another main category" value={s.parent_id} disabled={busy} onChange={(e) => move(s, Number(e.target.value))}>
                         {mains.map((m) => <option key={m.id} value={m.id}>{m.id === s.parent_id ? `In ${m.name}` : `Move to ${m.name}`}</option>)}
                       </select>
@@ -194,7 +196,7 @@ export default function Categories() {
           )}
         </div>
       </div>
-      {shown && <ProductMover key={shown.label} ids={shown.ids} label={shown.label} cats={cats} editable={editable} onClose={() => setShown(null)} onMoved={() => refetch()} />}
+      {shown && <ProductMover key={shown.label} ids={shown.ids} label={shown.label} cats={cats} editable={canEdit} onClose={() => setShown(null)} onMoved={() => refetch()} />}
       <p className="mt-3 text-xs text-ink-500">Codes are made automatically. A category with products cannot be deleted — move its products or switch it off instead (switched-off categories are hidden everywhere).</p>
     </div>
   );

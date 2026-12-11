@@ -5,6 +5,7 @@ import { Ban, Plus, Printer, Trash2, Upload, UserPlus } from 'lucide-react';
 import { supabase, rpc, errorMessage } from '../lib/supabase';
 import { useLookup, usePaymodes, useBanks, useSettings, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { dateFmt, dateTimeFmt, isoDate, money } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, Pager, useToast } from '../components/ui';
 import { PartyPicker, ProductPicker } from '../components/Pickers';
@@ -136,6 +137,7 @@ export function VoucherView() {
   const { id } = useParams();
   const toast = useToast();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const { data: settings } = useSettings();
   const { data: v, refetch } = useQuery({
     queryKey: ['voucher', id],
@@ -148,7 +150,7 @@ export function VoucherView() {
         <Link to={`/vouchers/${v.type}`} className="text-xs font-medium text-ink-400">← {VOUCHER_LABEL[v.type]}s</Link>
         <div className="flex gap-2">
           <button className="btn-primary" onClick={() => window.print()}><Printer size={15} /> Print</button>
-          {v.status !== 'VOID' && can('void_docs') && <button className="btn-ghost text-rose-600" onClick={async () => { try { await rpc('void_voucher', { p_id: v.id }); refetch(); } catch (e) { toast('err', (e as Error).message); } }}><Ban size={15} /> Void</button>}
+          {v.status !== 'VOID' && canDo('delete', 'void_docs') && <button className="btn-ghost text-rose-600" onClick={async () => { try { await rpc('void_voucher', { p_id: v.id }); refetch(); } catch (e) { toast('err', (e as Error).message); } }}><Ban size={15} /> Void</button>}
         </div>
       </div>
       <div className="card print-area p-8">

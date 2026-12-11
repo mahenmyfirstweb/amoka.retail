@@ -5,6 +5,7 @@ import { Plus, Printer, Trash2, XCircle } from 'lucide-react';
 import { supabase, rpc } from '../lib/supabase';
 import { useLookup, useSettings, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
+import { usePageCan } from '../lib/pageCan';
 import { dateFmt, isoDate, qtyFmt } from '../lib/format';
 import { Badge, Empty, ErrorBox, Field, Loading, PageHeader, Pager, StatusBadge, useToast } from '../components/ui';
 import { ProductPicker } from '../components/Pickers';
@@ -25,6 +26,7 @@ const locSelect = 'from_location:locations!from_location_id(name), to_location:l
 export function StockList({ kind }: { kind: StockKind }) {
   const c = CFG[kind];
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const nav = useNavigate();
   const [page, setPage] = useState(1);
   const isAdj = kind === 'ADJUST' || kind === 'STOCKTAKE';
@@ -40,7 +42,7 @@ export function StockList({ kind }: { kind: StockKind }) {
     <div>
       <PageHeader
         title={c.title}
-        actions={(!c.area || can(c.area)) && <button className="btn-primary" onClick={() => nav(`${c.base}/new`)}><Plus size={16} /> New {c.singular}</button>}
+        actions={(!c.area ? canDo('add') : canDo('add', c.area)) && <button className="btn-primary" onClick={() => nav(`${c.base}/new`)}><Plus size={16} /> New {c.singular}</button>}
       />
       <div className="card overflow-hidden">
         {list.isLoading ? <Loading /> : list.error ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.items.length ? <Empty /> : (
@@ -218,6 +220,7 @@ export function StockView({ kind }: { kind: StockKind }) {
   const { id } = useParams();
   const nav = useNavigate();
   const { can } = useAuth();
+  const { canDo } = usePageCan();
   const toast = useToast();
   const qc = useQueryClient();
   const { data: settings } = useSettings();
@@ -251,7 +254,7 @@ export function StockView({ kind }: { kind: StockKind }) {
       <div className="no-print mb-5 flex items-center justify-between">
         <Link to={c.base} className="text-xs font-medium text-ink-400 hover:text-ink-700">← {c.title}</Link>
         <div className="flex gap-2">
-          {kind === 'REQUEST' && d.status === 'OPEN' && can('stock') && (
+          {kind === 'REQUEST' && d.status === 'OPEN' && canDo('approve', 'stock') && (
             <>
               <button className="btn-gold" onClick={() => nav(`/stock/transfers/new?request=${d.id}`)}>Transfer stock</button>
               <button className="btn-ghost text-rose-600" onClick={() => setRequestStatus('REJECTED')}>Reject</button>
