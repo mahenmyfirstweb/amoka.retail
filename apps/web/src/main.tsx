@@ -32,6 +32,7 @@ import { IndiaAdjustList, IndiaAdjustNew, IndiaAdjustView } from './pages/IndiaA
 import { IndiaLedger, IndiaPurchaseList, IndiaPurchaseNew, IndiaReleaseList, IndiaReleaseNew, IndiaStockBalance } from './pages/IndiaStock';
 import { IndiaHome, IndiaItemsPage, OldStockPage } from './pages/IndiaItems';
 import { PackingRegister } from './pages/PackingRegister';
+import { PackingDocView, PackingList } from './pages/PackingDocs';
 import { GstDashboard, GstSettingsPage, Gstr1Page, Gstr2bPage, Gstr3bPage, PurchaseRegister, RefundPage, SalesRegister } from './pages/gst/GstReturns';
 import { IndiaSaleNew, IndiaSalesList } from './pages/gst/IndiaSales';
 import { SgAging, SgBalanceSheet, SgFinanceDashboard, SgJournals, SgLedger, SgProfitLoss, SgTrialBalance } from './pages/sg/SgReports';
@@ -150,7 +151,9 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="india/master/:cat" element={<IndiaItemsPage master />} />
                   <Route path="india/home" element={<IndiaHome />} />
                   <Route path="india/old-stock" element={<OldStockPage />} />
-                  <Route path="india/:kind/:dir" element={<PackingRegister />} />
+                  <Route path="india/:kind/:dir" element={<PackingList />} />
+                  <Route path="india/:kind/:dir/new" element={<PackingRegister />} />
+                  <Route path="india/:kind/:dir/:docId" element={<PackingDocView />} />
                   <Route path="gst" element={<GstDashboard />} />
                   <Route path="gst/sales" element={<IndiaSalesList />} />
                   <Route path="gst/sales/new" element={<IndiaSaleNew />} />

@@ -120,19 +120,20 @@ export function PackingRegister() {
     }
     setSaving(true);
     try {
+      let saved: Row | null = null;
       const used = new Set<string>();
       const resolved: { item: Row; l: Line }[] = [];
       for (const l of filled) resolved.push({ item: inward ? await ensureItem(l, used) : find(l.product, l.size)!, l });
       if (inward) {
-        await rpc('india_save_purchase', { p: { purchase_date: date, supplier, bill_no: billNo, notes: `${k.title} inward`,
+        saved = await rpc<Row>('india_save_purchase', { p: { purchase_date: date, supplier, bill_no: billNo, notes: `${k.title} inward`,
           lines: resolved.map(({ item, l }) => ({ item_id: item.id, qty: n(l.qty), rate: '', value: l.total === '' ? '' : n(l.total), gst_rate: 0 })) } });
       } else {
-        await rpc('india_save_release', { p: { release_date: date, notes: `${k.title} outward`,
+        saved = await rpc<Row>('india_save_release', { p: { release_date: date, notes: `${k.title} outward`,
           lines: resolved.map(({ item, l }) => ({ item_id: item.id, qty: n(l.qty), remarks: l.note })) } });
       }
       for (const key of ['india-balance', 'india-items-cat', 'india-items', 'india-old-stock', 'india-purchases', 'india-releases', 'india-ledger', 'india-history']) qc.invalidateQueries({ queryKey: [key] });
       toast('ok', `${k.title} ${inward ? 'inward' : 'outward'} saved — ${qty(totQty)} pcs`);
-      nav(k.back);
+      nav(saved?.id ? `/india/${kind}/${dir}/${saved.id}` : `/india/${kind}/${dir}`, { replace: true });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -142,9 +143,9 @@ export function PackingRegister() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title={`${k.title} ${inward ? 'Inward' : 'Outward'}`} subtitle={inward ? `${k.title}s received — the price per piece is worked out from the total value` : `${k.title}s taken for packing`} back={k.back}
+      <PageHeader title={`New ${k.title} ${inward ? 'Inward' : 'Outward'}`} subtitle={inward ? `${k.title}s received — the price per piece is worked out from the total value` : `${k.title}s taken for packing`} back={`/india/${kind}/${dir}`}
         actions={<>
-          <Link className="btn-secondary" to={`/india/${kind}/${inward ? 'outward' : 'inward'}`}>{inward ? 'Go to outward' : 'Go to inward'}</Link>
+          <Link className="btn-secondary" to={`/india/${kind}/${dir}`}>{inward ? 'Past inward entries' : 'Past outward entries'}</Link>
           <button className={inward ? 'btn-primary' : 'btn-gold'} disabled={saving} onClick={save}><Save size={15} /> {saving ? 'Saving…' : 'Save'}</button>
         </>} />
       <div className="space-y-4">

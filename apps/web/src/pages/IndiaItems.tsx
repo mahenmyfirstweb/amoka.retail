@@ -123,8 +123,8 @@ export function IndiaItemsPage({ master = false }: { master?: boolean }) {
       <PageHeader title={master ? (category === 'GOODS' ? 'Products' : meta.title) : category === 'GOODS' ? meta.title : `${meta.one} Stock`} subtitle={master ? `${items.data?.length ?? 0} set up — add the name, size and image once; use them in inward / outward` : lowCount ? `${lowCount} below minimum level — order now` : `${items.data?.length ?? 0} ${meta.title.toLowerCase()}`}
         actions={master ? (can(area) ? <button className="btn-primary" onClick={() => setEdit({ unit: meta.unit, is_active: true })}><Plus size={16} /> Add {meta.one.toLowerCase()}</button> : undefined) : <>
           {packing ? <>
-            <button className="btn-primary" onClick={() => nav(`/india/${meta.path}/inward`)}><ArrowDownToLine size={15} /> {meta.one} inward</button>
-            <button className="btn-gold" onClick={() => nav(`/india/${meta.path}/outward`)}><ArrowUpFromLine size={15} /> {meta.one} outward</button>
+            <button className="btn-primary" onClick={() => nav(`/india/${meta.path}/inward/new`)}><ArrowDownToLine size={15} /> {meta.one} inward</button>
+            <button className="btn-gold" onClick={() => nav(`/india/${meta.path}/outward/new`)}><ArrowUpFromLine size={15} /> {meta.one} outward</button>
           </> : <>
             <button className="btn-secondary" title="Several items on one bill" onClick={() => nav('/india/purchases/new')}><ArrowDownToLine size={15} /> Inward (many items)</button>
             <button className="btn-secondary" title="Several items at once" onClick={() => nav('/india/releases/new')}><ArrowUpFromLine size={15} /> Outward (many items)</button>
