@@ -104,6 +104,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Access changed by the admin (User Roles) reaches people already logged in: re-read on return to the tab and every minute.
+  const uid = session?.user.id;
+  useEffect(() => {
+    if (!uid) return;
+    const refresh = () => { if (document.visibilityState === 'visible') supabase.auth.getSession().then(({ data }) => data.session && loadProfile(data.session)); };
+    const t = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
+  }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const value: AuthState = {
     menuHidden,
     loading,
