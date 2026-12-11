@@ -271,7 +271,7 @@ export function SlInvoiceEdit() {
       <div className="card mb-4 p-5"><Field label="Notes (printed under the table)"><textarea className="input" rows={2} value={f.notes ?? ''} onChange={(e) => set('notes', e.target.value)} /></Field></div>
       <ErrorBox error={err} />
       <div className="flex justify-end gap-2">
-        <button className="btn-secondary" onClick={() => nav(editId ? `/sl/invoices/${editId}` : '/sl/invoices')}>Cancel</button>
+        <button className="btn-secondary" onClick={() => (editId ? nav(`/sl/invoices/${editId}`, { replace: true }) : nav(-1))}>Cancel</button>
         <button className="btn-gold" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save invoice'}</button>
       </div>
       <CustomerModal open={newCust} companyId={companyId} onClose={() => setNewCust(false)} onSaved={(c) => { setF((p) => ({ ...p, customer_id: c.id, terms_days: String(c.terms_days ?? defTerms) })); setNewCust(false); }} />
@@ -324,7 +324,7 @@ export function SlInvoiceView() {
         actions={<>
           <button className="btn-secondary" disabled={!!busy} onClick={() => run('print', () => printSlInvoice(inv, co))}><Printer size={15} /> {busy === 'print' ? 'Preparing…' : 'Print'}</button>
           <button className="btn-secondary" disabled={!!busy} onClick={() => run('pdf', () => downloadSlInvoice(inv, co))}><Download size={15} /> {busy === 'pdf' ? 'Preparing…' : 'PDF'}</button>
-          {!isVoid && can('sg_invoices_edit') && <Link to={`/sl/invoices/${id}/edit`} className="btn-secondary"><Pencil size={15} /> Edit</Link>}
+          {!isVoid && can('sg_invoices_edit') && <Link to={`/sl/invoices/${id}/edit`} replace className="btn-secondary"><Pencil size={15} /> Edit</Link>}
           {!isVoid && can('sg_invoices_delete') && <button className="btn-secondary text-rose-600" onClick={() => {
             const reason = prompt(`Delete (void) invoice ${inv.invoice_no}? It stays in the list as "Deleted" and is removed from the accounts and GST.\n\nReason:`);
             if (reason === null) return;

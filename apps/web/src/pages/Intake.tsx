@@ -12,7 +12,7 @@ import { supabase, rpc } from '../lib/supabase';
 import { useLookup, useSettings, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { dateFmt, dateTimeFmt, isoDate, qtyFmt } from '../lib/format';
-import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, useToast } from '../components/ui';
+import { BackButton, Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, useToast } from '../components/ui';
 import { ProductPicker } from '../components/Pickers';
 import { CompanyHeader } from './docs/DocView';
 import { PcsInput, QtyCells, QtyHead, QtyInputs, joinQty, perCarton, splitQty } from '../components/CartonQty';
@@ -310,8 +310,8 @@ export function IntakeView() {
     <div className="mx-auto max-w-7xl">
       <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to="/intake" className="text-xs font-medium text-ink-400 hover:text-ink-700">← Stock intake</Link>
-          <div className="mt-1 flex items-center gap-3">
+          <div className="flex items-center gap-3">
+            <BackButton fallback="/intake" />
             <h1 className="font-display text-2xl font-semibold text-ink-900">{doc.intake_no}</h1>
             <Badge color={STATUS_COLOR[doc.status]}>{doc.status === 'SUBMITTED' ? 'Waiting approval' : doc.status}</Badge>
           </div>
@@ -319,7 +319,7 @@ export function IntakeView() {
         <div className="flex gap-2">
           {['DRAFT', 'REJECTED'].includes(doc.status) && can('stock_intake') && (
             <>
-              <button className="btn-secondary" onClick={() => nav(`/intake/${doc.id}/edit`)}>Edit</button>
+              <button className="btn-secondary" onClick={() => nav(`/intake/${doc.id}/edit`, { replace: true })}>Edit</button>
               <button className="btn-gold" onClick={submit}><Send size={15} /> Submit</button>
             </>
           )}

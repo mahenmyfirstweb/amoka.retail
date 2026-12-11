@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Pencil, Save, Trash2 } from 'lucide-react';
+import { Pencil, Save, Trash2 } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import { useLookup, useSettings, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -177,10 +177,10 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
       <PageHeader
         title={isNew ? 'Add Product' : `${view ? 'Product' : 'Edit Product'} · ${p.code ?? ''}`}
         subtitle={isNew ? 'Fill the details and Save' : p.name}
+        back="/products"
         actions={
           <div className="flex gap-2">
-            <button className="btn-secondary" onClick={() => nav('/products')}><ArrowLeft size={16} /> Back</button>
-            {view && canEdit && <button className="btn-primary" onClick={() => nav(`/products/edit/${id}`)}><Pencil size={16} /> Edit</button>}
+            {view && canEdit && <button className="btn-primary" onClick={() => nav(`/products/edit/${id}`, { replace: true })}><Pencil size={16} /> Edit</button>}
             {editable && <button className="btn-primary" disabled={busy} onClick={save}><Save size={16} /> {busy ? 'Saving…' : 'Save'}</button>}
           </div>
         }
@@ -387,7 +387,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
       </div>
       {editable && (
         <div className="mt-4 flex justify-end gap-2">
-          <button className="btn-secondary" onClick={() => nav(isNew ? '/products' : `/products/view/${id}`)}>Cancel</button>
+          <button className="btn-secondary" onClick={() => (isNew ? nav(-1) : nav(`/products/view/${id}`, { replace: true }))}>Cancel</button>
           <button className="btn-primary" disabled={busy} onClick={save}><Save size={16} /> {busy ? 'Saving…' : 'Save'}</button>
         </div>
       )}

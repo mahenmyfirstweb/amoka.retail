@@ -1,6 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import { AlertCircle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Search, X } from 'lucide-react';
+
+/** Round back arrow: goes to the screen you came from (or to fallback when the page was opened directly). */
+export function BackButton({ fallback, label }: { fallback?: string; label?: string }) {
+  const nav = useNavigate();
+  const go = () => ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav(fallback ?? '/'));
+  return (
+    <button type="button" onClick={go} title="Back" aria-label="Back"
+      className="no-print mt-0.5 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-ink-200 bg-white px-2 text-ink-500 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700">
+      <ArrowLeft size={18} />{label && <span className="pr-1 text-xs font-medium">{label}</span>}
+    </button>
+  );
+}
 
 export function PageHeader({
   title,
@@ -15,14 +27,12 @@ export function PageHeader({
 }) {
   return (
     <div className="no-print mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        {back && (
-          <Link to={back} className="mb-1 inline-flex items-center gap-1 text-xs font-medium text-ink-400 hover:text-ink-700">
-            <ChevronLeft size={14} /> Back
-          </Link>
-        )}
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-900">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-sm text-ink-400">{subtitle}</p>}
+      <div className="flex min-w-0 items-start gap-3">
+        <BackButton fallback={back} />
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-900">{title}</h1>
+          {subtitle && <p className="mt-0.5 text-sm text-ink-400">{subtitle}</p>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

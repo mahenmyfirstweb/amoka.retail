@@ -10,7 +10,7 @@ import { Download, FileText, Pencil, Printer, Save } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import type { Row } from '../lib/data';
 import { dateFmt } from '../lib/format';
-import { Badge, Empty, ErrorBox, Field, Loading, PageHeader, useToast } from '../components/ui';
+import { BackButton, Badge, Empty, ErrorBox, Field, Loading, PageHeader, useToast } from '../components/ui';
 import { EwayInvoiceSheet, toLines, type ExLine } from './ExportInvoice';
 import { EwbPanel } from './EwayBill';
 import { findPincode } from './ewayBillJson';
@@ -116,11 +116,10 @@ export function EwayInvoiceView() {
     <div className="mx-auto max-w-[1100px]">
       <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to="/eway-invoices" className="mb-1 inline-flex text-xs font-medium text-ink-400 hover:text-ink-700">← E-way Bill Invoices</Link>
-          <h1 className="flex items-center gap-3 text-2xl font-semibold text-ink-900">{inv.invoice_no} <EwbStatus r={inv} /></h1>
+          <h1 className="flex items-center gap-3 text-2xl font-semibold text-ink-900"><BackButton fallback="/eway-invoices" />{inv.invoice_no} <EwbStatus r={inv} /></h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn-secondary" onClick={() => nav(`/eway-invoices/${inv.id}/edit`)}><Pencil size={15} /> Edit e-way details</button>
+          <button className="btn-secondary" onClick={() => nav(`/eway-invoices/${inv.id}/edit`, { replace: true })}><Pencil size={15} /> Edit e-way details</button>
           <Link className="btn-secondary" to={`/export-invoices/${inv.id}`}><FileText size={15} /> Commercial invoice</Link>
           <button className="btn-secondary" disabled={printing} onClick={printPdf}><Printer size={15} /> {printing ? 'Preparing…' : 'Print'}</button>
           <button className="btn-gold" disabled={busy} onClick={pdf}><Download size={15} /> {busy ? 'Preparing PDF…' : 'Download PDF'}</button>
@@ -201,7 +200,7 @@ export function EwayInvoiceEdit() {
     qc.invalidateQueries({ queryKey: ['export-invoice'] });
     qc.invalidateQueries({ queryKey: ['export-invoices'] });
     toast('ok', 'E-way details saved');
-    nav(`/eway-invoices/${inv!.id}`);
+    nav(`/eway-invoices/${inv!.id}`, { replace: true });
   }
 
   return (

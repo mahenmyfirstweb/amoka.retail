@@ -189,7 +189,7 @@ export default function DocEditor({ kind }: { kind: DocKind }) {
         back={`${def.base}/${type}`}
         actions={
           <>
-            <button className="btn-secondary" onClick={() => nav(-1)}>Cancel</button>
+            <button className="btn-secondary" onClick={() => (id ? nav(`${def.base}/doc/${id}`, { replace: true }) : nav(-1))}>Cancel</button>
             <button className="btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : `Save ${t.short}`}</button>
           </>
         }

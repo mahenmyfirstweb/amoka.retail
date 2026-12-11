@@ -10,7 +10,7 @@ import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Pr
 import { supabase, errorMessage } from '../lib/supabase';
 import { type Row } from '../lib/data';
 import { dateFmt, isoDate, qtyFmt, round2 } from '../lib/format';
-import { Badge, Empty, ErrorBox, Field, Loading, PageHeader, useToast } from '../components/ui';
+import { BackButton, Badge, Empty, ErrorBox, Field, Loading, PageHeader, useToast } from '../components/ui';
 
 // ---------------------------------------------------------------------------------------------
 // Data + calculations
@@ -364,7 +364,7 @@ export function ExportInvoiceEdit() {
     for (const [pid, price] of priceChanges) await supabase.from('india_items').update({ sell_price: price }).eq('id', pid);
     if (priceChanges.size) { products.refetch(); qc.invalidateQueries({ queryKey: ['india-items-cat'] }); }
     toast('ok', priceChanges.size ? `Invoice saved · selling price updated for ${priceChanges.size} product(s)` : 'Invoice saved');
-    if (view) nav(`/export-invoices/${res.data.id}`);
+    if (view) nav(`/export-invoices/${res.data.id}`, { replace: true });
     else if (!id) nav(`/export-invoices/${res.data.id}/edit`, { replace: true });
   }
 
@@ -611,11 +611,10 @@ export function ExportInvoiceView() {
     <div className="mx-auto max-w-[1100px]">
       <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to="/export-invoices" className="mb-1 inline-flex text-xs font-medium text-ink-400 hover:text-ink-700">← Commercial invoices</Link>
-          <h1 className="flex items-center gap-3 text-2xl font-semibold text-ink-900">{inv.invoice_no} <Badge color={final ? 'green' : 'gray'}>{final ? 'Final' : 'Draft'}</Badge></h1>
+          <h1 className="flex items-center gap-3 text-2xl font-semibold text-ink-900"><BackButton fallback="/export-invoices" />{inv.invoice_no} <Badge color={final ? 'green' : 'gray'}>{final ? 'Final' : 'Draft'}</Badge></h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          {!final && <button className="btn-secondary" onClick={() => nav(`/export-invoices/${inv.id}/edit`)}><Pencil size={15} /> Edit</button>}
+          {!final && <button className="btn-secondary" onClick={() => nav(`/export-invoices/${inv.id}/edit`, { replace: true })}><Pencil size={15} /> Edit</button>}
           <button className="btn-secondary" onClick={() => nav(`/export-invoices/new?copy=${inv.id}`)}><Copy size={15} /> Copy as new</button>
           {final
             ? <button className="btn-secondary" onClick={() => setStatus('DRAFT')}><Unlock size={15} /> Reopen</button>

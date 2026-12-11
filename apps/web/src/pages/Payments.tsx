@@ -210,7 +210,7 @@ export function PaymentNew({ kind }: { kind: Kind }) {
       <PageHeader
         title={editId ? `Edit ${c.singular} ${editNo}` : `New ${c.singular}`}
         back={c.base}
-        actions={<><button className="btn-secondary" onClick={() => nav(-1)}>Cancel</button><button className="btn-primary" onClick={save} disabled={saving}>Save {c.singular}</button></>}
+        actions={<><button className="btn-secondary" onClick={() => (editId ? nav(`${c.base}/${editId}`, { replace: true }) : nav(-1))}>Cancel</button><button className="btn-primary" onClick={save} disabled={saving}>Save {c.singular}</button></>}
       />
       <div className="space-y-4">
         <ErrorBox error={error} />
@@ -343,7 +343,7 @@ export function PaymentView({ kind }: { kind: Kind }) {
           ) : (
             <button className="btn-primary" onClick={() => window.print()}><Printer size={15} /> Print</button>
           )}
-          {kind === 'receipt' && r.status !== 'VOID' && can('receipts_edit') && <button className="btn-secondary" onClick={() => nav(`${c.base}/${r.id}/edit`)}><Pencil size={15} /> Edit</button>}
+          {kind === 'receipt' && r.status !== 'VOID' && can('receipts_edit') && <button className="btn-secondary" onClick={() => nav(`${c.base}/${r.id}/edit`, { replace: true })}><Pencil size={15} /> Edit</button>}
           {r.status !== 'VOID' && can(kind === 'receipt' ? 'receipts_delete' : 'void_docs') && <button className="btn-ghost text-rose-600" onClick={doVoid}><Ban size={15} /> {kind === 'receipt' ? 'Delete (void)' : 'Void'}</button>}
         </div>
       </div>

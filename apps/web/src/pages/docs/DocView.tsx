@@ -10,7 +10,7 @@ import { supabase, rpc } from '../../lib/supabase';
 import { useSettings, type Row } from '../../lib/data';
 import { useAuth } from '../../lib/auth';
 import { dateFmt, dateTimeFmt, money, qtyFmt } from '../../lib/format';
-import { Badge, ErrorBox, Field, Loading, Modal, StatusBadge, useToast } from '../../components/ui';
+import { BackButton, Badge, ErrorBox, Field, Loading, Modal, StatusBadge, useToast } from '../../components/ui';
 import { kindDef, type DocKind } from './config';
 import { companySettings, useCompanies } from '../../lib/company';
 
@@ -138,8 +138,8 @@ export default function DocView({ kind }: { kind: DocKind }) {
     <div className="mx-auto max-w-5xl">
       <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link to={`${def.base}/${doc.type}`} className="text-xs font-medium text-ink-400 hover:text-ink-700">← {t.label}</Link>
-          <div className="mt-1 flex items-center gap-3">
+          <div className="flex items-center gap-3">
+            <BackButton fallback={`${def.base}/${doc.type}`} />
             <h1 className="font-display text-2xl font-semibold text-ink-900">{doc.doc_no}</h1>
             <StatusBadge status={doc.status} outstanding={t.hasBalance ? outstanding : undefined} total={t.hasBalance ? doc.total : undefined} />
             {doc.is_pos && <Badge color="gold">POS</Badge>}
@@ -147,7 +147,7 @@ export default function DocView({ kind }: { kind: DocKind }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {canEdit && (
-            <button className="btn-secondary" onClick={() => nav(`${def.base}/edit/${doc.id}`)}><Pencil size={15} /> Edit</button>
+            <button className="btn-secondary" onClick={() => nav(`${def.base}/edit/${doc.id}`, { replace: true })}><Pencil size={15} /> Edit</button>
           )}
           {isOpen && t.convertTo.filter((c) => can(def.types[c].area)).map((c) => (
             <button key={c} className="btn-secondary" onClick={() => nav(`${def.base}/new/${c}?from=${doc.id}`)}>
