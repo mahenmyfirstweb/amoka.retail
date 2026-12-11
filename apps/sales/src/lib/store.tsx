@@ -22,6 +22,8 @@ export interface CartLine {
   image_url?: string | null;
   uom?: string;
   qty: number;
+  /** pieces per carton (CTN + PCS entry when > 1) */
+  per?: number;
   price: number;
   list_price: number;
   discount: number;
@@ -276,6 +278,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             name: p.name,
             image_url: p.image_url,
             uom: p.uom?.code,
+            per: Number(p.pcs_per_carton) > 1 ? Number(p.pcs_per_carton) : undefined,
             qty,
             price: priceFor(p),
             list_price: Number(p.sell_price),

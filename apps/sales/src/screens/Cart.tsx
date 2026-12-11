@@ -6,11 +6,16 @@ import { ShoppingCart, Trash2 } from 'lucide-react';
 import { newClientRef, useStore, type Row } from '../lib/store';
 import { rpc } from '../lib/supabase';
 import { computeTotals, price } from '../lib/format';
-import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar, isCreditBlock, useToast, CompanyPicker, NumInput } from '../ui';
+import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar, isCreditBlock, useToast, CompanyPicker, NumInput, CtnPcs } from '../ui';
 
 export default function Cart() {
   const s = useStore();
-  const { cart, customer, setCustomer, settings, setQty, updateLine, clearCart, paymodes, profile, online, queueOrder, permissions } = s;
+  const { cart, customer, setCustomer, settings, setQty, updateLine, clearCart, paymodes, profile, online, queueOrder, permissions, products } = s;
+  // Carton size of a cart line (older carts saved before this: look it up from the product list).
+  const perFor = (l: { product_id: number; per?: number }) => {
+    const n = l.per ?? Number(products.find((p) => p.id === l.product_id)?.pcs_per_carton);
+    return n > 1 ? n : 0;
+  };
   const nav = useNavigate();
   const toast = useToast();
   // Invoice now is the default (sales are invoiced on the spot); Sales order stays as an option
@@ -117,7 +122,8 @@ export default function Cart() {
                   </div>
                   <div className="text-sm font-semibold tabular-nums">{price(totals.lineTotals[i])}</div>
                 </button>
-                <Stepper size="sm" value={l.qty} onChange={(v) => setQty(l.product_id, v)} />
+                {perFor(l) ? <div className="w-36 shrink-0"><CtnPcs per={perFor(l)} unit={l.uom ?? 'PCS'} value={l.qty} onChange={(v) => setQty(l.product_id, v)} /></div>
+                  : <Stepper size="sm" value={l.qty} onChange={(v) => setQty(l.product_id, v)} />}
               </div>
             ))}
           </div>
@@ -190,7 +196,12 @@ export default function Cart() {
       <Sheet open={!!line} onClose={() => setEditing(null)} title={line?.name} footer={<button className="btn-primary w-full" onClick={() => setEditing(null)}>Done</button>}>
         {line && (
           <div className="grid grid-cols-3 gap-3">
-            <label className="block"><span className="label">Qty</span><NumInput showZero className="input" value={line.qty} onValue={(v) => setQty(line.product_id, v)} /></label>
+            {perFor(line) ? (<>
+              <label className="block"><span className="label">CTN</span><NumInput showZero className="input" value={Math.floor(line.qty / perFor(line) + 1e-9)} onValue={(v) => setQty(line.product_id, Math.max(0, Math.floor(v)) * perFor(line) + (line.qty - Math.floor(line.qty / perFor(line) + 1e-9) * perFor(line)))} /></label>
+              <label className="block"><span className="label">{line.uom ?? 'PCS'}</span><NumInput showZero className="input" value={Math.round((line.qty - Math.floor(line.qty / perFor(line) + 1e-9) * perFor(line)) * 1000) / 1000} onValue={(v) => setQty(line.product_id, Math.floor(line.qty / perFor(line) + 1e-9) * perFor(line) + Math.max(0, v))} /></label>
+              <div className="flex items-end pb-2 text-xs text-ink-500">1 CTN = {perFor(line)} · total {line.qty}</div>
+            </>) : (
+            <label className="block"><span className="label">Qty</span><NumInput showZero className="input" value={line.qty} onValue={(v) => setQty(line.product_id, v)} /></label>)}
             <label className="block"><span className="label">Price</span><NumInput showZero className="input" value={line.price} onValue={(v) => updateLine(line.product_id, { price: v })} /></label>
             <label className="block"><span className="label">Discount</span><NumInput className="input" value={line.discount} onValue={(v) => updateLine(line.product_id, { discount: v })} /></label>
             <button className="btn-secondary col-span-3 text-rose-600" onClick={() => { setQty(line.product_id, 0); setEditing(null); }}>Remove item</button>

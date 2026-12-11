@@ -56,7 +56,7 @@ export interface InvoiceData {
   settings: Row | null;
   doc: Row; // sales_docs row
   customer: Row | null;
-  lines: { description: string; qty: number; price: number; discount?: number; line_total: number; uom?: string }[];
+  lines: { description: string; qty: number; price: number; discount?: number; line_total: number; uom?: string; per?: number }[];
   salesman?: string;
   username?: string;
   payments?: { name: string; amount: number }[];
@@ -84,6 +84,15 @@ export function joinHtml(pages: string[]) {
   return first.slice(0, first.indexOf('<body>') + 6) + bodies.join('<div style="break-after:page;page-break-after:always"></div>') + '</body></html>';
 }
 
+/** "2 CTN + 5 PCS" for a quantity in pieces, when the product has a carton size (per > 1). */
+export function ctnBreak(qty: number, per?: number | null, unit = 'PCS') {
+  const n = Number(per);
+  if (!(n > 1) || !(qty > 0)) return '';
+  const c = Math.floor(qty / n + 1e-9);
+  const p = Math.round((qty - c * n) * 1000) / 1000;
+  return [c ? `${c} CTN` : '', p ? `${p} ${unit}` : ''].filter(Boolean).join(' + ');
+}
+
 /** Invoice / order / return — Amoka invoice layout. */
 export function invoiceLayout(d: InvoiceData, paper: Paper = 80): PLine[] {
   const s = d.settings ?? {};
@@ -108,6 +117,8 @@ export function invoiceLayout(d: InvoiceData, paper: Paper = 80): PLine[] {
   d.lines.forEach((l, i) => {
     L.push({ k: 'text', text: `${i + 1}  ${l.description}${l.uom ? `(${l.uom})` : ''}` });
     L.push({ k: 'cols', cols: ['', qty(l.qty), money(l.price), money(l.line_total)], widths: W, aligns: A });
+    const br = ctnBreak(l.qty, l.per, l.uom ?? 'PCS');
+    if (br && Number(l.qty) >= Number(l.per)) L.push({ k: 'text', text: `   = ${br}` });
     if (l.discount) L.push({ k: 'text', text: `less discount ${money(l.discount)}`, align: 'right' });
   });
   L.push({ k: 'rule' });
@@ -547,7 +558,7 @@ export function invoiceDataFromDoc(d: Row, settings: Row | null, outstanding?: n
     username: d.user?.username,
     lines: [...(d.lines ?? [])]
       .sort((a: Row, b: Row) => a.line_no - b.line_no)
-      .map((l: Row) => ({ description: l.description, qty: Number(l.qty), price: Number(l.price), discount: Number(l.discount), line_total: Number(l.line_total), uom: l.product?.uom?.code })),
+      .map((l: Row) => ({ description: l.description, qty: Number(l.qty), price: Number(l.price), discount: Number(l.discount), line_total: Number(l.line_total), uom: l.product?.uom?.code, per: Number(l.product?.pcs_per_carton) || undefined })),
     payments: (d.allocations ?? [])
       .filter((a: Row) => a.receipt?.status === 'ACTIVE')
       .map((a: Row) => ({ name: a.receipt.paymode?.name ?? '', amount: Number(a.amount) })),

@@ -160,6 +160,28 @@ export function Stepper({ value, onChange, step = 1, size = 'md', full = false }
   );
 }
 
+/**
+ * Quantity as cartons + pieces for products with a carton size. The cart keeps the total in pieces;
+ * extra pieces that make a full carton roll over automatically.
+ */
+export function CtnPcs({ per, value, onChange, unit = 'PCS', size = 'sm' }: { per: number; value: number; onChange: (v: number) => void; unit?: string; size?: 'sm' | 'md' }) {
+  const ctn = Math.floor(value / per + 1e-9);
+  const pcs = Math.round((value - ctn * per) * 1000) / 1000;
+  const row = (label: string, v: number, set: (n: number) => void) => (
+    <div className="flex items-center gap-1.5">
+      <span className="w-8 shrink-0 text-right text-[11px] font-bold text-ink-500">{label}</span>
+      <div className="min-w-0 flex-1"><Stepper size={size} full value={v} onChange={set} /></div>
+    </div>
+  );
+  return (
+    <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
+      {row('CTN', ctn, (n) => onChange(Math.max(0, n) * per + pcs))}
+      {row(unit.length > 4 ? 'PCS' : unit, pcs, (n) => onChange(ctn * per + Math.max(0, n)))}
+      <div className="text-center text-[10px] text-ink-400">1 CTN = {per} {unit} · total {Math.round(value * 1000) / 1000}</div>
+    </div>
+  );
+}
+
 export function ProductImage({ p, className = '' }: { p: Row; className?: string }) {
   const [broken, setBroken] = useState(false);
   const src = p.image_url ?? p.images?.[0]?.url;
