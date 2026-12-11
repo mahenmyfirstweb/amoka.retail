@@ -2,7 +2,9 @@
 import { useLookup, type Row } from '../lib/data';
 
 export function useCategories() {
-  const { data = [] } = useLookup('categories', 'id, code, name, parent_id');
+  const { data: raw = [] } = useLookup('categories', 'id, code, name, parent_id, sort_order');
+  // display order set on the Category page (then name)
+  const data = [...raw].sort((a, b) => (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) || String(a.name).localeCompare(String(b.name)));
   const byId = new Map<number, Row>(data.map((c) => [c.id, c]));
   /** "Groceries › Dall" for a sub category, the name for a main one. */
   const path = (id: number | null | undefined) => {

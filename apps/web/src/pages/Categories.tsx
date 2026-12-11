@@ -1,12 +1,12 @@
 /**
  * Category & Sub Category — two panels:
  * left = main categories (Beverages, Groceries …), right = the sub categories of the one you pick.
- * Add / rename / move / switch off / delete, with product counts. Codes are made automatically.
+ * Add / rename / move / switch off / delete, with product counts. Use the ▲ ▼ arrows to set the order categories and sub categories show in the sales app, POS and lists. Codes are made automatically.
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, FolderOpen, Package, Pencil, Plus, Trash2, X, Check } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, FolderOpen, Package, Pencil, Plus, Trash2, X, Check } from 'lucide-react';
 import { errorMessage, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { type Row } from '../lib/data';
@@ -38,7 +38,7 @@ export default function Categories() {
     queryKey: ['categories-page'],
     queryFn: async () => {
       const [c, p] = await Promise.all([
-        supabase.from('categories').select('id, code, name, parent_id, is_active').order('name'),
+        supabase.from('categories').select('id, code, name, parent_id, is_active, sort_order').order('sort_order', { nullsFirst: false }).order('name'),
         supabase.from('products').select('category_id').eq('is_active', true).limit(20000),
       ]);
       if (c.error) throw c.error;
@@ -69,7 +69,7 @@ export default function Categories() {
     if (!n) return;
     if ((data?.cats ?? []).some((c) => c.name.toLowerCase() === n.toLowerCase() && (c.parent_id ?? null) === (parent?.id ?? null))) return toast('err', `"${n}" is already there`);
     const code = makeCode(n, parent?.code ?? null, taken);
-    const done = await run(() => supabase.from('categories').insert({ code, name: n, parent_id: parent?.id ?? null, is_active: true }).select().single(), `${parent ? 'Sub category' : 'Category'} "${n}" added`);
+    const done = await run(() => supabase.from('categories').insert({ code, name: n, parent_id: parent?.id ?? null, is_active: true, sort_order: Math.max(0, ...(data?.cats ?? []).filter((c) => (c.parent_id ?? null) === (parent?.id ?? null)).map((c) => Number(c.sort_order ?? 0))) + 10 }).select().single(), `${parent ? 'Sub category' : 'Category'} "${n}" added`);
     if (done) { if (parent) setNewSub(''); else setNewMain(''); }
   }
   async function rename(c: Row) {
@@ -79,6 +79,21 @@ export default function Categories() {
     await run(() => supabase.from('categories').update({ name: n }).eq('id', c.id), 'Name changed');
   }
   const toggle = (c: Row) => run(() => supabase.from('categories').update({ is_active: !c.is_active }).eq('id', c.id), c.is_active ? `"${c.name}" switched off` : `"${c.name}" switched on`);
+  /** Show earlier / later: renumber the level 10, 20, 30 … with this one swapped with its neighbour. */
+  async function shift(c: Row, dir: -1 | 1) {
+    const level = (data?.cats ?? []).filter((x) => (x.parent_id ?? null) === (c.parent_id ?? null));
+    const i = level.findIndex((x) => x.id === c.id), j = i + dir;
+    if (j < 0 || j >= level.length) return;
+    [level[i], level[j]] = [level[j], level[i]];
+    setBusy(true);
+    const changes = level.map((x, k) => ({ id: x.id, n: (k + 1) * 10 })).filter((x, k) => Number(level[k].sort_order) !== x.n);
+    for (const x of changes) {
+      const { error } = await supabase.from('categories').update({ sort_order: x.n }).eq('id', x.id);
+      if (error) { setBusy(false); toast('err', errorMessage(error)); return; }
+    }
+    setBusy(false);
+    await refetch();
+  }
   const move = (c: Row, parentId: number) => run(() => supabase.from('categories').update({ parent_id: parentId }).eq('id', c.id), `"${c.name}" moved`);
   async function remove(c: Row) {
     const n = count(c.id) + (c.parent_id ? 0 : subsOf(c.id).length);
@@ -98,6 +113,8 @@ export default function Categories() {
   );
   const tools = (c: Row) => editable && editId !== c.id && (
     <span className="flex shrink-0 items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+      <button className="btn-ghost p-1 text-ink-400 hover:text-brand-700" title="Show earlier" disabled={busy} onClick={() => shift(c, -1)}><ArrowUp size={15} /></button>
+      <button className="btn-ghost p-1 text-ink-400 hover:text-brand-700" title="Show later" disabled={busy} onClick={() => shift(c, 1)}><ArrowDown size={15} /></button>
       <button className="btn-ghost p-1.5 text-ink-400 hover:text-ink-700" title="Rename" onClick={() => { setEditId(c.id); setEditName(c.name); }}><Pencil size={14} /></button>
       <button className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${c.is_active ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-ink-50 text-ink-400 ring-ink-200'}`} title="Switch on / off" disabled={busy} onClick={() => toggle(c)}>{c.is_active ? 'Active' : 'Off'}</button>
       <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Delete" disabled={busy} onClick={() => remove(c)}><Trash2 size={14} /></button>

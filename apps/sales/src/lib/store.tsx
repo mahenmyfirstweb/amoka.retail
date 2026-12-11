@@ -199,7 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           .order('display_order', { ascending: true, nullsFirst: false })
           .order('name')
           .limit(10000),
-        supabase.from('categories').select('id, code, name, parent_id').eq('is_active', true).order('name'),
+        supabase.from('categories').select('id, code, name, parent_id, sort_order').eq('is_active', true).order('sort_order', { nullsFirst: false }).order('name'),
         (async () => {
           const cols = 'id, code, name, contact_person, phone, email, address, delivery_address, terms_days, credit_limit, salesman_id, group_id, latitude, longitude, group:customer_groups(name, discount_pct), area:areas(name)';
           const q = (c: string) => supabase.from('customers').select(c).eq('is_active', true).order('name').limit(10000);

@@ -46,7 +46,7 @@ export default function Pos() {
   // ---------- Catalogue ----------
   const { data: categories = [] } = useQuery({
     queryKey: ['pos-categories'],
-    queryFn: async () => (await supabase.from('categories').select('id, name').eq('is_active', true).is('parent_id', null).order('name')).data ?? [],
+    queryFn: async () => (await supabase.from('categories').select('id, name').eq('is_active', true).is('parent_id', null).order('sort_order', { nullsFirst: false }).order('name')).data ?? [],
   });
   const { data: products = [] } = useQuery({
     queryKey: ['pos-products', category, gridSearch],
