@@ -7808,3 +7808,36 @@ begin
     execute format('create trigger %I before insert or update of code on %I for each row execute function auto_code(%s)', t || '_auto_code', t, a);
   end loop;
 end $$;
+
+-- 76: Automatic code = first letter of the name + creation number of that list (3 digits), e.g. A001, B002, A003.
+--     Used when the code is left empty; existing codes never change.
+create or replace function auto_code()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_letter text; v_n bigint;
+begin
+  if tg_op = 'UPDATE' and coalesce(trim(new.code), '') = '' then new.code := old.code; return new; end if;
+  if coalesce(trim(new.code), '') <> '' then new.code := upper(trim(new.code)); return new; end if;
+  v_letter := coalesce(substring(upper(coalesce(new.name, '')) from '[A-Z0-9]'), 'X');
+  execute format('select coalesce(max(substring(code from %L)::bigint), 0) from %I where code ~ %L',
+                 '^[A-Z0-9]([0-9]{3,})$', tg_table_name, '^[A-Z0-9][0-9]{3,}$') into v_n;
+  new.code := v_letter || lpad((v_n + 1)::text, 3, '0');
+  return new;
+end $$;
+
+-- 77: Existing records get the new code style: first letter of the name + creation number (A001, B002 …, in creation order).
+--     Not changed (the system uses these codes): uoms (printed on invoices), paymodes, taxes, locations, currencies, India masters.
+--     Records are linked by id everywhere, so changing codes does not affect invoices, stock or history.
+do $$
+declare t text;
+begin
+  foreach t in array array['customers', 'suppliers', 'products', 'customer_groups', 'brands', 'areas', 'bins', 'banks', 'terms', 'categories'] loop
+    -- step 1: temporary codes (avoids clashes while renumbering)
+    execute format('update %I set code = ''~'' || id', t);
+    -- step 2: letter + creation number
+    execute format($q$
+      update %I x set code = coalesce(substring(upper(coalesce(x.name, '')) from '[A-Z0-9]'), 'X') || lpad(r.n::text, 3, '0')
+        from (select id, row_number() over (order by id) as n from %I) r
+       where r.id = x.id$q$, t, t);
+  end loop;
+end $$;

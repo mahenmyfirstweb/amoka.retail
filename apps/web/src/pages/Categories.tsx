@@ -1,7 +1,7 @@
 /**
  * Category & Sub Category — two panels:
  * left = main categories (Beverages, Groceries …), right = the sub categories of the one you pick.
- * Add / rename / move / switch off / delete, with product counts. Use the ▲ ▼ arrows to set the order categories and sub categories show in the sales app, POS and lists. Codes are made automatically.
+ * Add / rename / move / switch off / delete, with product counts. Use the ▲ ▼ arrows to set the order categories and sub categories show in the sales app, POS and lists. Codes are made automatically (first letter + number, e.g. G001).
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -11,15 +11,6 @@ import { errorMessage, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { type Row } from '../lib/data';
 import { ErrorBox, Loading, PageHeader, useToast } from '../components/ui';
-
-/** Code from a name: main "Personal Care" -> "PER"; sub of GRO "Spices" -> "GRO-SPI" (number added if taken). */
-function makeCode(name: string, parentCode: string | null, taken: Set<string>) {
-  const letters = name.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const base = `${parentCode ? `${parentCode.split('-')[0]}-` : ''}${letters.slice(0, 3) || 'CAT'}`;
-  let code = base;
-  for (let i = 2; taken.has(code); i++) code = `${base}${i}`;
-  return code;
-}
 
 export default function Categories() {
   const toast = useToast();
@@ -54,7 +45,6 @@ export default function Categories() {
   const subsOf = (id: number) => cats.filter((c) => c.parent_id === id);
   const total = (m: Row) => count(m.id) + subsOf(m.id).reduce((s, x) => s + count(x.id), 0);
   const main = mains.find((m) => m.id === sel) ?? mains[0] ?? null;
-  const taken = new Set((data?.cats ?? []).map((c) => String(c.code).toUpperCase()));
 
   async function run(fn: () => PromiseLike<{ error: { message: string } | null }>, ok: string) {
     setBusy(true);
@@ -69,8 +59,7 @@ export default function Categories() {
     const n = name.trim().toUpperCase();
     if (!n) return;
     if ((data?.cats ?? []).some((c) => c.name.toLowerCase() === n.toLowerCase() && (c.parent_id ?? null) === (parent?.id ?? null))) return toast('err', `"${n}" is already there`);
-    const code = makeCode(n, parent?.code ?? null, taken);
-    const done = await run(() => supabase.from('categories').insert({ code, name: n, parent_id: parent?.id ?? null, is_active: true, sort_order: Math.max(0, ...(data?.cats ?? []).filter((c) => (c.parent_id ?? null) === (parent?.id ?? null)).map((c) => Number(c.sort_order ?? 0))) + 10 }).select().single(), `${parent ? 'Sub category' : 'Category'} "${n}" added`);
+    const done = await run(() => supabase.from('categories').insert({ code: null, name: n, parent_id: parent?.id ?? null, is_active: true, sort_order: Math.max(0, ...(data?.cats ?? []).filter((c) => (c.parent_id ?? null) === (parent?.id ?? null)).map((c) => Number(c.sort_order ?? 0))) + 10 }).select().single(), `${parent ? 'Sub category' : 'Category'} "${n}" added`);
     if (done) { if (parent) setNewSub(''); else setNewMain(''); }
   }
   async function rename(c: Row) {
