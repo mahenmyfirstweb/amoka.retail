@@ -36,8 +36,11 @@ function BarChart({ data }: { data: { date: string; total: number }[] }) {
 
 export default function Dashboard() {
   const { companyId } = useActiveCompany();
-  const { profile, locationId } = useAuth();
+  const { profile, locationId, can } = useAuth();
   const hidePrices = useHidePrices();
+  // sales money only for users with sales access; others (store keeper) get the stock home
+  const isAdmin = String(profile?.role ?? '').toUpperCase() === 'ADMIN';
+  const stockOnly = !isAdmin && (hidePrices || !['sales_invoice', 'sales_order', 'sales_quote', 'receipts', 'reports', 'pos', 'sg_accounts', 'sg_invoices'].some(can));
   const { data: settings } = useSettings();
   const { data: d, isLoading } = useQuery({
     queryKey: ['dashboard', locationId, companyId],
@@ -45,6 +48,7 @@ export default function Dashboard() {
   });
   const { data: recent = [] } = useQuery({
     queryKey: ['recent-invoices', companyId],
+    enabled: !stockOnly,
     queryFn: async () =>
       (await supabase.from('sales_docs').select('id, doc_no, doc_date, total, paid, credited, status, customer:customers(name)').eq('type', 'INVOICE').eq('company_id', companyId ?? 0).order('id', { ascending: false }).limit(8)).data ?? [],
   });
@@ -52,7 +56,7 @@ export default function Dashboard() {
   const hour = new Date().getHours();
 
   if (isLoading || !d) return <Loading />;
-  if (hidePrices) return <StoreHome name={profile?.full_name} lowStock={d.low_stock ?? []} />;
+  if (stockOnly) return <StoreHome name={profile?.full_name} lowStock={d.low_stock ?? []} />;
   return (
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-500 to-grape-400 p-8 text-white shadow-xl">
