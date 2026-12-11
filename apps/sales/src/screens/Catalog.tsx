@@ -138,7 +138,7 @@ export default function Catalog() {
                       {perOf(p) > 0 && (
                         <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] font-bold">
                           <button className="rounded-full bg-gold-50 py-1.5 text-gold-700 ring-1 ring-gold-200 active:scale-95" onClick={(e) => { e.stopPropagation(); addToCart(p, perOf(p)); }}>+1 CTN</button>
-                          <button className="rounded-full bg-ink-50 py-1.5 text-ink-700 ring-1 ring-ink-100 active:scale-95" onClick={(e) => { e.stopPropagation(); addToCart(p, 1); }}>+1 {p.uom?.code ?? 'PCS'}</button>
+                          <button className="rounded-full bg-ink-50 py-1.5 text-ink-700 ring-1 ring-ink-100 active:scale-95" onClick={(e) => { e.stopPropagation(); addToCart(p, 1); }}>+1 PCS</button>
                         </div>
                       )}
                     </div>
@@ -164,7 +164,7 @@ export default function Catalog() {
                 {qty ? (perOf(p) ? <div className="w-36 shrink-0"><CtnPcs per={perOf(p)} unit={p.uom?.code ?? 'PCS'} value={qty} onChange={(v) => setQty(p.id, v)} /></div> : <Stepper size="sm" value={qty} onChange={(v) => setQty(p.id, v)} />) : perOf(p) ? (
                   <div className="flex shrink-0 flex-col gap-1.5 text-[11px] font-bold">
                     <button className="rounded-full bg-gold-50 px-3 py-1.5 text-gold-700 ring-1 ring-gold-200" onClick={(e) => { e.stopPropagation(); addToCart(p, perOf(p)); }}>+1 CTN</button>
-                    <button className="rounded-full bg-ink-50 px-3 py-1.5 text-ink-700 ring-1 ring-ink-100" onClick={(e) => { e.stopPropagation(); addToCart(p, 1); }}>+1 {p.uom?.code ?? 'PCS'}</button>
+                    <button className="rounded-full bg-ink-50 px-3 py-1.5 text-ink-700 ring-1 ring-ink-100" onClick={(e) => { e.stopPropagation(); addToCart(p, 1); }}>+1 PCS</button>
                   </div>
                 ) : (
                   <button className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-700 text-lg text-white" onClick={(e) => { e.stopPropagation(); addToCart(p); }}>+</button>
@@ -248,11 +248,11 @@ function ProductSheet({ p, onClose, onAdd: addToCart }: { p: Row | null; onClose
       {p.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-ink-600">{p.description}</p>}
       {carton > 0 && (
         <div className="mt-4 rounded-2xl bg-ink-50 p-3">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-400">Quantity · cartons + {p.uom?.code ?? 'pcs'}</div>
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-400">Quantity · CTN + PCS</div>
           {qty ? <CtnPcs size="md" per={carton} unit={p.uom?.code ?? 'PCS'} value={qty} onChange={(v) => setQty(p.id, v)} /> : (
             <div className="grid grid-cols-2 gap-2">
               <button className="btn-gold" onClick={() => addToCart(p, carton)}>+1 CTN ({qtyFmt(carton)})</button>
-              <button className="btn-secondary" onClick={() => addToCart(p, 1)}>+1 {p.uom?.code ?? 'PCS'}</button>
+              <button className="btn-secondary" onClick={() => addToCart(p, 1)}>+1 PCS</button>
             </div>
           )}
         </div>

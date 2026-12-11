@@ -117,7 +117,7 @@ export function invoiceLayout(d: InvoiceData, paper: Paper = 80): PLine[] {
   d.lines.forEach((l, i) => {
     L.push({ k: 'text', text: `${i + 1}  ${l.description}${l.uom ? `(${l.uom})` : ''}` });
     L.push({ k: 'cols', cols: ['', qty(l.qty), money(l.price), money(l.line_total)], widths: W, aligns: A });
-    const br = ctnBreak(l.qty, l.per, l.uom ?? 'PCS');
+    const br = ctnBreak(l.qty, l.per, 'PCS');
     if (br && Number(l.qty) >= Number(l.per)) L.push({ k: 'text', text: `   = ${br}` });
     if (l.discount) L.push({ k: 'text', text: `less discount ${money(l.discount)}`, align: 'right' });
   });

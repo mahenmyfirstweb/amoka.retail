@@ -176,8 +176,8 @@ export function CtnPcs({ per, value, onChange, unit = 'PCS', size = 'sm' }: { pe
   return (
     <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
       {row('CTN', ctn, (n) => onChange(Math.max(0, n) * per + pcs))}
-      {row(unit.length > 4 ? 'PCS' : unit, pcs, (n) => onChange(ctn * per + Math.max(0, n)))}
-      <div className="text-center text-[10px] text-ink-400">1 CTN = {per} {unit} · total {Math.round(value * 1000) / 1000}</div>
+      {row('PCS', pcs, (n) => onChange(ctn * per + Math.max(0, n)))}
+      <div className="text-center text-[10px] text-ink-400">1 CTN = {per} PCS · total {Math.round(value * 1000) / 1000}</div>
     </div>
   );
 }
