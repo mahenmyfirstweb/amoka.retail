@@ -70,9 +70,9 @@ export const MASTERS: Record<string, MasterDef> = {
   customer_groups: simple('Customer Groups', 'Customer Group', 'masters', [{ key: 'discount_pct', label: 'Discount %', type: 'number' }], [
     { key: 'discount_pct', label: 'Discount %', num: true },
   ]),
-  terms: simple('Day Terms', 'Day Term', 'masters',
+  terms: { ...simple('Day Terms', 'Day Term', 'masters',
     [{ key: 'days', label: 'Credit days (0 = Bill to Bill: one unpaid invoice at a time)', type: 'int' }],
-    [{ key: 'days', label: 'Days', num: true, render: (r) => (r.days ? `${r.days} days` : 'Bill to Bill') }]),
+    [{ key: 'days', label: 'Days', num: true, render: (r) => (r.days ? `${r.days} days` : 'Bill to Bill') }]), order: 'days' },
   currencies: {
     title: 'Currencies',
     singular: 'Currency',
@@ -286,13 +286,13 @@ function CurrencySelect({ value, onChange }: { value: unknown; onChange: (v: str
 export function RecordForm({ fields, value, onChange, selfId }: { fields: FieldDef[]; value: Row; onChange: (v: Row) => void; selfId?: number }) {
   const set = (k: string, v: unknown) => onChange({ ...value, [k]: v });
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
       {fields.map((f) => {
         const v = value[f.key];
         const cls = f.span === 2 || f.type === 'textarea' ? 'sm:col-span-2' : '';
         if (f.type === 'bool')
           return (
-            <label key={f.key} className={`flex items-center gap-2 text-sm ${cls}`}>
+            <label key={f.key} className={`flex items-center gap-2 pt-1 text-sm font-medium sm:col-span-2 ${cls}`}>
               <input type="checkbox" className="h-4 w-4 accent-ink-900" checked={!!v} onChange={(e) => set(f.key, e.target.checked)} />
               {f.label}
             </label>
@@ -436,8 +436,9 @@ export default function MasterPage() {
     }
   }
 
+  const narrow = def.columns.length <= 4;
   return (
-    <div>
+    <div className={narrow ? 'mx-auto max-w-4xl' : ''}>
       <PageHeader
         title={def.title}
         subtitle={`${list.data?.count ?? 0} records`}
@@ -450,11 +451,11 @@ export default function MasterPage() {
         }
       />
       <div className="card overflow-hidden">
-        <div className="border-b border-ink-100 p-3">
-          <div className="max-w-sm">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-ink-100 px-3 py-2.5">
+          <div className="w-full max-w-xs">
             <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} />
           </div>
-          {hasActive && <label className="mt-2 flex items-center gap-2 text-xs text-ink-500"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={showInactive} onChange={(e) => { setShowInactive(e.target.checked); setPage(1); }} /> Show inactive</label>}
+          {hasActive && <label className="flex items-center gap-2 text-xs text-ink-500"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={showInactive} onChange={(e) => { setShowInactive(e.target.checked); setPage(1); }} /> Show inactive</label>}
         </div>
         {list.isLoading ? (
           <Loading />
@@ -468,10 +469,10 @@ export default function MasterPage() {
               <thead>
                 <tr>
                   {def.columns.map((c) => (
-                    <th key={c.key} className={c.num ? 'num' : ''}>{c.label}</th>
+                    <th key={c.key} className={c.num ? 'num w-32' : c.key === 'code' ? 'w-28' : ''}>{c.label}</th>
                   ))}
-                  <th>Status</th>
-                  <th />
+                  <th className="w-24">Status</th>
+                  <th className="w-10" />
                 </tr>
               </thead>
               <tbody>
