@@ -12,6 +12,7 @@ import { PageHeader, useToast } from '../components/ui';
 import { MENU, menuVisible, type Group, type Item } from '../components/Layout';
 import { AREAS, ROLES } from './Admin';
 import { REPORT_MODULES, REPORTS, reportKey, type ReportDef } from './ReportCenter';
+import { CheckSquare, Square } from 'lucide-react';
 import { actArea, READ_ONLY, type Act } from '../lib/pageCan';
 
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -19,6 +20,8 @@ type Col = Act;
 const COLS: [Col, string][] = [['add', 'Have Add'], ['edit', 'Have Edit'], ['delete', 'Have Delete'], ['conv', 'Have Conversion'], ['approve', 'Have Approve']];
 
 const KEEP_ADMIN = ['users', 'web_portal'];
+/** restrictions, not access: Select all / Clear all leave them as they are */
+const RESTRICT = ['hide_prices'];
 const sameSet = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x));
 
 type Work = ReturnType<typeof mkWork>;
@@ -77,8 +80,8 @@ function mkWork(role: string, P: Set<string>, H: Set<string>) {
     keys.forEach((k) => H.delete(k));
   }
   function selectAll(on: boolean) {
-    if (on) { AREAS.forEach(([a]) => P.add(a)); H.clear(); return; }
-    const keep = ['web_portal', 'mobile_app', ...(role === 'ADMIN' ? KEEP_ADMIN : [])];
+    if (on) { AREAS.forEach(([a]) => { if (!RESTRICT.includes(a)) P.add(a); }); H.clear(); return; }
+    const keep = ['web_portal', 'mobile_app', ...RESTRICT, ...(role === 'ADMIN' ? KEEP_ADMIN : [])];
     for (const a of [...P]) if (!keep.includes(a) && !a.startsWith('m_')) P.delete(a);
     // pages without their own permission would still show: hide every page and report (Admin keeps User Management)
     for (const g of MENU) for (const i of g.items) {
@@ -139,18 +142,26 @@ export default function UserRoles() {
       const delP = [...savedP].filter((a) => !draft.P.has(a));
       const addH = [...draft.H].filter((p) => !savedH.has(p));
       const delH = [...savedH].filter((p) => !draft.H.has(p));
+      const chunks = <T,>(a: T[]) => Array.from({ length: Math.ceil(a.length / 60) }, (_, n) => a.slice(n * 60, n * 60 + 60));
       const steps = [
-        addP.length ? supabase.from('role_permissions').upsert(addP.map((area) => ({ area, role })), { onConflict: 'area,role', ignoreDuplicates: true }) : null,
-        addH.length ? supabase.from('role_menu_hidden').upsert(addH.map((path) => ({ role, path })), { onConflict: 'role,path', ignoreDuplicates: true }) : null,
-        delP.length ? supabase.from('role_permissions').delete().eq('role', role).in('area', delP) : null,
-        delH.length ? supabase.from('role_menu_hidden').delete().eq('role', role).in('path', delH) : null,
+        ...chunks(addP).map((c) => () => supabase.from('role_permissions').upsert(c.map((area) => ({ area, role })), { onConflict: 'area,role', ignoreDuplicates: true })),
+        ...chunks(addH).map((c) => () => supabase.from('role_menu_hidden').upsert(c.map((path) => ({ role, path })), { onConflict: 'role,path', ignoreDuplicates: true })),
+        ...chunks(delP).map((c) => () => supabase.from('role_permissions').delete().eq('role', role).in('area', c)),
+        ...chunks(delH).map((c) => () => supabase.from('role_menu_hidden').delete().eq('role', role).in('path', c)),
       ];
       for (const st of steps) {
-        if (!st) continue;
-        const { error } = await st;
-        if (error) { toast('err', errorMessage(error)); return; }
+        const { error } = await st();
+        if (error) { toast('err', `Not saved: ${errorMessage(error)}`); await Promise.all([refetch(), refetchHidden()]); return; }
       }
-      await Promise.all([refetch(), refetchHidden()]);
+      // read back and check every tick really stuck
+      const [rp, rh] = await Promise.all([refetch(), refetchHidden()]);
+      const gotP = new Set((rp.data ?? []).filter((p) => p.role === role).map((p) => p.area as string));
+      const gotH = new Set((rh.data ?? []).filter((h) => h.role === role).map((h) => h.path as string));
+      if (!sameSet(gotP, draft.P) || !sameSet(gotH, draft.H)) {
+        toast('err', 'Some ticks did not save — please press Save again (your ticks are kept)');
+        setDraft({ role, P: draft.P, H: draft.H });
+        return;
+      }
       setDraft(null);
       reload();
       toast('ok', `Saved access for ${role}`);
@@ -159,7 +170,7 @@ export default function UserRoles() {
 
   const W = mkWork(role, P, hidden);
   const groups = MENU.filter((g) => (tab === 'reports') === /report/i.test(g.label));
-  const allOn = MENU.every((g) => g.items.every((i) => W.rowAllOn(g, i))) && REPORTS.every(W.repShows);
+  const allOn = AREAS.every(([a]) => RESTRICT.includes(a) || P.has(a)) && MENU.every((g) => g.items.every((i) => W.rowAllOn(g, i))) && REPORTS.every(W.repShows);
 
   return (
     <div>
@@ -170,9 +181,10 @@ export default function UserRoles() {
             {ROLES.map((r) => <option key={r}>{r}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 pb-2 text-sm font-medium">
-          <input type="checkbox" className="h-4 w-4 accent-brand-600" disabled={busy} checked={allOn} onChange={(e) => edit((w) => w.selectAll(e.target.checked))} /> Select All
-        </label>
+        <div className="flex items-center gap-2 pb-1">
+          <button className="btn-secondary" disabled={busy || allOn} onClick={() => edit((w) => w.selectAll(true))}><CheckSquare size={15} /> Select all</button>
+          <button className="btn-secondary text-rose-600" disabled={busy} onClick={() => edit((w) => w.selectAll(false))}><Square size={15} /> Clear all</button>
+        </div>
         <div className="ml-auto flex items-center gap-2 pb-1">
           {dirty && <span className="text-xs font-semibold text-amber-600">Not saved yet</span>}
           <button className="btn-secondary" disabled={busy || !dirty} onClick={() => setDraft(null)}>Cancel</button>
