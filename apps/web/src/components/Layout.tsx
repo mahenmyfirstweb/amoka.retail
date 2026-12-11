@@ -73,7 +73,7 @@ export const MENU: Group[] = [
       { to: '/m/customers', label: 'Customer' },
       { to: '/m/customer_groups', label: 'Customer Group' },
       { to: '/m/suppliers', label: 'Supplier', need: 'suppliers' },
-      { to: '/m/terms', label: 'Terms' },
+      { to: '/m/terms', label: 'Day Terms' },
       { to: '/m/currencies', label: 'Currency' },
       { to: '/m/banks', label: 'Bank' },
       { to: '/m/paymodes', label: 'Paymode' },
