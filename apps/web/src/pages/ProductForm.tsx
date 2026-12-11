@@ -26,6 +26,8 @@ const TABS = [
   ['history', 'Transaction History'], ['info', 'Additional Info'], ['log', 'Price Change Log'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+/** On the view page these are already shown in the summary above the tabs. */
+const VIEW_HIDDEN: string[] = ['details', 'stock', 'barcode', 'uom'];
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const num = (v: unknown) => (v === '' || v === null || v === undefined ? 0 : Number(v));
@@ -48,7 +50,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
   const [p, setP] = useState<Row | null>(isNew ? { is_active: true, taxable: true, track_stock: true, show_product: true, pcs_per_carton: 1 } : null);
   const [main, setMain] = useState<string>('');
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<Tab>('details');
+  const [tab, setTab] = useState<Tab>(view ? 'location' : 'details');
 
   const loaded = useQuery({
     queryKey: ['product-form', id],
@@ -183,6 +185,64 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
           </div>
         }
       />
+      {view ? (() => {
+        const cat = categories.find((c) => c.id === p.category_id);
+        const parent = cat?.parent_id ? categories.find((c) => c.id === cat.parent_id) : null;
+        const sup = suppliers.find((s) => s.id === p.supplier_id);
+        const brand = brands.find((b) => b.id === p.brand_id);
+        const uom = uoms.find((u) => u.id === p.uom_id);
+        const m = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : money(Number(v)));
+        return (
+          <div className="space-y-4">
+            <div className="card flex flex-col gap-5 p-5 md:flex-row">
+              <div className="shrink-0"><ProductImages product={p} editable={false} onMainChange={() => {}} /></div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-ink-100 px-2 py-0.5 font-mono text-xs font-semibold text-ink-600">{p.code}</span>
+                  {p.is_active ? <Badge color="green">Active</Badge> : <Badge color="red">Inactive</Badge>}
+                  {p.show_product ? <Badge color="green">In sales app</Badge> : <Badge color="amber">Hidden in sales app</Badge>}
+                  {p.taxable ? <Badge>GST {itemTax}%</Badge> : <Badge>No GST</Badge>}
+                  {p.track_stock && <Badge>Stock tracked</Badge>}
+                </div>
+                <h2 className="mt-2 text-xl font-semibold text-ink-900">{p.name}</h2>
+                <div className="mt-0.5 text-sm text-ink-500">{parent ? <>{parent.name} › <b className="text-ink-700">{cat?.name}</b></> : cat?.name ?? 'No category'}</div>
+                <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
+                  <V label="Supplier" value={sup?.name} />
+                  <V label="Brand" value={brand?.name} />
+                  <V label="Unit" value={uom ? uomLabel(uom) : null} />
+                  <V label="Carton" value={per > 1 ? `1 ${ctnUnit} = ${per} ${unit}` : 'No carton'} />
+                  <V label="Barcode" value={p.barcode} />
+                  <V label="Parent code" value={p.parent_code} />
+                  <V label="Weight" value={p.weight} />
+                  <V label="Country of origin" value={p.country_of_origin} />
+                  <V label="Department" value={p.department} />
+                  <V label="Product group" value={p.product_group} />
+                  <V label="Min stock alert" value={p.min_stock ? `${qtyFmt(p.min_stock)} ${unit}` : null} />
+                  <V label="Display order" value={p.display_order} />
+                  {p.specification && <div className="col-span-full"><V label="Specification" value={p.specification} /></div>}
+                </dl>
+              </div>
+            </div>
+            <div className="card p-5">
+              <div className="mb-3 text-sm font-semibold text-ink-700">Cost &amp; prices</div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <Tile label={`Unit cost (${unit})`} value={m(p.cost_price)} />
+                <Tile label="Carton cost" value={per > 1 ? m(p.carton_cost) : '—'} />
+                <Tile label="Average cost" value={money(avgCost ?? 0)} />
+                <Tile label="Margin" value={margin ? `${margin.pct.toFixed(1)}%` : '—'} sub={margin ? `${money(margin.amt)} per ${unit}` : undefined} tone={margin && margin.pct < 0 ? 'bad' : 'good'} />
+                <Tile label={`Sales price (${unit})`} value={m(p.sell_price)} strong />
+                <Tile label="Sales price (carton)" value={per > 1 ? m(p.sell_price_carton) : '—'} strong />
+                <Tile label={`Min price (${unit})`} value={m(p.min_price)} />
+                <Tile label="Min price (carton)" value={per > 1 ? m(p.min_price_carton) : '—'} />
+                <Tile label="Outlet price" value={m(p.outlet_price)} />
+                <Tile label="Min outlet price" value={m(p.min_outlet_price)} />
+                <Tile label="Wholesale price" value={m(p.wholesale_price)} />
+                <Tile label="Incentive" value={m(p.incentive)} />
+              </div>
+            </div>
+          </div>
+        );
+      })() : (
       <fieldset disabled={!editable} className="space-y-4">
         <div className="card grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
           <F label="Product Name *">{text('name')}</F>
@@ -238,10 +298,11 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
           {isNew && <p className="mt-2 text-xs text-ink-400">Save the product first, then add photos.</p>}
         </div>
       </fieldset>
+      )}
 
       <div className="card mt-4">
         <div className="no-scrollbar flex gap-1 overflow-x-auto border-b border-ink-100 px-3 pt-3">
-          {TABS.map(([k, l]) => (
+          {TABS.filter(([k]) => !view || !VIEW_HIDDEN.includes(k)).map(([k, l]) => (
             <button key={k} className={`shrink-0 rounded-t-lg px-3 py-2 text-sm font-medium ${tab === k ? 'bg-brand-600 text-white' : 'text-ink-500 hover:bg-ink-50'}`} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -307,7 +368,14 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
           {tab === 'location' && (isNew ? <SaveFirst /> : <LocationTab productId={Number(id)} unit={unit} per={per} />)}
           {tab === 'history' && (isNew ? <SaveFirst /> : <HistoryTab productId={Number(id)} />)}
           {tab === 'log' && (isNew ? <SaveFirst /> : <PriceLog productId={Number(id)} />)}
-          {tab === 'info' && (
+          {tab === 'info' && view && (
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <V label="Description" value={p.description} />
+              <V label="Specification" value={p.specification} />
+              <div className="text-xs text-ink-400 sm:col-span-2">Created {dateTimeFmt(p.created_at)}{p.updated_at ? ` · last changed ${dateTimeFmt(p.updated_at)}` : ''}</div>
+            </dl>
+          )}
+          {tab === 'info' && !view && (
             <fieldset disabled={!editable} className="grid gap-4 sm:grid-cols-2">
               <F label="Description" span><textarea className="input" rows={3} value={p.description ?? ''} onChange={(e) => set('description', e.target.value)} /></F>
               <F label="Specification" span><textarea className="input" rows={3} value={p.specification ?? ''} onChange={(e) => set('specification', e.target.value)} /></F>
@@ -330,6 +398,27 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
 /** Labelled field (module level so inputs keep focus while typing). */
 function F({ label, children, span }: { label: string; children: React.ReactNode; span?: boolean }) {
   return <label className={`block ${span ? 'md:col-span-2' : ''}`}><span className="label">{label}</span>{children}</label>;
+}
+
+/** Read-only value for the view page. */
+function V({ label, value }: { label: string; value: React.ReactNode }) {
+  const empty = value === null || value === undefined || value === '';
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-ink-400">{label}</dt>
+      <dd className={`mt-0.5 break-words text-sm ${empty ? 'text-ink-300' : 'font-medium text-ink-800'}`}>{empty ? '—' : value}</dd>
+    </div>
+  );
+}
+function Tile({ label, value, sub, strong, tone }: { label: string; value: string; sub?: string; strong?: boolean; tone?: 'good' | 'bad' }) {
+  const color = tone === 'bad' ? 'text-rose-600' : tone === 'good' ? 'text-emerald-700' : strong ? 'text-brand-700' : 'text-ink-800';
+  return (
+    <div className={`rounded-xl border px-3 py-2.5 ${strong ? 'border-brand-200 bg-brand-50/50' : 'border-ink-100 bg-ink-50/60'}`}>
+      <div className="text-[11px] text-ink-400">{label}</div>
+      <div className={`mt-0.5 text-base font-semibold tabular-nums ${color}`}>{value}</div>
+      {sub && <div className="text-[11px] text-ink-400">{sub}</div>}
+    </div>
+  );
 }
 
 const SaveFirst = () => <div className="p-4 text-sm text-ink-400">Save the product first.</div>;
