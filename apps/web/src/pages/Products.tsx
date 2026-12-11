@@ -23,12 +23,14 @@ export default function Products() {
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [page, setPage] = useState(1);
+  const [showInactive, setShowInactive] = useState(false);
   const { path: catPath, withSubs } = useCategories();
 
   const list = useTable('products', {
     select: '*, category:categories(name), uom:uoms!uom_id(code), stocks(qty)',
-    key: [search, categoryId, page, withSubs(Number(categoryId)).length],
+    key: [search, categoryId, page, withSubs(Number(categoryId)).length, showInactive],
     build: (q) => {
+      if (!showInactive) q = q.eq('is_active', true);
       if (search) q = q.or(`code.ilike.${like(search)},name.ilike.${like(search)},barcode.eq.${search.replace(/[,()]/g, '')}`);
       if (categoryId) q = q.in('category_id', withSubs(Number(categoryId)));
       return q.order('name').range((page - 1) * PAGE, page * PAGE - 1);
@@ -56,6 +58,7 @@ export default function Products() {
         <div className="flex flex-wrap gap-2 border-b border-ink-100 p-3">
           <div className="w-72"><SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Code, name or barcode…" /></div>
           <CategorySelect className="input w-64" value={categoryId} onChange={(v) => { setCategoryId(v); setPage(1); }} />
+          <label className="flex items-center gap-2 text-xs text-ink-500"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={showInactive} onChange={(e) => { setShowInactive(e.target.checked); setPage(1); }} /> Show inactive</label>
         </div>
         {list.isLoading ? <Loading /> : list.error ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.items.length ? <Empty /> : (
           <div className="overflow-x-auto">

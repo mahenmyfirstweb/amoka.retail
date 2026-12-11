@@ -360,6 +360,7 @@ export default function MasterPage() {
   const toast = useToast();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [showInactive, setShowInactive] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
   const save = useSave(entity);
   const idKey = def?.idKey ?? 'id';
@@ -367,12 +368,15 @@ export default function MasterPage() {
   useEffect(() => {
     setPage(1);
     setSearch('');
+    setShowInactive(false);
   }, [entity]);
+  const hasActive = !!def?.fields.some((f) => f.key === 'is_active');
 
   const list = useTable(def ? entity : null, {
     select: def?.select,
-    key: [search, page],
+    key: [search, page, showInactive && hasActive],
     build: (q) => {
+      if (hasActive && !showInactive) q = q.eq('is_active', true);
       if (search) q = q.or(def.search.map((s) => `${s}.ilike.${like(search)}`).join(','));
       return q.order(def.order ?? 'name').range((page - 1) * PAGE, page * PAGE - 1);
     },
@@ -446,6 +450,7 @@ export default function MasterPage() {
           <div className="max-w-sm">
             <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} />
           </div>
+          {hasActive && <label className="mt-2 flex items-center gap-2 text-xs text-ink-500"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={showInactive} onChange={(e) => { setShowInactive(e.target.checked); setPage(1); }} /> Show inactive</label>}
         </div>
         {list.isLoading ? (
           <Loading />
