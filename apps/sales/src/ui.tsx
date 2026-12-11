@@ -186,7 +186,7 @@ export function CtnPcs({ per, value, onChange, unit = 'PCS', size = 'sm' }: { pe
 export function ProductImage({ p, className = '' }: { p: Row; className?: string }) {
   const [broken, setBroken] = useState(false);
   const src = p.image_url ?? p.images?.[0]?.url;
-  if (src && !broken) return <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className={`bg-white object-contain ${className}`} />;
+  if (src && !broken) return <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} className={`bg-white object-contain p-1 ${className}`} />;
   return (
     <div className={`flex items-center justify-center bg-gradient-to-br from-ink-50 via-white to-gold-50 ${className}`}>
       <span className="font-display text-4xl text-gold-400/70">{String(p.name ?? '?').slice(0, 1)}</span>

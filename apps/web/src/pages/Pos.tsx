@@ -164,7 +164,7 @@ export default function Pos() {
             {products.map((p: Row) => (
               <button key={p.id} onClick={() => addProduct(p)} className="group card flex flex-col overflow-hidden text-left transition hover:-translate-y-0.5 hover:border-gold-300 hover:shadow-lg active:scale-[0.98]">
                 <div className="flex h-24 items-center justify-center bg-gradient-to-br from-ink-50 to-gold-50">
-                  {p.image_url ? <img src={p.image_url} alt="" className="h-full w-full object-cover" /> : <span className="font-display text-3xl text-gold-500/60">{p.name.slice(0, 1)}</span>}
+                  {p.image_url ? <img src={p.image_url} alt="" className="h-full w-full bg-white object-contain p-1.5" /> : <span className="font-display text-3xl text-gold-500/60">{p.name.slice(0, 1)}</span>}
                 </div>
                 <div className="flex flex-1 flex-col p-3">
                   <div className="line-clamp-2 text-[13px] font-medium leading-snug text-ink-900">{p.name}</div>

@@ -85,7 +85,7 @@ export default function Products() {
                     <tr key={p.id} className="cursor-pointer" onClick={() => nav(`/products/view/${p.id}`)}>
                       <td className="w-12">
                         {p.image_url ? (
-                          <img src={p.image_url} alt="" className="h-9 w-9 rounded-lg object-cover" />
+                          <img src={p.image_url} alt="" className="h-10 w-10 rounded-lg border border-ink-100 bg-white object-contain p-0.5" />
                         ) : (
                           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink-50 text-xs font-semibold text-ink-300">{p.name.slice(0, 2)}</div>
                         )}

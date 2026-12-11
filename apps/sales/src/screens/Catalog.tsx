@@ -245,7 +245,7 @@ function ProductSheet({ p, onClose, onAdd: addToCart }: { p: Row | null; onClose
     >
       <div className="-mx-5 mb-4">
         {gallery.length ? (
-          <img src={gallery[img]} alt="" className="aspect-[4/3] w-full bg-ink-50 object-contain" />
+          <img src={gallery[img]} alt="" className="aspect-[4/3] w-full bg-white object-contain p-3" />
         ) : (
           <ProductImage p={p} className="aspect-[4/3] w-full" />
         )}
