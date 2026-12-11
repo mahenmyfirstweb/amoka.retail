@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { signInWithUsername } from '../../../../packages/shared/login';
 
@@ -36,6 +37,9 @@ interface AuthState {
 
 const Ctx = createContext<AuthState | null>(null);
 const LOC_KEY = 'amoka.location';
+const USER_KEY = 'amoka.user';
+/** Per-user choices kept in this browser; cleared when a different person signs in. */
+const PER_USER_KEYS = [LOC_KEY, 'amoka.region'];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
@@ -69,14 +73,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (p && !localStorage.getItem(LOC_KEY) && p.location_id) setLoc(p.location_id);
   }
 
+  const qc = useQueryClient();
+  /** Another person signed in (or signed out) on this browser: forget the previous user's cached data
+   *  (locations, companies, lists), working location and India / Singapore side. */
+  const switchUser = (uid: string | null) => {
+    const last = localStorage.getItem(USER_KEY);
+    if (last === (uid ?? '')) return;
+    qc.clear();
+    for (const k of PER_USER_KEYS) localStorage.removeItem(k);
+    setLoc(null);
+    if (uid) localStorage.setItem(USER_KEY, uid); else localStorage.removeItem(USER_KEY);
+  };
+
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session) switchUser(data.session.user.id);
       setSession(data.session);
       await loadProfile(data.session);
       setLoading(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
+      if (event === 'SIGNED_IN') switchUser(s?.user.id ?? null);
+      if (event === 'SIGNED_OUT') switchUser(null);
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
         // Defer: Supabase recommends not awaiting other calls inside this callback.
         setTimeout(() => loadProfile(s), 0);

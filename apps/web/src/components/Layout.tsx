@@ -387,6 +387,17 @@ export function Layout() {
     setLocationId((own ?? compLocations[0]).id as number);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [compLocations, locationId]);
+  // Singapore side with an India working location (e.g. admin whose own location is Madurai):
+  // work in a Singapore warehouse instead, so Singapore lists, stock and the company tabs are right.
+  useEffect(() => {
+    if (region !== 'SG' || !compLocations.length) return;
+    const cur = compLocations.find((l) => l.id === locationId);
+    if (cur && (cur.country ?? 'SG') === 'SG') return;
+    const sg = compLocations.filter((l) => (l.country ?? 'SG') === 'SG');
+    const pick = sg.find((l) => l.id === profile?.location_id) ?? sg.find((l) => allCompanies.some((c) => c.is_default && c.default_location_id === l.id)) ?? sg[0];
+    if (pick) setLocationId(pick.id as number);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [region, compLocations, allCompanies, locationId]);
   const switchCompany = (c: { id: number; default_location_id?: number | null }) => {
     if (c.default_location_id) setLocationId(c.default_location_id);
     setRegion('SG');
@@ -494,7 +505,7 @@ export function Layout() {
                 return (
                   <button key={c.id} role="tab" aria-selected={on} onClick={() => switchCompany(c as { id: number; default_location_id?: number | null })}
                     className={`rounded-lg px-3 py-1.5 font-medium transition ${on ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-800'}`}>
-                    🇸🇬 {String(c.name).replace(/s*PTE.?s*LTD.?$/i, '').replace(/(w)(w*)/g, (_m: string, a: string, b: string) => a + b.toLowerCase())}{c.is_default ? '' : ' Pte Ltd'}
+                    🇸🇬 {String(c.name).replace(/\s*PTE\.?\s*LTD\.?$/i, '').replace(/\b(\w)(\w*)/g, (_m: string, a: string, b: string) => a + b.toLowerCase())}{c.is_default ? '' : ' Pte Ltd'}
                   </button>
                 );
               })}
