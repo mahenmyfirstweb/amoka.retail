@@ -60,7 +60,7 @@ export function Home() {
           {can('m_customers') && <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />}
           {can('receipts') && <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />}
           {can('sales_return') && <Tile icon={<Undo2 size={22} />} title="Sales returns" sub="New return & returns list" onClick={() => nav('/orders?type=RETURN')} />}
-          {can('m_statement') && <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />}
+          {(can('m_statement') || profile?.role === 'admin') && <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />}
           {can('receipts') && <Tile icon={<HandCoins size={22} />} title={team ? 'All receipts' : 'My receipts'} sub="Payments collected" onClick={() => nav('/receipts')} />}
           {can('m_expense') && <Tile icon={<Receipt size={22} />} title="My expenses" sub="Claim with receipt photo" onClick={() => nav('/expenses')} />}
           {can('m_fuel') && <Tile icon={<FuelIcon size={22} />} title="Diesel top-up" sub="Litres, time & proof" onClick={() => nav('/fuel')} />}

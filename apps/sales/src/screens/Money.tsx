@@ -393,7 +393,9 @@ export function Statement() {
   const can = useCan();
   const { customerId } = useParams();
   const toast = useToast();
-  const { settings } = useStore();
+  const { settings, profile } = useStore();
+  // Sending the outstanding statement as a PDF / on WhatsApp is for admin users only.
+  const isAdmin = profile?.role === 'admin';
   const customer = useCustomer(customerId);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [from, setFrom] = useState(isoDate(new Date(new Date().getFullYear(), new Date().getMonth() - 2, 1)));
@@ -411,7 +413,7 @@ export function Statement() {
   }
   const stmt = () => ({ settings, customer: customer!, from, to, rows: rows as never });
   // Build the statement PDF in the background so WhatsApp opens instantly when tapped.
-  useEffect(() => { if (customer && !isLoading && !error) preparePdf(statementPdf(stmt())); }, [customer, rows, isLoading, error, settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isAdmin && customer && !isLoading && !error) preparePdf(statementPdf(stmt())); }, [isAdmin, customer, rows, isLoading, error, settings]); // eslint-disable-line react-hooks/exhaustive-deps
   async function share() {
     if (!customer) return;
     try {
@@ -427,7 +429,7 @@ export function Statement() {
   return (
     <div className="pb-6">
       <TopBar title="Statement" back />
-      <PrintPreview html={previewOpen && customer ? statementHtml(stmt()) : null} title="Statement" onClose={() => setPreviewOpen(false)} onPrint={() => printStatement(stmt())} onPdf={() => downloadStatementPdf(stmt())} onWhatsapp={() => whatsappStatement(stmt())} />
+      <PrintPreview html={previewOpen && customer ? statementHtml(stmt()) : null} title="Statement" onClose={() => setPreviewOpen(false)} onPrint={() => printStatement(stmt())} onPdf={isAdmin ? () => downloadStatementPdf(stmt()) : undefined} onWhatsapp={isAdmin ? () => whatsappStatement(stmt()) : undefined} />
       <div className="space-y-3 p-3">
         <div className="card p-4">
           <div className="font-semibold text-ink-900">{customer?.name}</div>
@@ -463,10 +465,14 @@ export function Statement() {
           <span className="text-sm text-gold-300">Balance due</span>
           <span className="text-2xl font-bold tracking-tight tabular-nums">{settings?.currency} {money(closing)}</span>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        {isAdmin && (
+          <button className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-base font-semibold text-white shadow-sm active:bg-emerald-700" disabled={isLoading || !!error} onClick={share}>
+            <MessageCircle size={20} /> Send statement PDF on WhatsApp
+          </button>
+        )}
+        <div className="grid grid-cols-2 gap-2">
           {can('m_print') && <button className="btn-primary" onClick={print}><Printer size={17} /> Print</button>}
-          {can('m_whatsapp') && <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> PDF</button>}
-          {can('m_whatsapp') && <button className="btn-secondary !text-emerald-700" onClick={share}><MessageCircle size={17} /> WhatsApp</button>}
+          {isAdmin && <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> Save PDF</button>}
         </div>
       </div>
     </div>

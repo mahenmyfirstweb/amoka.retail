@@ -353,8 +353,8 @@ export function PrintPreview({ html, title = 'Print preview', onClose, onPrint, 
       </div>
       <div className="grid grid-cols-3 gap-2 bg-white p-3 safe-bottom">
         {can('m_print') && <button className="btn-primary" disabled={!!busy} onClick={() => run('print', onPrint)}><Printer size={17} /> {busy === 'print' ? '…' : 'Print'}</button>}
-        {can('m_whatsapp') && <button className="btn-secondary" disabled={!!busy || !onPdf} onClick={() => run('pdf', onPdf)}><FileDown size={17} /> PDF</button>}
-        {can('m_whatsapp') && <button className="btn-secondary !text-emerald-700" disabled={!!busy || !onWhatsapp} onClick={() => run('wa', onWhatsapp)}><MessageCircle size={17} /> WhatsApp</button>}
+        {can('m_whatsapp') && onPdf && <button className="btn-secondary" disabled={!!busy} onClick={() => run('pdf', onPdf)}><FileDown size={17} /> PDF</button>}
+        {can('m_whatsapp') && onWhatsapp && <button className="btn-secondary !text-emerald-700" disabled={!!busy} onClick={() => run('wa', onWhatsapp)}><MessageCircle size={17} /> WhatsApp</button>}
       </div>
     </div>
   );
