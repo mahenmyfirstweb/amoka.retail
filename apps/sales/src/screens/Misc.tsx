@@ -2,7 +2,7 @@ import { BrandLogo } from '../Brand';
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Bluetooth, CalendarDays, CheckCircle2, ChevronRight, Eye, EyeOff, KeyRound, Lock, Mail, ClipboardList, CloudUpload, Fuel as FuelIcon, HandCoins, LayoutGrid, LogOut, Printer, Receipt, RefreshCw, ScrollText, Store as StoreIcon, Undo2, UserRound, Wallet } from 'lucide-react';
+import { ArrowRight, Award, Bluetooth, CalendarDays, CheckCircle2, ChevronRight, Eye, EyeOff, KeyRound, Lock, Mail, ClipboardList, CloudUpload, Fuel as FuelIcon, HandCoins, LayoutGrid, LogOut, Printer, Receipt, RefreshCw, ScrollText, Store as StoreIcon, Undo2, UserRound, Wallet } from 'lucide-react';
 import { forgotPassword } from '../../../../packages/shared/login';
 import { useStore } from '../lib/store';
 import { supabase, supabaseConfigured } from '../lib/supabase';
@@ -118,6 +118,7 @@ export function Home() {
           {can('sales_return') && <Tile icon={<Undo2 size={22} />} title="Sales returns" sub="New return & returns list" onClick={() => nav('/orders?type=RETURN')} />}
           {(can('m_statement') || String(profile?.role ?? '').toUpperCase() === 'ADMIN') && <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />}
           {can('receipts') && <Tile icon={<HandCoins size={22} />} title={team ? 'All receipts' : 'My receipts'} sub="Payments collected" onClick={() => nav('/receipts')} />}
+          {(can('m_rewards') || isAdmin) && <Tile icon={<Award size={22} />} title={isAdmin ? 'Salesman rewards' : 'My Rewards'} sub="Targets & points" onClick={() => nav('/rewards')} />}
           {can('m_expense') && <Tile icon={<Receipt size={22} />} title="My expenses" sub="Claim with receipt photo" onClick={() => nav('/expenses')} />}
           {can('m_fuel') && <Tile icon={<FuelIcon size={22} />} title="Diesel top-up" sub="Litres, time & proof" onClick={() => nav('/fuel')} />}
         </div>

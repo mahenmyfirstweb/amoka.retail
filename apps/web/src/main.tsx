@@ -19,6 +19,7 @@ import ProductBulk from './pages/ProductBulk';
 import CartonSizes from './pages/CartonSizes';
 import Categories from './pages/Categories';
 import ProductForm from './pages/ProductForm';
+import Rewards from './pages/Rewards';
 import UserGroups from './pages/UserGroups';
 import UserRoles from './pages/UserRoles';
 import MobileRoles from './pages/MobileRoles';
@@ -257,6 +258,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="pos/sessions" element={<PosSessions />} />
 
                   <Route path="reports" element={<ReportManagement />} />
+                  <Route path="rewards" element={<Rewards />} />
                   <Route path="reports/run/:id" element={<ReportRun />} />
                   <Route path="reports/customer-outstanding" element={<CustomerOutstandingReport />} />
                   <Route path="reports/receipts" element={<ReceiptReport />} />

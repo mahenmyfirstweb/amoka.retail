@@ -13,6 +13,7 @@ import Customers from './screens/Customers';
 import Cart from './screens/Cart';
 import Orders, { OrderView } from './screens/Orders';
 import { PickShop, Receipt, ReceiptsList, SalesReturn, Statement } from './screens/Money';
+import { Rewards } from './screens/Rewards';
 import PrinterSetup from './screens/PrinterSetup';
 import { Home, Login, More, ResetPassword } from './screens/Misc';
 import Expenses from './screens/Expenses';
@@ -78,6 +79,7 @@ createRoot(document.getElementById('root')!).render(
                     <Route path="expenses" element={<Expenses />} />
                     <Route path="fuel" element={<Fuel />} />
                     <Route path="more" element={<More />} />
+                    <Route path="rewards" element={<Rewards />} />
                     <Route path="printer" element={<PrinterSetup />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Route>

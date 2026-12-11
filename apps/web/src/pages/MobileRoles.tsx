@@ -29,6 +29,7 @@ export const MOBILE_FEATURES: [string, string, string?][] = [
   ['m_statement', 'Customer Statement'],
   ['m_print', 'Print'],
   ['m_whatsapp', 'WhatsApp / PDF share'],
+  ['m_rewards', 'My Rewards (targets & points)'],
   ['m_stock_all', 'Show All Location stock'],
   ['m_expense', 'Expense claims'],
   ['m_fuel', 'Diesel top-up'],

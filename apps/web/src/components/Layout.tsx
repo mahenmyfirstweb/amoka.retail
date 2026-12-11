@@ -26,6 +26,7 @@ import {
   Wrench,
   X,
   Landmark,
+  Award,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { useLookup } from '../lib/data';
@@ -285,6 +286,15 @@ export const MENU: Group[] = [
       { to: '/deleted', label: 'Deleted Invoices', need: 'void_docs' },
       { to: '/pos/sessions', label: 'POS Settlements', need: 'pos' },
       { to: '/live-map', label: 'Live Map (Salesmen)', need: 'track_staff' },
+    ],
+  },
+  {
+    label: 'Salesman Rewards',
+    region: 'SG',
+    icon: <Award size={17} />,
+    need: 'rewards',
+    items: [
+      { to: '/rewards', label: 'Targets & Rewards', need: 'rewards' },
     ],
   },
   {
