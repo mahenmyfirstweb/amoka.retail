@@ -42,6 +42,12 @@ export default function Catalog() {
 
   const mains = categories.filter((c) => !c.parent_id);
   const subs = cat ? categories.filter((c) => c.parent_id === cat) : [];
+  /** products per sub category (its own id) */
+  const subCounts = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const p of products) if (p.category_id) m.set(p.category_id, (m.get(p.category_id) ?? 0) + 1);
+    return m;
+  }, [products]);
   const counts = useMemo(() => {
     const m = new Map<number, number>();
     const parentOf = new Map(categories.map((c) => [c.id, c.parent_id ?? c.id]));
@@ -99,10 +105,14 @@ export default function Catalog() {
           ))}
         </div>
         {subs.length > 0 && (
-          <div className="no-scrollbar -mx-3 !mt-3.5 flex items-center gap-2 overflow-x-auto border-t border-ink-200 px-3 pb-1 pt-3">
-            <span className="shrink-0 pr-1 text-[10px] font-semibold uppercase tracking-wider text-ink-400">{mains.find((m) => m.id === cat)?.name} ›</span>
-            <SubChip active={!sub} onClick={() => setSub(null)}>All</SubChip>
-            {subs.map((s) => <SubChip key={s.id} active={sub === s.id} onClick={() => setSub(s.id)}>{s.name}</SubChip>)}
+          <div className="!mt-3 rounded-2xl bg-gold-50 p-2 ring-1 ring-gold-200">
+            <div className="mb-1.5 flex items-center gap-1 px-1 text-[10px] font-bold uppercase tracking-wider text-gold-700">
+              <span className="rounded bg-gold-200 px-1.5 py-0.5 text-gold-800">Sub category</span> <span className="truncate">of {mains.find((m) => m.id === cat)?.name} ›</span>
+            </div>
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
+              <SubChip active={!sub} onClick={() => setSub(null)}>All <span className="opacity-60">{counts.get(cat!) ?? 0}</span></SubChip>
+              {subs.map((s) => <SubChip key={s.id} active={sub === s.id} onClick={() => setSub(s.id)}>{s.name} <span className="opacity-60">{subCounts.get(s.id) ?? 0}</span></SubChip>)}
+            </div>
           </div>
         )}
       </div>
@@ -192,7 +202,7 @@ function CatChip({ active, children, onClick }: { active: boolean; children: Rea
 }
 function SubChip({ active, children, onClick }: { active: boolean; children: React.ReactNode; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`shrink-0 rounded-full px-3 py-1 text-xs font-normal ${active ? 'bg-gold-100 font-semibold text-gold-800 ring-1 ring-gold-300' : 'bg-ink-50 text-ink-500'}`}>
+    <button onClick={onClick} className={`shrink-0 rounded-full px-3.5 py-2 text-[13px] font-bold transition ${active ? 'bg-gradient-to-r from-gold-500 to-gold-400 text-white shadow-md' : 'bg-white text-ink-800 ring-1 ring-gold-300'}`}>
       {children}
     </button>
   );
