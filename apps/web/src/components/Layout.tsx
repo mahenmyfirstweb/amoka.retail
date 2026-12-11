@@ -98,6 +98,7 @@ export const MENU: Group[] = [
       { to: '/m/uoms', label: 'UOM' },
       { to: '/m/brands', label: 'Brand' },
       { to: '/products', label: 'Products' },
+      { to: '/products/cartons', label: 'Carton Sizes (CTN)' },
       { to: '/products/stock', label: 'Product Stock' },
       { to: '/products/price-changes', label: 'Price Change' },
       { to: '/prices/customer', label: 'Customer Price', need: 'prices' },

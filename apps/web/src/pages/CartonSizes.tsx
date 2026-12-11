@@ -19,6 +19,8 @@ export default function CartonSizes() {
   const [only, setOnly] = useState<'all' | 'missing' | 'set'>('all');
   const [draft, setDraft] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState<Record<number, boolean>>({});
+  const [bulk, setBulk] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const { data = [], error, isLoading } = useQuery({
     queryKey: ['carton-sizes'],
@@ -52,6 +54,24 @@ export default function CartonSizes() {
     setTimeout(() => setSaved((s) => ({ ...s, [p.id]: false })), 1500);
   }
 
+  /** Give every product in the list (search / category / filter) the same carton size. */
+  async function setAll() {
+    const n = Math.floor(Number(bulk));
+    if (!Number.isFinite(n) || n < 2) { toast('err', 'Enter the pieces per carton (2 or more)'); return; }
+    const ids = list.map((p) => p.id as number);
+    if (!ids.length || !confirm(`Set ${n} pieces per carton for the ${ids.length} products in the list?`)) return;
+    setBusy(true);
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error } = await supabase.from('products').update({ pcs_per_carton: n }).in('id', ids.slice(i, i + 200));
+      if (error) { setBusy(false); toast('err', errorMessage(error)); return; }
+    }
+    setBusy(false);
+    qc.setQueryData<Row[]>(['carton-sizes'], (old) => (old ?? []).map((x) => (ids.includes(x.id) ? { ...x, pcs_per_carton: n } : x)));
+    setDraft({});
+    setBulk('');
+    toast('ok', `${ids.length} products now have ${n} pieces per carton`);
+  }
+
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader title="Carton Sizes" subtitle={`${setCount} of ${data.length} products have a carton size · type the pieces per carton, it saves by itself`} />
@@ -63,6 +83,12 @@ export default function CartonSizes() {
           <option value="missing">Carton size missing</option>
           <option value="set">Carton size set</option>
         </select>
+      </div>
+      <div className="card mb-3 flex flex-wrap items-center gap-3 p-4 text-sm">
+        <span className="text-ink-600">Same size for all <b>{list.length}</b> products in the list:</span>
+        <input className="input w-24 py-1.5 text-right tabular-nums" inputMode="numeric" placeholder="e.g. 24" value={bulk} onChange={(e) => setBulk(e.target.value.replace(/[^0-9]/g, ''))} />
+        <button className="btn-primary" disabled={busy || !bulk || !list.length} onClick={setAll}>{busy ? 'Saving…' : 'Set for all shown'}</button>
+        <span className="text-xs text-ink-400">Tip: choose a category and "Carton size missing" first.</span>
       </div>
       {error ? <ErrorBox error={error} /> : (
         <div className="card overflow-hidden">
