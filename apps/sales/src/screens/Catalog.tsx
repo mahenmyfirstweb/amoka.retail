@@ -15,6 +15,8 @@ export default function Catalog() {
   // A product can only be added once the shop is chosen: the shop picker opens on the first add.
   const [waiting, setWaiting] = useState<{ p: Row; qty?: number } | null>(null);
   const addToCart = (p: Row, qty?: number) => (customer ? addNow(p, qty) : setWaiting({ p, qty }));
+  /** CTN / PCS boxes: first tap above 0 adds the product, 0 + 0 takes it out of the cart. */
+  const change = (p: Row, v: number) => (cartQty(p.id) ? setQty(p.id, v) : v > 0 && addToCart(p, v));
   // Always show fresh stock: on open and every 2 minutes.
   useEffect(() => {
     refreshStock();
@@ -122,11 +124,11 @@ export default function Catalog() {
                 <div className="flex flex-1 flex-col p-3">
                   <div className="line-clamp-2 text-[13px] font-medium leading-snug text-ink-900">{p.name}</div>
                   <StockLine p={p} loc={loc} />
-                  {qty ? (
-                    // in the cart: price on its own line, full-width quantity control below (fits narrow cards)
+                  {qty || perOf(p) ? (
+                    // in the cart, or sold by carton (CTN / PCS boxes start at 0): price on its own line, full-width quantity control below
                     <div className="mt-auto pt-2.5">
                       <div className="mb-2 font-semibold tabular-nums text-ink-900">{price(priceFor(p))}</div>
-                      {perOf(p) ? <CtnPcs per={perOf(p)} unit={p.uom?.code ?? 'PCS'} value={qty} onChange={(v) => setQty(p.id, v)} />
+                      {perOf(p) ? <CtnPcs per={perOf(p)} unit={p.uom?.code ?? 'PCS'} value={qty} onChange={(v) => change(p, v)} />
                         : <Stepper size="sm" full value={qty} onChange={(v) => setQty(p.id, v)} />}
                     </div>
                   ) : (
@@ -161,7 +163,7 @@ export default function Catalog() {
                   <StockLine p={p} loc={loc} />
                   <div className="text-sm font-semibold tabular-nums">{price(priceFor(p))}</div>
                 </div>
-                {qty ? (perOf(p) ? <div className="w-36 shrink-0"><CtnPcs per={perOf(p)} unit={p.uom?.code ?? 'PCS'} value={qty} onChange={(v) => setQty(p.id, v)} /></div> : <Stepper size="sm" value={qty} onChange={(v) => setQty(p.id, v)} />) : perOf(p) ? (
+                {qty || perOf(p) ? (perOf(p) ? <div className="w-36 shrink-0"><CtnPcs per={perOf(p)} unit={p.uom?.code ?? 'PCS'} value={qty} onChange={(v) => change(p, v)} /></div> : <Stepper size="sm" value={qty} onChange={(v) => setQty(p.id, v)} />) : perOf(p) ? (
                   <div className="flex shrink-0 flex-col gap-1.5 text-[11px] font-bold">
                     <button className="rounded-full bg-gold-50 px-3 py-1.5 text-gold-700 ring-1 ring-gold-200" onClick={(e) => { e.stopPropagation(); addToCart(p, perOf(p)); }}>+1 CTN</button>
                     <button className="rounded-full bg-ink-50 px-3 py-1.5 text-ink-700 ring-1 ring-ink-100" onClick={(e) => { e.stopPropagation(); addToCart(p, 1); }}>+1 PCS</button>
@@ -249,12 +251,7 @@ function ProductSheet({ p, onClose, onAdd: addToCart }: { p: Row | null; onClose
       {carton > 0 && (
         <div className="mt-4 rounded-2xl bg-ink-50 p-3">
           <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-400">Quantity · CTN + PCS</div>
-          {qty ? <CtnPcs size="md" per={carton} unit={p.uom?.code ?? 'PCS'} value={qty} onChange={(v) => setQty(p.id, v)} /> : (
-            <div className="grid grid-cols-2 gap-2">
-              <button className="btn-gold" onClick={() => addToCart(p, carton)}>+1 CTN ({qtyFmt(carton)})</button>
-              <button className="btn-secondary" onClick={() => addToCart(p, 1)}>+1 PCS</button>
-            </div>
-          )}
+          <CtnPcs size="md" per={carton} unit={p.uom?.code ?? 'PCS'} value={qty} onChange={(v) => (qty ? setQty(p.id, v) : v > 0 && addToCart(p, v))} />
         </div>
       )}
     </Sheet>
