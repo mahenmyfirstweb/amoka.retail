@@ -103,15 +103,17 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
     if (k === 'cost_price' && pc > 1) y.carton_cost = String(r2(num(y.cost_price) * pc));
     if (k === 'carton_cost' && pc > 1) y.cost_price = String(r2(num(y.carton_cost) / pc));
     const pct = y.margin_pct === '' || y.margin_pct === null || y.margin_pct === undefined ? null : num(y.margin_pct);
-    if (['cost_price', 'carton_cost', 'margin_pct', 'tax_rate', 'taxable'].includes(k) && pct !== null && pct < 100 && num(y.cost_price) > 0) {
+    // typing a Margin % sets the sales price
+    if (k === 'margin_pct' && pct !== null && pct < 100 && num(y.cost_price) > 0) {
       const ex = num(y.cost_price) / (1 - pct / 100);
       y.sell_price = String(r2(incl ? ex * (1 + tax / 100) : ex));
     }
-    if (k === 'sell_price') {
+    // changing the cost or the sales price keeps the sales price and shows the new Margin %
+    if (['sell_price', 'cost_price', 'carton_cost', 'tax_rate', 'taxable', 'pcs_per_carton'].includes(k)) {
       const sell = incl ? num(y.sell_price) / (1 + tax / 100) : num(y.sell_price);
       y.margin_pct = sell > 0 && num(y.cost_price) > 0 ? String(r2(((sell - num(y.cost_price)) / sell) * 100)) : '';
     }
-    if (pc > 1 && ['cost_price', 'carton_cost', 'margin_pct', 'tax_rate', 'taxable', 'sell_price', 'pcs_per_carton'].includes(k)) y.sell_price_carton = String(r2(num(y.sell_price) * pc));
+    if (pc > 1 && ['margin_pct', 'sell_price', 'pcs_per_carton'].includes(k)) y.sell_price_carton = String(r2(num(y.sell_price) * pc));
     if (pc > 1 && ['min_price', 'pcs_per_carton'].includes(k)) y.min_price_carton = String(r2(num(y.min_price) * pc));
     if (k === 'pcs_per_carton' && pc > 1) y.carton_cost = String(r2(num(y.cost_price) * pc));
     return y;
@@ -272,7 +274,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
                 <F label="Wholesale Price">{numIn('wholesale_price')}</F>
                 <F label="Incentive (per unit)">{numIn('incentive')}</F>
                 <p className="text-xs text-ink-400 sm:col-span-2 lg:col-span-4">
-                  Type a Margin % and the sales price is worked out from the unit cost; the carton price is always pieces × sales price (you can still overwrite it). Margin = (sales price{settings?.tax_inclusive && p.taxable ? ` without ${itemTax}% GST` : ''} − unit cost) ÷ that price. Unit cost changes by itself to the latest cost when goods are received (GRN) — products with a Margin % then get their new sales and carton price automatically.
+                  Type a Margin % and the sales price is worked out from the unit cost. Change the cost or the sales price and the Margin % updates; the carton price is always pieces × sales price (you can still overwrite it). Margin = (sales price{settings?.tax_inclusive && p.taxable ? ` without ${itemTax}% GST` : ''} − unit cost) ÷ that price. Unit cost changes by itself to the latest cost when goods are received (GRN) — the Margin % then updates by itself (sales price stays).
                 </p>
               </div>
             )}
