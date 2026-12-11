@@ -484,6 +484,13 @@ export function Settings() {
         {f('tax_rate', 'Tax rate %', 'number')}
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={!!s.tax_inclusive} onChange={(e) => setS({ ...s, tax_inclusive: e.target.checked })} /> Selling prices include tax</label>
         <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" checked={!!s.show_tax} onChange={(e) => setS({ ...s, show_tax: e.target.checked })} /> Show GST separately on invoices &amp; receipts <span className="text-xs text-ink-400">(off = only the total is shown, title "INVOICE")</span></label>
+        <div className="text-sm md:col-span-2">
+          <div className="label">Sales app product catalog shows</div>
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            <label className="flex items-center gap-2"><input type="radio" name="stockonly" checked={!s.sales_stock_only} onChange={() => setS({ ...s, sales_stock_only: false })} /> All products (with and without stock) — salesman can tick "with stock only"</label>
+            <label className="flex items-center gap-2"><input type="radio" name="stockonly" checked={!!s.sales_stock_only} onChange={() => setS({ ...s, sales_stock_only: true })} /> Only products with stock (out-of-stock products are hidden from salesmen)</label>
+          </div>
+        </div>
         <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" checked={s.track_location !== false} onChange={(e) => setS({ ...s, track_location: e.target.checked })} /> Share salesman location with the Live Map while the salesman app is open</label>
         {f('receipt_footer', 'POS receipt footer', 'textarea', 'md:col-span-2')}
         {f('invoice_terms', 'Invoice terms & conditions', 'textarea', 'md:col-span-2')}

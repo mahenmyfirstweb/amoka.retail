@@ -11,7 +11,7 @@ import { CustomerBar, ShopPicker, Empty, ProductImage, Sheet, Stepper, TopBar, C
 const perOf = (p: Row) => (Number(p.pcs_per_carton) > 1 ? Number(p.pcs_per_carton) : 0);
 
 export default function Catalog() {
-  const { products, categories, priceFor, cartQty, addToCart: addNow, setQty, profile, refreshData, refreshStock, syncing, customer } = useStore();
+  const { products: allProducts, categories, priceFor, cartQty, addToCart: addNow, setQty, profile, refreshData, refreshStock, syncing, customer, settings } = useStore();
   // A product can only be added once the shop is chosen: the shop picker opens on the first add.
   const [waiting, setWaiting] = useState<{ p: Row; qty?: number } | null>(null);
   const addToCart = (p: Row, qty?: number) => (customer ? addNow(p, qty) : setWaiting({ p, qty }));
@@ -39,6 +39,11 @@ export default function Catalog() {
   const [view, setView] = useState<'grid' | 'list'>(() => (localStorage.getItem('amoka.sales.view') as 'grid' | 'list') ?? 'grid');
   const [detail, setDetail] = useState<Row | null>(null);
   const loc = profile?.location_id;
+  // Stock filter: the office can allow only products with stock (Company settings); otherwise the salesman can tick "with stock only".
+  const forced = !!settings?.sales_stock_only;
+  const [stockOnly, setStockOnly] = useState(() => localStorage.getItem('amoka.sales.stockOnly') === '1');
+  const onlyStock = forced || stockOnly;
+  const products = useMemo(() => (onlyStock ? allProducts.filter((p) => stockAt(p, loc) > 0) : allProducts), [allProducts, onlyStock, loc]);
 
   const mains = categories.filter((c) => !c.parent_id);
   const subs = cat ? categories.filter((c) => c.parent_id === cat) : [];
@@ -96,6 +101,14 @@ export default function Catalog() {
           <input className="input rounded-full py-2.5 pl-10" placeholder="Search products or scan barcode" value={q} onChange={(e) => setQ(e.target.value)} />
           {q && <button className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400" onClick={() => setQ('')}><X size={17} /></button>}
         </div>
+        {forced ? (
+          <div className="px-1 text-xs font-medium text-emerald-700">Showing products with stock only</div>
+        ) : (
+          <label className="flex items-center gap-2 px-1 text-sm text-ink-600">
+            <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={stockOnly} onChange={(e) => { setStockOnly(e.target.checked); localStorage.setItem('amoka.sales.stockOnly', e.target.checked ? '1' : '0'); }} />
+            Show only products with stock <span className="text-xs text-ink-400">({allProducts.filter((p) => stockAt(p, loc) > 0).length} of {allProducts.length})</span>
+          </label>
+        )}
         <div className="no-scrollbar -mx-3 flex gap-2.5 overflow-x-auto px-3 pb-1 pt-1">
           <CatChip active={!cat} onClick={() => setCat(null)}>All · {products.length}</CatChip>
           {mains.map((c) => (
@@ -117,7 +130,7 @@ export default function Catalog() {
         )}
       </div>
 
-      {!products.length ? (
+      {!allProducts.length ? (
         <Empty icon={<PackageSearch size={44} />} title="No products loaded">Connect to the internet and tap refresh.</Empty>
       ) : !list.length ? (
         <Empty icon={<PackageSearch size={44} />} title="No products match" />
