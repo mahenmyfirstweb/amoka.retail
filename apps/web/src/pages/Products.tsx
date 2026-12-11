@@ -1,7 +1,7 @@
 import { ExportButtons } from '../components/ExportButtons';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus, Sparkles } from 'lucide-react';
 import { like, useLookup, useSave, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
 import { dateTimeFmt, money, qtyFmt } from '../lib/format';
@@ -11,7 +11,7 @@ import { supabase } from '../lib/supabase';
 import { ProductPicker } from '../components/Pickers';
 import { QtyCells, perCarton } from '../components/CartonQty';
 import { RecordForm } from './MasterPage';
-import { ProductImages } from '../components/ProductImages';
+import { ProductImages, tidyAllPhotos } from '../components/ProductImages';
 import { CategorySelect, useCategories } from '../components/CategorySelect';
 
 const PAGE = 50;
@@ -37,6 +37,8 @@ export default function Products() {
   const setPage = (n: number) => setFilter('page', n > 1 ? String(n) : '');
   const setShowInactive = (v: boolean) => setFilter('inactive', v ? '1' : '');
   const { path: catPath, withSubs } = useCategories();
+  const [tidy, setTidy] = useState('');
+  const [zoom, setZoom] = useState<string | null>(null);
 
   const list = useTable('products', {
     select: '*, category:categories(name), uom:uoms!uom_id(code), stocks(qty)',
@@ -59,6 +61,13 @@ export default function Products() {
             <div className="flex gap-2">
             <button className="btn-secondary" onClick={() => nav('/products/bulk')}><Plus size={16} /> Add by category</button>
             <button className="btn-secondary" onClick={() => nav('/products/cartons')}>Carton sizes</button>
+            <button className="btn-secondary" disabled={!!tidy} title="Cut the empty border around every product photo so the product fills its box" onClick={async () => {
+              if (!confirm('Tidy all product photos? The empty white border around each product is cut away so every product fills its box. This can take a few minutes — keep this page open.')) return;
+              const r = await tidyAllPhotos((d, t, f) => setTidy(`${d}/${t}${f ? ` (${f} failed)` : ''}`));
+              setTidy('');
+              list.refetch();
+              toast(r.failed ? 'err' : 'ok', r.total ? `${r.total - r.failed} photos tidied${r.failed ? `, ${r.failed} could not be opened` : ''}` : 'All photos are already tidy');
+            }}><Sparkles size={16} /> {tidy ? `Tidying ${tidy}…` : 'Tidy photos'}</button>
             <button className="btn-primary" onClick={() => nav('/products/new')}>
               <Plus size={16} /> New Product
             </button>
@@ -95,9 +104,10 @@ export default function Products() {
                   const low = p.track_stock && qty <= p.min_stock;
                   return (
                     <tr key={p.id} className="cursor-pointer" onClick={() => nav(`/products/view/${p.id}`)}>
-                      <td className="w-12">
+                      <td className="w-16 py-1.5">
                         {p.image_url ? (
-                          <img src={p.image_url} alt="" className="h-10 w-10 rounded-lg border border-ink-100 bg-white object-contain p-0.5" />
+                          <img src={p.image_url} alt="" loading="lazy" title="Click to enlarge" onClick={(e) => { e.stopPropagation(); setZoom(p.image_url); }}
+                            className="h-14 w-14 cursor-zoom-in rounded-lg border border-ink-100 bg-white object-contain transition hover:scale-105 hover:shadow-md" />
                         ) : (
                           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink-50 text-xs font-semibold text-ink-300">{p.name.slice(0, 2)}</div>
                         )}
@@ -124,7 +134,11 @@ export default function Products() {
         )}
         <Pager page={page} pageSize={PAGE} count={list.data?.count ?? 0} onPage={setPage} />
       </div>
-
+      {zoom && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/70 p-6" onClick={() => setZoom(null)}>
+          <img src={zoom} alt="" className="max-h-full max-w-full rounded-2xl bg-white object-contain p-4 shadow-2xl" />
+        </div>
+      )}
     </div>
   );
 }

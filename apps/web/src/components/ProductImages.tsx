@@ -7,23 +7,74 @@ import { useToast } from './ui';
 
 const BUCKET = 'product-images';
 
-/** Resizes to max 1200px and converts to JPEG/WebP to keep the catalog fast on mobile data. */
-async function compress(file: File): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(img.width * scale);
-  canvas.height = Math.round(img.height * scale);
-  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return new Promise((res) => canvas.toBlob((b) => res(b ?? file), 'image/webp', 0.85));
+/**
+ * Makes every product photo look the same: cuts away the empty white / transparent border around the product,
+ * then centres it on a square white picture (max 1000px, WebP) so the product fills its box everywhere.
+ */
+export async function tidyImage(src: Blob): Promise<Blob> {
+  const img = await createImageBitmap(src);
+  const s0 = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * s0)), h = Math.max(1, Math.round(img.height * s0));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i + 3] > 20 && !(d[i] > 238 && d[i + 1] > 238 && d[i + 2] > 238)) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = w - 1; y1 = h - 1; }
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  const side = Math.max(cw, ch) * 1.08;            // small even margin around the product
+  const out = Math.min(1000, Math.round(side));
+  const k = out / side;
+  const o = document.createElement('canvas');
+  o.width = out; o.height = out;
+  const octx = o.getContext('2d')!;
+  octx.fillStyle = '#fff';
+  octx.fillRect(0, 0, out, out);
+  octx.imageSmoothingQuality = 'high';
+  octx.drawImage(c, x0, y0, cw, ch, (out - cw * k) / 2, (out - ch * k) / 2, cw * k, ch * k);
+  return new Promise((res) => o.toBlob((b) => res(b ?? src), 'image/webp', 0.9));
 }
 
-async function upload(productCode: string, file: File) {
-  const blob = await compress(file);
-  const path = `${productCode.replace(/[^A-Za-z0-9_-]/g, '_')}/${Date.now()}.webp`;
+async function uploadBlob(productCode: string, blob: Blob) {
+  const path = `${productCode.replace(/[^A-Za-z0-9_-]/g, '_')}/tidy-${Date.now()}.webp`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'image/webp', upsert: false });
   if (error) throw new Error(error.message.includes('Bucket not found') ? 'Run supabase/migrations/…09_product_images_storage.sql first' : error.message);
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+async function upload(productCode: string, file: File) {
+  return uploadBlob(productCode, await tidyImage(file));
+}
+
+/** One-time clean-up: tidies every photo already uploaded (main + gallery). Photos done before are skipped. */
+export async function tidyAllPhotos(onProgress: (done: number, total: number, failed: number) => void) {
+  const { data: prods } = await supabase.from('products').select('id, code, image_url').not('image_url', 'is', null).limit(5000);
+  const { data: gal } = await supabase.from('product_images').select('id, url, product:products(code)').limit(10000);
+  const jobs: { code: string; url: string; save: (u: string) => PromiseLike<unknown> }[] = [];
+  for (const p of prods ?? []) if (p.image_url && !p.image_url.includes('/tidy-')) jobs.push({ code: p.code, url: p.image_url, save: (u) => supabase.from('products').update({ image_url: u }).eq('id', p.id) });
+  for (const g of (gal ?? []) as Row[]) if (g.url && !g.url.includes('/tidy-')) jobs.push({ code: g.product?.code ?? 'gallery', url: g.url, save: (u) => supabase.from('product_images').update({ url: u }).eq('id', g.id) });
+  let done = 0, failed = 0;
+  onProgress(0, jobs.length, 0);
+  for (const j of jobs) {
+    try {
+      const r = await fetch(j.url, { mode: 'cors' });
+      if (!r.ok) throw new Error(String(r.status));
+      const url = await uploadBlob(j.code, await tidyImage(await r.blob()));
+      await j.save(url);
+    } catch { failed++; }
+    done++;
+    onProgress(done, jobs.length, failed);
+  }
+  return { total: jobs.length, failed };
 }
 
 /**
