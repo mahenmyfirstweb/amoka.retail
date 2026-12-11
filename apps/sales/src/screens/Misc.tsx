@@ -83,6 +83,17 @@ export function Home() {
                 </button>
               ))}
             </div>
+            {dash.receivable && (
+              <div className="mt-2 flex items-center justify-between rounded-2xl border border-ink-100 bg-white p-3 shadow-sm">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">Receivable (to collect)</div>
+                  <div className="mt-1 text-lg font-bold leading-tight tabular-nums text-ink-900">{settings?.currency ?? ''} {money(Number(dash.receivable.total ?? 0))}</div>
+                </div>
+                <div className={`text-right text-xs font-semibold ${Number(dash.receivable.overdue) > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                  {Number(dash.receivable.overdue) > 0 ? <>{money(Number(dash.receivable.overdue))}<div className="text-[10px] font-medium uppercase tracking-wide">overdue</div></> : 'Nothing overdue'}
+                </div>
+              </div>
+            )}
           </div>
         )}
         <div className="grid auto-rows-fr grid-cols-2 gap-3 p-4">
