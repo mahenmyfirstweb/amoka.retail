@@ -132,7 +132,7 @@ function QtyInput({ value, onChange, full }: { value: number; onChange: (v: numb
   return (
     <input
       inputMode="decimal"
-      className={`${full ? 'min-w-0 flex-1' : 'w-11'} mx-0.5 rounded-full bg-white py-1 text-center text-sm font-bold text-ink-900 caret-ink-900 outline-none ring-2 ring-transparent selection:bg-gold-300 selection:text-ink-900 focus:ring-gold-400`}
+      className={`${full ? 'min-w-0 flex-1' : 'w-11'} mx-0.5 rounded-full bg-transparent py-1 text-center text-sm font-bold text-ink-900 caret-ink-900 outline-none ring-2 ring-transparent selection:bg-gold-300 selection:text-ink-900 focus:ring-gold-400`}
       value={draft ?? String(value)}
       onClick={(e) => e.stopPropagation()}
       onFocus={(e) => { setDraft(String(value)); e.target.select(); }}
@@ -150,12 +150,13 @@ function QtyInput({ value, onChange, full }: { value: number; onChange: (v: numb
 
 /** `full` = stretch to the width of its container (product cards in the grid). */
 export function Stepper({ value, onChange, step = 1, size = 'md', full = false }: { value: number; onChange: (v: number) => void; step?: number; size?: 'sm' | 'md'; full?: boolean }) {
-  const s = size === 'sm' ? 'h-8 w-8' : 'h-10 w-10';
+  const s = size === 'sm' ? 'h-7 w-7' : 'h-9 w-9';
+  const btn = `stepper-btn ${s} flex shrink-0 items-center justify-center rounded-full bg-white text-lg font-bold shadow-sm ring-1 ring-ink-100 transition active:scale-90`;
   return (
-    <div className={`flex items-center rounded-full bg-brand-700 text-white shadow-sm ${full ? 'w-full justify-between' : ''}`} onClick={(e) => e.stopPropagation()}>
-      <button className={`${s} flex shrink-0 items-center justify-center rounded-full text-lg active:bg-white/10`} onClick={(e) => { e.stopPropagation(); onChange(Math.max(0, value - step)); }}>−</button>
+    <div className={`stepper flex items-center rounded-full p-0.5 ring-1 transition ${value > 0 ? 'bg-gold-50 ring-gold-300' : 'bg-ink-50 ring-ink-100'} ${full ? 'w-full justify-between' : ''}`} onClick={(e) => e.stopPropagation()}>
+      <button className={`${btn} ${value > 0 ? 'text-brand-700' : 'text-ink-300'}`} onClick={(e) => { e.stopPropagation(); onChange(Math.max(0, value - step)); }}>−</button>
       <QtyInput value={value} onChange={onChange} full={full} />
-      <button className={`${s} flex shrink-0 items-center justify-center rounded-full text-lg active:bg-white/10`} onClick={(e) => { e.stopPropagation(); onChange(value + step); }}>+</button>
+      <button className={`${btn} text-brand-700`} onClick={(e) => { e.stopPropagation(); onChange(value + step); }}>+</button>
     </div>
   );
 }

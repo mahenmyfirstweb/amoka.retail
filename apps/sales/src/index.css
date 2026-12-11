@@ -66,9 +66,15 @@ html.sun {
   --color-gold-600: #a24f08;
   --color-gold-700: #7c3c06;
 }
-html.sun body { font-weight: 500; }
-html.sun .card { border-color: var(--color-ink-200); box-shadow: none; }
-html.sun .input { border-width: 2px; border-color: var(--color-ink-300); }
+html.sun { font-size: 18px; }
+html.sun body { font-weight: 600; background: #ffffff; color: #000000; }
+html.sun .card { border: 2px solid #0f172a; box-shadow: none; }
+html.sun .input { border-width: 2px; border-color: #0f172a; color: #000000; }
+html.sun .btn-secondary { border-width: 2px; border-color: #0f172a; color: #000000; }
+/* quantity boxes: white with a black outline and black +/− buttons */
+html.sun .stepper { background: #ffffff; box-shadow: 0 0 0 2px #0f172a; }
+html.sun .stepper-btn { background: #0f172a; color: #ffffff; box-shadow: none; }
+html.sun .stepper input { color: #000000; font-size: 1.05rem; }
 
 @layer base {
   html, body, #root { height: 100%; }
