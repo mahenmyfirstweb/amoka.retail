@@ -68,7 +68,9 @@ export const MASTERS: Record<string, MasterDef> = {
   customer_groups: simple('Customer Groups', 'Customer Group', 'masters', [{ key: 'discount_pct', label: 'Discount %', type: 'number' }], [
     { key: 'discount_pct', label: 'Discount %', num: true },
   ]),
-  terms: simple('Terms', 'Term', 'masters', [{ key: 'days', label: 'Days', type: 'int' }], [{ key: 'days', label: 'Days', num: true }]),
+  terms: simple('Credit Terms', 'Term', 'masters',
+    [{ key: 'days', label: 'Credit days (0 = cash / bill to bill)', type: 'int' }, { key: 'credit_limit', label: 'Credit limit $ (0 = no limit)', type: 'number' }],
+    [{ key: 'days', label: 'Days', num: true, render: (r) => (r.days ? `${r.days} days` : 'Cash') }, { key: 'credit_limit', label: 'Credit limit', num: true, render: (r) => (Number(r.credit_limit) ? money(r.credit_limit) : 'No limit') }]),
   currencies: {
     title: 'Currencies',
     singular: 'Currency',
@@ -171,7 +173,7 @@ export const MASTERS: Record<string, MasterDef> = {
     editArea: 'customers_edit',
     deleteArea: 'customers_delete',
     deleteFn: 'delete_customer',
-    select: '*, group:customer_groups(name), area:areas(name), salesman:profiles(full_name)',
+    select: '*, group:customer_groups(name), area:areas(name), salesman:profiles(full_name), term:terms(name)',
     search: ['code', 'name', 'phone', 'email', 'created_by_name'],
     columns: [
       { key: 'code', label: 'Code' },
@@ -181,8 +183,8 @@ export const MASTERS: Record<string, MasterDef> = {
       { key: 'area', label: 'Area', render: (r) => r.area?.name },
       { key: 'salesman', label: 'Salesman', render: (r) => r.salesman?.full_name },
       { key: 'created_by_name', label: 'Created by', render: (r) => (r.created_by_name ? `${r.created_by_name} · ${new Date(r.created_at).toLocaleDateString('en-SG')}` : '—') },
-      { key: 'terms_days', label: 'Terms', num: true, render: (r) => (r.terms_days ? `${r.terms_days} d` : 'COD') },
-      { key: 'credit_limit', label: 'Credit limit', num: true, render: (r) => money(r.credit_limit) },
+      { key: 'term', label: 'Credit term', render: (r) => r.term?.name ?? (r.terms_days ? `${r.terms_days} d` : 'COD') },
+      { key: 'credit_limit', label: 'Credit limit', num: true, render: (r) => (Number(r.credit_limit) ? money(r.credit_limit) : 'No limit') },
     ],
     fields: [
       code,
@@ -198,8 +200,7 @@ export const MASTERS: Record<string, MasterDef> = {
       { key: 'area_id', label: 'Area', type: 'lookup', table: 'areas' },
       { key: 'salesman_id', label: 'Salesman', type: 'salesman' },
       { key: 'currency_code', label: 'Currency', type: 'currency' },
-      { key: 'terms_days', label: 'Credit terms in days (0 = cash / bill to bill)', type: 'int' },
-      { key: 'credit_limit', label: 'Credit limit $ (0 = no limit)', type: 'number' },
+      { key: 'term_id', label: 'Credit term (days and credit limit — from Master › Terms)', type: 'lookup', table: 'terms', span: 2, required: true },
       active,
     ],
   },
