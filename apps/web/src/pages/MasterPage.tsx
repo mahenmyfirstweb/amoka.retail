@@ -44,12 +44,14 @@ interface MasterDef {
   order?: string;
 }
 
-const code: FieldDef = { key: 'code', label: 'Code', required: true, upper: true };
+/** Code: made automatically when left empty (database). Currencies / India masters keep a typed code. */
+const code: FieldDef = { key: 'code', label: 'Code (leave empty — made automatically)', upper: true };
+const typedCode: FieldDef = { key: 'code', label: 'Code', required: true, upper: true };
 const name: FieldDef = { key: 'name', label: 'Name', required: true };
 const active: FieldDef = { key: 'is_active', label: 'Active', type: 'bool' };
 const simpleCols: ColDef[] = [
-  { key: 'code', label: 'Code' },
   { key: 'name', label: 'Name' },
+  { key: 'code', label: 'Code' },
 ];
 const simple = (title: string, singular: string, area = 'masters', extra: FieldDef[] = [], extraCols: ColDef[] = []): MasterDef => ({
   title,
@@ -57,7 +59,7 @@ const simple = (title: string, singular: string, area = 'masters', extra: FieldD
   area,
   search: ['code', 'name'],
   columns: [...simpleCols, ...extraCols],
-  fields: [code, name, ...extra, active],
+  fields: [name, code, ...extra, active],
 });
 
 export const MASTERS: Record<string, MasterDef> = {
@@ -78,7 +80,7 @@ export const MASTERS: Record<string, MasterDef> = {
     idKey: 'code',
     search: ['code', 'name'],
     columns: [...simpleCols, { key: 'rate', label: 'Rate', num: true }],
-    fields: [code, name, { key: 'rate', label: 'Exchange rate (to base)', type: 'number' }, active],
+    fields: [typedCode, name, { key: 'rate', label: 'Exchange rate (to base)', type: 'number' }, active],
   },
   banks: simple('Banks', 'Bank', 'masters', [
     { key: 'account_no', label: 'Account no.' },
@@ -101,7 +103,7 @@ export const MASTERS: Record<string, MasterDef> = {
     search: ['code', 'name'],
     order: 'code',
     columns: [...simpleCols, { key: 'location', label: 'Location', render: (r) => r.location?.name }],
-    fields: [{ key: 'location_id', label: 'Location', type: 'lookup', table: 'locations', required: true }, code, { key: 'name', label: 'Name' }, active],
+    fields: [{ key: 'location_id', label: 'Location', type: 'lookup', table: 'locations', required: true }, { key: 'name', label: 'Name', required: true }, code, active],
   },
   categories: {
     ...simple('Categories & Sub Categories', 'Category', 'products', [
@@ -114,13 +116,13 @@ export const MASTERS: Record<string, MasterDef> = {
   india_suppliers: {
     title: 'Suppliers (India)', singular: 'Supplier', area: 'india_accounts', search: ['code', 'name', 'gstin'],
     columns: [...simpleCols, { key: 'gstin', label: 'GSTIN' }, { key: 'state', label: 'State' }, { key: 'phone', label: 'Phone' }],
-    fields: [code, name, { key: 'gstin', label: 'GSTIN (needed for ITC)', upper: true }, { key: 'state', label: 'State', type: 'enum', options: STATES, required: true },
+    fields: [name, typedCode, { key: 'gstin', label: 'GSTIN (needed for ITC)', upper: true }, { key: 'state', label: 'State', type: 'enum', options: STATES, required: true },
       { key: 'address', label: 'Address', type: 'textarea', span: 2 }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, active],
   },
   india_customers: {
     title: 'Customers (India)', singular: 'Customer', area: 'india_accounts', search: ['code', 'name', 'gstin'],
     columns: [...simpleCols, { key: 'gstin', label: 'GSTIN' }, { key: 'state', label: 'State' }, { key: 'phone', label: 'Phone' }],
-    fields: [code, name, { key: 'gstin', label: 'GSTIN (empty = unregistered)', upper: true }, { key: 'state', label: 'State (place of supply)', type: 'enum', options: STATES, required: true },
+    fields: [name, typedCode, { key: 'gstin', label: 'GSTIN (empty = unregistered)', upper: true }, { key: 'state', label: 'State (place of supply)', type: 'enum', options: STATES, required: true },
       { key: 'address', label: 'Address', type: 'textarea', span: 2 }, { key: 'phone', label: 'Phone' }, { key: 'email', label: 'Email' }, active],
   },
   india_bank_accounts: {
@@ -135,7 +137,7 @@ export const MASTERS: Record<string, MasterDef> = {
     area: 'india_stock',
     search: ['code', 'name', 'hsn'],
     columns: [...simpleCols, { key: 'unit', label: 'Unit' }, { key: 'hsn', label: 'HSN' }, { key: 'gst_rate', label: 'GST %', num: true }, { key: 'min_stock', label: 'Min stock', num: true }],
-    fields: [code, name, { key: 'unit', label: 'Unit', type: 'enum', options: ['KG', 'PCS', 'CTN', 'BAG', 'BOX', 'LTR', 'NOS', 'PKT'], required: true }, { key: 'hsn', label: 'HSN code' }, { key: 'gst_rate', label: 'GST %', type: 'number' }, { key: 'min_stock', label: 'Minimum stock (alert)', type: 'number' }, active],
+    fields: [name, typedCode, { key: 'unit', label: 'Unit', type: 'enum', options: ['KG', 'PCS', 'CTN', 'BAG', 'BOX', 'LTR', 'NOS', 'PKT'], required: true }, { key: 'hsn', label: 'HSN code' }, { key: 'gst_rate', label: 'GST %', type: 'number' }, { key: 'min_stock', label: 'Minimum stock (alert)', type: 'number' }, active],
   },
   uoms: simple('Units of Measure', 'UOM', 'products'),
   accounts: {
@@ -176,8 +178,8 @@ export const MASTERS: Record<string, MasterDef> = {
     select: '*, group:customer_groups(name), area:areas(name), salesman:profiles(full_name), term:terms(name)',
     search: ['code', 'name', 'phone', 'email', 'created_by_name'],
     columns: [
-      { key: 'code', label: 'Code' },
       { key: 'name', label: 'Name' },
+      { key: 'code', label: 'Code' },
       { key: 'phone', label: 'Phone' },
       { key: 'group', label: 'Group', render: (r) => r.group?.name },
       { key: 'area', label: 'Area', render: (r) => r.area?.name },
@@ -187,8 +189,8 @@ export const MASTERS: Record<string, MasterDef> = {
       { key: 'credit_limit', label: 'Credit limit', num: true, render: (r) => (Number(r.credit_limit) ? money(r.credit_limit) : 'No limit') },
     ],
     fields: [
-      code,
       { ...name, label: 'Customer / shop name', upper: true },
+      code,
       { key: 'contact_person', label: 'Contact person', required: true },
       { key: 'phone', label: 'Phone', required: true },
       { key: 'email', label: 'Email' },
@@ -210,15 +212,15 @@ export const MASTERS: Record<string, MasterDef> = {
     area: 'suppliers',
     search: ['code', 'name', 'phone', 'email'],
     columns: [
-      { key: 'code', label: 'Code' },
       { key: 'name', label: 'Name' },
+      { key: 'code', label: 'Code' },
       { key: 'contact_person', label: 'Contact' },
       { key: 'phone', label: 'Phone' },
       { key: 'terms_days', label: 'Terms', num: true, render: (r) => (r.terms_days ? `${r.terms_days} d` : 'COD') },
     ],
     fields: [
-      code,
       name,
+      code,
       { key: 'contact_person', label: 'Contact person' },
       { key: 'phone', label: 'Phone' },
       { key: 'email', label: 'Email' },
@@ -475,7 +477,7 @@ export default function MasterPage() {
                 {list.data.items.map((r) => (
                   <tr key={r[idKey]} className="cursor-pointer" onClick={() => (canEdit || canDelete) && setEditing({ ...r, __existing: true })}>
                     {def.columns.map((c) => (
-                      <td key={c.key} className={c.num ? 'num' : c.key === 'code' ? 'font-medium text-ink-900' : ''}>
+                      <td key={c.key} className={c.num ? 'num' : c.key === 'name' ? 'font-medium text-ink-900' : c.key === 'code' ? 'text-ink-500' : ''}>
                         {c.render ? c.render(r) : r[c.key]}
                       </td>
                     ))}

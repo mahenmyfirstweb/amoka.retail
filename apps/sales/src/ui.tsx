@@ -471,7 +471,7 @@ export function AddCustomer({ open, onClose, onSaved }: { open: boolean; onClose
     if (!t('address')) return toast('err', 'Enter the address');
     if (!t('postal_code')) return toast('err', 'Enter the postal code');
     setBusy(true);
-    const code = (f.code?.trim() || `C${Date.now().toString().slice(-6)}`).toUpperCase();
+    const code = f.code?.trim() ? f.code.trim().toUpperCase() : null; // empty = made automatically
     const { data, error } = await supabase
       .from('customers')
       .insert({ code, name: t('name').toUpperCase(), contact_person: t('contact_person'), phone: t('phone'), address: t('address'), postal_code: t('postal_code'), salesman_id: profile?.id })

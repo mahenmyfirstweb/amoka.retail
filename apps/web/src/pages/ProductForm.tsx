@@ -127,7 +127,6 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
 
   async function save() {
     if (!p) return;
-    if (!String(p.code ?? '').trim()) return toast('err', 'Enter the product code');
     if (!String(p.name ?? '').trim()) return toast('err', 'Enter the product name');
     if (num(p.min_price) && num(p.sell_price) && num(p.min_price) > num(p.sell_price)) return toast('err', 'Minimum selling price is above the sales price');
     const row: Row = {};
@@ -139,7 +138,7 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
       if (['show_product', 'is_active', 'taxable', 'track_stock'].includes(k)) v = !!v;
       row[k] = v;
     }
-    row.code = String(row.code).toUpperCase();
+    row.code = row.code ? String(row.code).toUpperCase() : null; // empty = made automatically from the category (BEV-0029)
     setBusy(true);
     const q = isNew ? supabase.from('products').insert(row).select().single() : supabase.from('products').update(row).eq('id', Number(id)).select().single();
     const { data, error } = await q;
@@ -186,8 +185,8 @@ export default function ProductForm({ view = false }: { view?: boolean }) {
       />
       <fieldset disabled={!editable} className="space-y-4">
         <div className="card grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
-          <F label="Product Code *">{text('code', true)}</F>
           <F label="Product Name *">{text('name')}</F>
+          <F label="Product Code (empty = automatic)">{text('code', true)}</F>
           <F label="Parent Product Code">{text('parent_code', true)}</F>
           <F label="Category">
             <select className="input" value={main} onChange={(e) => { setMain(e.target.value); set('category_id', e.target.value ? Number(e.target.value) : null); }}>
