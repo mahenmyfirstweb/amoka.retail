@@ -17,7 +17,7 @@ import { ProductImages } from '../components/ProductImages';
 import { useCategories } from '../components/CategorySelect';
 
 const COUNTRIES = ['Singapore', 'Malaysia', 'India', 'Indonesia', 'Thailand', 'Vietnam', 'Philippines', 'Myanmar', 'Sri Lanka', 'Bangladesh', 'Pakistan', 'Nepal', 'China', 'Taiwan', 'Hong Kong', 'Japan', 'South Korea', 'Australia', 'New Zealand', 'United Arab Emirates', 'Saudi Arabia', 'Turkey', 'United Kingdom', 'United States', 'Other'];
-const NUM_KEYS = ['pcs_per_carton', 'tax_rate', 'incentive', 'display_order', 'cost_price', 'carton_cost', 'sell_price', 'sell_price_carton', 'min_price', 'min_price_carton', 'outlet_price', 'min_outlet_price', 'wholesale_price', 'min_stock'];
+const NUM_KEYS = ['margin_pct', 'pcs_per_carton', 'tax_rate', 'incentive', 'display_order', 'cost_price', 'carton_cost', 'sell_price', 'sell_price_carton', 'min_price', 'min_price_carton', 'outlet_price', 'min_outlet_price', 'wholesale_price', 'min_stock'];
 const SAVE_KEYS = ['code', 'barcode', 'name', 'description', 'parent_code', 'category_id', 'supplier_id', 'uom_id', 'carton_uom_id', 'brand_id', 'weight', 'department', 'country_of_origin', 'specification', 'product_group', 'image_url', 'show_product', 'is_active', 'taxable', 'track_stock', ...NUM_KEYS];
 
 const TABS = [
@@ -92,6 +92,29 @@ export default function ProductForm() {
   const gst = Number(settings?.tax_rate ?? 0);
   const itemTax = p.tax_rate === null || p.tax_rate === undefined || p.tax_rate === '' ? gst : Number(p.tax_rate);
   const exTax = (v: number) => (settings?.tax_inclusive && p.taxable ? v / (1 + itemTax / 100) : v);
+  /** Prices follow each other: cost <-> carton cost; margin % -> sales price; sales price -> margin % and carton price (pieces x price). */
+  const recalc = (x: Row, k: string): Row => {
+    const y = { ...x };
+    const pc = num(y.pcs_per_carton) > 1 ? num(y.pcs_per_carton) : 1;
+    const tax = y.tax_rate === null || y.tax_rate === undefined || y.tax_rate === '' ? gst : Number(y.tax_rate);
+    const incl = !!(settings?.tax_inclusive && y.taxable);
+    if (k === 'cost_price' && pc > 1) y.carton_cost = String(r2(num(y.cost_price) * pc));
+    if (k === 'carton_cost' && pc > 1) y.cost_price = String(r2(num(y.carton_cost) / pc));
+    const pct = y.margin_pct === '' || y.margin_pct === null || y.margin_pct === undefined ? null : num(y.margin_pct);
+    if (['cost_price', 'carton_cost', 'margin_pct', 'tax_rate', 'taxable'].includes(k) && pct !== null && pct < 100 && num(y.cost_price) > 0) {
+      const ex = num(y.cost_price) / (1 - pct / 100);
+      y.sell_price = String(r2(incl ? ex * (1 + tax / 100) : ex));
+    }
+    if (k === 'sell_price') {
+      const sell = incl ? num(y.sell_price) / (1 + tax / 100) : num(y.sell_price);
+      y.margin_pct = sell > 0 && num(y.cost_price) > 0 ? String(r2(((sell - num(y.cost_price)) / sell) * 100)) : '';
+    }
+    if (pc > 1 && ['cost_price', 'carton_cost', 'margin_pct', 'tax_rate', 'taxable', 'sell_price', 'pcs_per_carton'].includes(k)) y.sell_price_carton = String(r2(num(y.sell_price) * pc));
+    if (pc > 1 && ['min_price', 'pcs_per_carton'].includes(k)) y.min_price_carton = String(r2(num(y.min_price) * pc));
+    if (k === 'pcs_per_carton' && pc > 1) y.carton_cost = String(r2(num(y.cost_price) * pc));
+    return y;
+  };
+  const upd = (k: string, v: unknown) => setP((x) => recalc({ ...(x ?? {}), [k]: v }, k));
   const margin = (() => {
     const sell = exTax(num(p.sell_price)), cost = num(p.cost_price);
     if (!sell) return null;
@@ -107,7 +130,7 @@ export default function ProductForm() {
     for (const k of SAVE_KEYS) {
       let v = p[k];
       if (typeof v === 'string') v = v.trim() || null;
-      if (NUM_KEYS.includes(k)) v = k === 'tax_rate' || k === 'display_order' ? (v === null || v === undefined || v === '' ? null : Number(v)) : num(v);
+      if (NUM_KEYS.includes(k)) v = k === 'tax_rate' || k === 'display_order' || k === 'margin_pct' ? (v === null || v === undefined || v === '' ? null : Number(v)) : num(v);
       if (k === 'pcs_per_carton') v = num(v) >= 1 ? num(v) : 1;
       if (['show_product', 'is_active', 'taxable', 'track_stock'].includes(k)) v = !!v;
       row[k] = v;
@@ -129,7 +152,7 @@ export default function ProductForm() {
     <input className="input" value={p[k] ?? ''} onChange={(e) => set(k, upper ? e.target.value.toUpperCase() : e.target.value)} />
   );
   const numIn = (k: string, onVal?: (v: string) => void) => (
-    <input className="input tabular-nums" inputMode="decimal" value={p[k] ?? ''} onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ''); set(k, v); onVal?.(v); }} />
+    <input className="input tabular-nums" inputMode="decimal" value={p[k] ?? ''} onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ''); upd(k, v); onVal?.(v); }} />
   );
   const select = (k: string, list: Row[], label = (r: Row) => r.name) => (
     <select className="input" value={p[k] ?? ''} onChange={(e) => set(k, e.target.value ? Number(e.target.value) : null)}>
@@ -138,7 +161,7 @@ export default function ProductForm() {
     </select>
   );
   const check = (k: string, label: string) => (
-    <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={!!p[k]} onChange={(e) => set(k, e.target.checked)} /> {label}</label>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={!!p[k]} onChange={(e) => upd(k, e.target.checked)} /> {label}</label>
   );
   const uomLabel = (r: Row) => `${r.code}${r.name && r.name !== r.code ? ` · ${r.name}` : ''}`;
   const unit = uoms.find((u) => u.id === p.uom_id)?.code ?? 'PCS';
@@ -222,12 +245,15 @@ export default function ProductForm() {
           <fieldset disabled={!editable}>
             {tab === 'details' && (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <F label={`Unit Cost (per ${unit})`}>{numIn('cost_price', (v) => per > 1 && set('carton_cost', String(r2(num(v) * per))))}</F>
-                <F label={`Carton Cost (${per} ${unit})`}>{numIn('carton_cost', (v) => per > 1 && set('cost_price', String(r2(num(v) / per))))}</F>
+                <F label={`Unit Cost (per ${unit})`}>{numIn('cost_price')}</F>
+                <F label={`Carton Cost (${per} ${unit})`}>{numIn('carton_cost')}</F>
                 <F label="Average Cost (from goods received)"><input className="input bg-ink-50 tabular-nums" readOnly value={isNew ? '—' : money(avgCost ?? 0)} /></F>
-                <F label="Margin">
+                <F label="Margin % (sets sales price)">
+                  <div className="flex gap-2">
+                    <div className="relative w-28 shrink-0">{numIn('margin_pct')}<span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">%</span></div>
                   <input className={`input bg-ink-50 font-semibold tabular-nums ${margin && margin.pct < 0 ? 'text-rose-600' : 'text-emerald-700'}`} readOnly
-                    value={margin ? `${margin.pct.toFixed(1)}% · ${money(margin.amt)} per ${unit}` : '—'} />
+                    value={margin ? `${money(margin.amt)} per ${unit}` : '—'} title={margin ? `Actual margin ${margin.pct.toFixed(1)}%` : ''} />
+                  </div>
                 </F>
                 <F label={`Sales Price (${unit})`}>{numIn('sell_price')}</F>
                 <F label={`Sales Price (carton)`}>
@@ -243,7 +269,7 @@ export default function ProductForm() {
                 <F label="Wholesale Price">{numIn('wholesale_price')}</F>
                 <F label="Incentive (per unit)">{numIn('incentive')}</F>
                 <p className="text-xs text-ink-400 sm:col-span-2 lg:col-span-4">
-                  Margin = (sales price{settings?.tax_inclusive && p.taxable ? ` without ${itemTax}% GST` : ''} − unit cost) ÷ that price. Unit cost changes by itself to the latest cost when goods are received (GRN).
+                  Type a Margin % and the sales price is worked out from the unit cost; the carton price is always pieces × sales price (you can still overwrite it). Margin = (sales price{settings?.tax_inclusive && p.taxable ? ` without ${itemTax}% GST` : ''} − unit cost) ÷ that price. Unit cost changes by itself to the latest cost when goods are received (GRN) — products with a Margin % then get their new sales and carton price automatically.
                 </p>
               </div>
             )}
