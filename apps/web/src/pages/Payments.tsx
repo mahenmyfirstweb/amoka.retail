@@ -1,6 +1,7 @@
 import { downloadReceiptPdf, loadReceipt, printReceipt80, receiptHtml80, whatsappReceipt, type PaymentReceiptData } from '../lib/thermal';
 import { PrintPreview } from '../components/PrintPreview';
 import { useEffect, useState } from 'react';
+import { useUrlPage, useUrlState } from '../lib/urlState';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, FileDown, MessageCircle, Pencil, Plus, Printer } from 'lucide-react';
@@ -33,8 +34,8 @@ export function PaymentList({ kind }: { kind: Kind }) {
   const c = CFG[kind];
   const { can } = useAuth();
   const nav = useNavigate();
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlState('q');
+  const [page, setPage] = useUrlPage();
   const { companyId } = useActiveCompany();
   const list = useTable(c.table, {
     select: `*, party:${c.partyTable}(name), paymode:paymodes(name)`,
@@ -52,7 +53,7 @@ export function PaymentList({ kind }: { kind: Kind }) {
         actions={can(c.area) && <button className="btn-primary" onClick={() => nav(`${c.base}/new`)}><Plus size={16} /> New {c.singular}</button>}
       />
       <div className="card overflow-hidden">
-        <div className="border-b border-ink-100 p-3"><div className="w-64"><SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={`${c.singular} no…`} /></div></div>
+        <div className="border-b border-ink-100 p-3"><div className="w-64"><SearchInput value={search} onChange={(v) => setSearch(v)} placeholder={`${c.singular} no…`} /></div></div>
         {list.isLoading ? <Loading /> : list.error ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.items.length ? <Empty /> : (
           <table className="table">
             <thead><tr><th>No.</th><th>Date</th><th>{kind === 'receipt' ? 'Customer' : 'Supplier'}</th><th>Paymode</th><th>Reference</th><th className="num">Amount</th><th>Status</th></tr></thead>

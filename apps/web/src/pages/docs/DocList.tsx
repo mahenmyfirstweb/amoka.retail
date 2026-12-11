@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUrlPage, useUrlState } from '../../lib/urlState';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Plus } from 'lucide-react';
 import { like, useTable } from '../../lib/data';
@@ -17,11 +18,11 @@ export default function DocList({ kind, voidOnly }: { kind: DocKind; voidOnly?: 
   const t = def.types[type];
   const { can } = useAuth();
   const nav = useNavigate();
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useUrlState('q');
+  const [status, setStatus] = useUrlState('status');
+  const [from, setFrom] = useUrlState('from');
+  const [to, setTo] = useUrlState('to');
+  const [page, setPage] = useUrlPage();
   const { companyId } = useActiveCompany();
 
   const list = useTable(t ? def.table : null, {
@@ -60,9 +61,9 @@ export default function DocList({ kind, voidOnly }: { kind: DocKind; voidOnly?: 
       />
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 p-3">
-          <div className="w-64"><SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Doc no. or reference…" /></div>
+          <div className="w-64"><SearchInput value={search} onChange={(v) => setSearch(v)} placeholder="Doc no. or reference…" /></div>
           {!voidOnly && (
-            <select className="input w-40" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+            <select className="input w-40" value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">All status</option>
               <option value="OPEN">Open</option>
               {t.convertTo.length > 0 && <option value="CONVERTED">Converted</option>}
@@ -70,9 +71,9 @@ export default function DocList({ kind, voidOnly }: { kind: DocKind; voidOnly?: 
               <option value="VOID">Void</option>
             </select>
           )}
-          <input type="date" className="input w-40" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+          <input type="date" className="input w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
           <span className="text-ink-300">–</span>
-          <input type="date" className="input w-40" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+          <input type="date" className="input w-40" value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
         {list.isLoading ? <Loading /> : list.error ? <div className="p-4"><ErrorBox error={list.error} /></div> : !items.length ? <Empty>No documents found</Empty> : (
           <div className="overflow-x-auto">

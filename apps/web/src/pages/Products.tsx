@@ -1,6 +1,6 @@
 import { ExportButtons } from '../components/ExportButtons';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Pencil, Plus } from 'lucide-react';
 import { like, useLookup, useSave, useTable, type Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -20,10 +20,22 @@ export default function Products() {
   const { can } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
-  const [search, setSearch] = useState('');
-  const [categoryId, setCategoryId] = useState(() => new URLSearchParams(location.search).get('category') ?? '');
-  const [page, setPage] = useState(1);
-  const [showInactive, setShowInactive] = useState(false);
+  // Filters live in the address (?q=&category=&page=&inactive=1) so the back arrow returns to the same filtered list.
+  const [params, setParams] = useSearchParams();
+  const search = params.get('q') ?? '';
+  const categoryId = params.get('category') ?? '';
+  const page = Number(params.get('page') ?? 1) || 1;
+  const showInactive = params.get('inactive') === '1';
+  const setFilter = (k: string, v: string) => setParams((p) => {
+    const n = new URLSearchParams(p);
+    if (v) n.set(k, v); else n.delete(k);
+    if (k !== 'page') n.delete('page');
+    return n;
+  }, { replace: true });
+  const setSearch = (v: string) => setFilter('q', v);
+  const setCategoryId = (v: string) => setFilter('category', v);
+  const setPage = (n: number) => setFilter('page', n > 1 ? String(n) : '');
+  const setShowInactive = (v: boolean) => setFilter('inactive', v ? '1' : '');
   const { path: catPath, withSubs } = useCategories();
 
   const list = useTable('products', {
@@ -56,9 +68,9 @@ export default function Products() {
       />
       <div className="card overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-ink-100 p-3">
-          <div className="w-72"><SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Code, name or barcode…" /></div>
-          <CategorySelect className="input w-64" value={categoryId} onChange={(v) => { setCategoryId(v); setPage(1); }} />
-          <label className="flex items-center gap-2 text-xs text-ink-500"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={showInactive} onChange={(e) => { setShowInactive(e.target.checked); setPage(1); }} /> Show inactive</label>
+          <div className="w-72"><SearchInput value={search} onChange={(v) => setSearch(v)} placeholder="Code, name or barcode…" /></div>
+          <CategorySelect className="input w-64" value={categoryId} onChange={(v) => setCategoryId(v)} />
+          <label className="flex items-center gap-2 text-xs text-ink-500"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive</label>
         </div>
         {list.isLoading ? <Loading /> : list.error ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.items.length ? <Empty /> : (
           <div className="overflow-x-auto">
