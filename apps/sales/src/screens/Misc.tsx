@@ -10,9 +10,10 @@ import { dateTimeFmt, longDate, money } from '../lib/format';
 import { bluetoothSupported, connectSerialPrinter, serialSupported, connectPrinter, forgetPrinter, paperWidth, printMode, printReceipt, printerName, setPaperWidth, setPrintMode, type PrintMode } from '../lib/printer';
 import { SunToggle } from '../lib/sun';
 import { LoginScene } from './LoginScene';
-import { Sheet, TopBar, useToast, CompanyPicker } from '../ui';
+import { Sheet, TopBar, useToast, CompanyPicker , useCan } from '../ui';
 
 export function Home() {
+  const can = useCan();
   const { profile, customer, pending, online, products, customers, lastSync, settings, permissions } = useStore();
   const team = permissions.has('sales_team'); // admin / manager: figures of all salesmen
   const nav = useNavigate();
@@ -43,26 +44,26 @@ export function Home() {
         <div className="flex items-start justify-between gap-3"><div className="min-w-0 pt-1 text-[11px] font-medium uppercase tracking-[0.25em] text-gold-300">{longDate()}</div><div className="flex shrink-0 items-center gap-2"><SunToggle /><BrandLogo className="h-14 min-w-[80px]" light /></div></div>
         <h1 className="mt-2 font-display text-3xl">Good {hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'},<br />{profile?.full_name?.split(' ')[0]}</h1>
         <div className="mt-3"><CompanyPicker dark /></div>
-        <div className="mt-5 grid grid-cols-2 gap-3">
+        {can('m_dashboard') && <div className="mt-5 grid grid-cols-2 gap-3">
           {team && <div className="col-span-2 -mb-1 text-[11px] font-semibold uppercase tracking-wider text-white/80">All salesmen · today</div>}
           <Stat label="Today's sales" value={money(stats?.sales ?? 0)} onClick={() => nav('/orders?day=today')} />
           <Stat label="Collected today" value={money(stats?.collected ?? 0)} onClick={() => nav('/receipts?day=today')} />
           <Stat label="Orders" value={String(stats?.orders ?? 0)} onClick={() => nav('/orders?type=ORDER&day=today')} />
           <Stat label="Invoices" value={String(stats?.invoices ?? 0)} onClick={() => nav('/orders?type=INVOICE&day=today')} />
-        </div>
+        </div>}
       </div>
       <div className="-mt-4 overflow-hidden rounded-t-3xl bg-ink-50">
         <div className="grid auto-rows-fr grid-cols-2 gap-3 p-4">
-          <Tile icon={<LayoutGrid size={22} />} title="Product Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />
+          {can('m_catalog') && <Tile icon={<LayoutGrid size={22} />} title="Product Catalog" sub={`${products.length} products`} onClick={() => nav('/catalog')} />}
           <Tile icon={<ClipboardList size={22} />} title={team ? 'All invoices' : 'My invoices'} sub={pending.length ? `${pending.length} waiting to send` : 'History & print'} onClick={() => nav('/orders')} />
           <Tile icon={<CalendarDays size={22} />} title="Today invoices" sub="All salesmen · by date" onClick={() => nav('/orders?scope=day')} />
-          <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />
-          <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />
-          <Tile icon={<Undo2 size={22} />} title="Sales returns" sub="New return & returns list" onClick={() => nav('/orders?type=RETURN')} />
-          <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />
-          <Tile icon={<HandCoins size={22} />} title={team ? 'All receipts' : 'My receipts'} sub="Payments collected" onClick={() => nav('/receipts')} />
-          <Tile icon={<Receipt size={22} />} title="My expenses" sub="Claim with receipt photo" onClick={() => nav('/expenses')} />
-          <Tile icon={<FuelIcon size={22} />} title="Diesel top-up" sub="Litres, time & proof" onClick={() => nav('/fuel')} />
+          {can('m_customers') && <Tile icon={<StoreIcon size={22} />} title="Customers" sub={`${customers.length} customers`} onClick={() => nav('/customers')} />}
+          {can('receipts') && <Tile icon={<Wallet size={22} />} title="Receive payment" sub="Receipt against invoices" onClick={() => nav('/pick/collect')} />}
+          {can('sales_return') && <Tile icon={<Undo2 size={22} />} title="Sales returns" sub="New return & returns list" onClick={() => nav('/orders?type=RETURN')} />}
+          {can('m_statement') && <Tile icon={<ScrollText size={22} />} title="Statement" sub="Outstanding by date range" onClick={() => nav('/pick/statement')} />}
+          {can('receipts') && <Tile icon={<HandCoins size={22} />} title={team ? 'All receipts' : 'My receipts'} sub="Payments collected" onClick={() => nav('/receipts')} />}
+          {can('m_expense') && <Tile icon={<Receipt size={22} />} title="My expenses" sub="Claim with receipt photo" onClick={() => nav('/expenses')} />}
+          {can('m_fuel') && <Tile icon={<FuelIcon size={22} />} title="Diesel top-up" sub="Litres, time & proof" onClick={() => nav('/fuel')} />}
         </div>
         <div className="px-4 text-center text-xs text-ink-400">{lastSync ? `Catalog updated ${dateTimeFmt(lastSync)}` : 'Catalog not downloaded yet'}</div>
         {settings?.track_location !== false && <div className="mt-1 px-4 text-center text-[11px] text-ink-400">📍 Location sharing is on while the app is open (for the office live map)</div>}

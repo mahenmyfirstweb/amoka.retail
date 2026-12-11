@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { LayoutGrid, List, PackageSearch, RefreshCw, Search, X } from 'lucide-react';
 import { stockAt, useStore, type Row } from '../lib/store';
 import { price, qtyFmt } from '../lib/format';
-import { CustomerBar, ShopPicker, Empty, ProductImage, Sheet, Stepper, TopBar, CtnPcs } from '../ui';
+import { CustomerBar, ShopPicker, Empty, ProductImage, Sheet, Stepper, TopBar, CtnPcs , useCan } from '../ui';
 
 /** Pieces per carton (0 when the product is not sold by carton). */
 const perOf = (p: Row) => (Number(p.pcs_per_carton) > 1 ? Number(p.pcs_per_carton) : 0);
@@ -197,6 +197,7 @@ function SubChip({ active, children, onClick }: { active: boolean; children: Rea
 }
 
 function ProductSheet({ p, onClose, onAdd: addToCart }: { p: Row | null; onClose: () => void; onAdd: (p: Row, qty?: number) => void }) {
+  const can = useCan();
   const { priceFor, cartQty, setQty, profile, customer } = useStore();
   const [img, setImg] = useState(0);
   if (!p) return null;
@@ -243,7 +244,7 @@ function ProductSheet({ p, onClose, onAdd: addToCart }: { p: Row | null; onClose
         <Info label="Unit" value={p.uom?.code ?? '—'} />
         <Info label="Per carton" value={carton ? qtyFmt(carton) : '—'} />
       </div>
-      <LocationStock p={p} myLoc={profile?.location_id} />
+      {can('m_stock_all') && <LocationStock p={p} myLoc={profile?.location_id} />}
       {p.description && <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-ink-600">{p.description}</p>}
       {carton > 0 && (
         <div className="mt-4 rounded-2xl bg-ink-50 p-3">

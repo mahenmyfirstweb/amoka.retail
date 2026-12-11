@@ -9,7 +9,7 @@ import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, dateTimeFmt, isoDate, money, qtyFmt, round2 } from '../lib/format';
 import { preparePdf, receiptPdf, statementPdf } from '../lib/printer';
 import { downloadReceiptPdf, downloadStatementPdf, loadPaymentReceipt, printPaymentReceipt, printStatement, receiptHtml, statementHtml, whatsappReceipt, whatsappStatement, type PaymentReceiptData } from '../lib/printer';
-import { Empty, PrintPreview, ProductImage, Sheet, TopBar, useToast, NumInput } from '../ui';
+import { Empty, PrintPreview, ProductImage, Sheet, TopBar, useToast, NumInput , useCan } from '../ui';
 
 /** Receipt data loaded once per receipt (its PDF is started too), so WhatsApp can open at once. */
 const receiptCache = new Map<number, Promise<PaymentReceiptData>>();
@@ -46,6 +46,7 @@ function useOutstanding(customerId: number | undefined) {
 // RECEIPT — select invoices, enter amount per invoice
 // =====================================================================
 export function Receipt() {
+  const can = useCan();
   const { customerId } = useParams();
   const [sp] = useSearchParams();
   const nav = useNavigate();
@@ -189,7 +190,7 @@ export function Receipt() {
 
       <PrintPreview html={previewData ? receiptHtml(previewData) : null} title={`Receipt ${previewData?.receipt.receipt_no ?? ''}`} onClose={() => setPreviewData(null)} onPrint={() => printPaymentReceipt(previewData!)} onPdf={() => downloadReceiptPdf(previewData!)} onWhatsapp={() => whatsappReceipt(previewData!)} />
       <Sheet open={!!done} onClose={() => nav(-1)} title={`Receipt ${done?.receipt_no ?? ''} saved`} footer={
-        <div className="space-y-2"><div className="grid grid-cols-3 gap-2"><button className="btn-primary" onClick={() => receiptAction('print')}><Printer size={16} /> Print</button><button className="btn-secondary" onClick={() => receiptAction('pdf')}><FileDown size={16} /> PDF</button><button className="btn-secondary !text-emerald-700" onClick={() => receiptAction('whatsapp')}><MessageCircle size={16} /> WhatsApp</button></div><button className="btn-ghost w-full" onClick={() => nav('/')}>Done</button></div>
+        <div className="space-y-2"><div className="grid grid-cols-3 gap-2">{can('m_print') && <button className="btn-primary" onClick={() => receiptAction('print')}><Printer size={16} /> Print</button>}{can('m_whatsapp') && <button className="btn-secondary" onClick={() => receiptAction('pdf')}><FileDown size={16} /> PDF</button>}{can('m_whatsapp') && <button className="btn-secondary !text-emerald-700" onClick={() => receiptAction('whatsapp')}><MessageCircle size={16} /> WhatsApp</button>}</div><button className="btn-ghost w-full" onClick={() => nav('/')}>Done</button></div>
       }>
         <p className="text-sm text-ink-600">{money(amount)} received from <b>{customer?.name}</b> by {pm?.name}.</p>
         {done?.balanceAfter !== undefined && <p className="mt-2 text-sm">Remaining outstanding: <b>{money(Number(done.balanceAfter))}</b></p>}
@@ -389,6 +390,7 @@ export function SalesReturn() {
 // CUSTOMER STATEMENT — date range, print, WhatsApp
 // =====================================================================
 export function Statement() {
+  const can = useCan();
   const { customerId } = useParams();
   const toast = useToast();
   const { settings } = useStore();
@@ -462,9 +464,9 @@ export function Statement() {
           <span className="text-2xl font-bold tracking-tight tabular-nums">{settings?.currency} {money(closing)}</span>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <button className="btn-primary" onClick={print}><Printer size={17} /> Print</button>
-          <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> PDF</button>
-          <button className="btn-secondary !text-emerald-700" onClick={share}><MessageCircle size={17} /> WhatsApp</button>
+          {can('m_print') && <button className="btn-primary" onClick={print}><Printer size={17} /> Print</button>}
+          {can('m_whatsapp') && <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> PDF</button>}
+          {can('m_whatsapp') && <button className="btn-secondary !text-emerald-700" onClick={share}><MessageCircle size={17} /> WhatsApp</button>}
         </div>
       </div>
     </div>
@@ -571,6 +573,7 @@ export function PickShop() {
 // My receipts
 // =====================================================================
 export function ReceiptsList() {
+  const can = useCan();
   const nav = useNavigate();
   const toast = useToast();
   const { online, settings, profile , settingsFor, permissions }= useStore();
@@ -633,9 +636,9 @@ export function ReceiptsList() {
       <PrintPreview html={previewData ? receiptHtml(previewData) : null} title={`Receipt ${previewData?.receipt.receipt_no ?? ''}`} onClose={() => setPreviewData(null)} onPrint={() => printPaymentReceipt(previewData!)} onPdf={() => downloadReceiptPdf(previewData!)} onWhatsapp={() => whatsappReceipt(previewData!)} />
       <Sheet open={menu !== null} onClose={() => setMenu(null)} title="Receipt">
         <div className="grid grid-cols-3 gap-2 pb-2">
-          <button className="btn-primary" onClick={() => act(menu!, 'print')}><Printer size={16} /> Print</button>
-          <button className="btn-secondary" onClick={() => act(menu!, 'pdf')}><FileDown size={16} /> PDF</button>
-          <button className="btn-secondary !text-emerald-700" onClick={() => act(menu!, 'whatsapp')}><MessageCircle size={16} /> WhatsApp</button>
+          {can('m_print') && <button className="btn-primary" onClick={() => act(menu!, 'print')}><Printer size={16} /> Print</button>}
+          {can('m_whatsapp') && <button className="btn-secondary" onClick={() => act(menu!, 'pdf')}><FileDown size={16} /> PDF</button>}
+          {can('m_whatsapp') && <button className="btn-secondary !text-emerald-700" onClick={() => act(menu!, 'whatsapp')}><MessageCircle size={16} /> WhatsApp</button>}
         </div>
       </Sheet>
     </div>

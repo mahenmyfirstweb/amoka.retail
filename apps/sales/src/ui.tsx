@@ -203,9 +203,15 @@ export function Empty({ icon, title, children }: { icon?: ReactNode; title: stri
   );
 }
 
+/** Feature switched on for this user group (admin: Security → Mobile User Roles). */
+export function useCan() {
+  const { permissions } = useStore();
+  return (area: string) => permissions.has(area);
+}
+
 const TABS = [
   { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/catalog', label: 'Product Catalog', icon: LayoutGrid },
+  { to: '/catalog', label: 'Product Catalog', icon: LayoutGrid, need: 'm_catalog' },
   { to: '/cart', label: 'Cart', icon: ShoppingCart },
   { to: '/orders', label: 'Invoices', icon: ClipboardList },
   { to: '/more', label: 'More', icon: Menu },
@@ -215,6 +221,7 @@ const TABS = [
 const IS_TEST_SITE = /supabase\.co/.test((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '');
 
 export function AppShell() {
+  const can = useCan();
   const { cart, online, pending, profile, settings } = useStore();
   // Share location for the admin Live Map while the app is open (company setting).
   useEffect(() => {
@@ -248,7 +255,7 @@ export function AppShell() {
         </NavLink>
       )}
       <nav className="grid grid-cols-5 border-t border-ink-100 bg-white safe-bottom">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !t.need || can(t.need)).map((t) => (
           <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => `relative flex flex-col items-center gap-0.5 py-2 text-center text-[11px] font-medium leading-tight ${isActive ? 'text-ink-900' : 'text-ink-400'}`}>
             {({ isActive }) => (
               <>
@@ -313,6 +320,7 @@ export function PrintPreview({ html, title = 'Print preview', onClose, onPrint, 
   onPdf?: () => Promise<unknown> | void;
   onWhatsapp?: () => Promise<unknown> | void;
 }) {
+  const can = useCan();
   const [height, setHeight] = useState(600);
   const [busy, setBusy] = useState('');
   const toast = useToast();
@@ -343,9 +351,9 @@ export function PrintPreview({ html, title = 'Print preview', onClose, onPrint, 
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2 bg-white p-3 safe-bottom">
-        <button className="btn-primary" disabled={!!busy} onClick={() => run('print', onPrint)}><Printer size={17} /> {busy === 'print' ? '…' : 'Print'}</button>
-        <button className="btn-secondary" disabled={!!busy || !onPdf} onClick={() => run('pdf', onPdf)}><FileDown size={17} /> PDF</button>
-        <button className="btn-secondary !text-emerald-700" disabled={!!busy || !onWhatsapp} onClick={() => run('wa', onWhatsapp)}><MessageCircle size={17} /> WhatsApp</button>
+        {can('m_print') && <button className="btn-primary" disabled={!!busy} onClick={() => run('print', onPrint)}><Printer size={17} /> {busy === 'print' ? '…' : 'Print'}</button>}
+        {can('m_whatsapp') && <button className="btn-secondary" disabled={!!busy || !onPdf} onClick={() => run('pdf', onPdf)}><FileDown size={17} /> PDF</button>}
+        {can('m_whatsapp') && <button className="btn-secondary !text-emerald-700" disabled={!!busy || !onWhatsapp} onClick={() => run('wa', onWhatsapp)}><MessageCircle size={17} /> WhatsApp</button>}
       </div>
     </div>
   );

@@ -5,9 +5,10 @@ import { MapPin, MessageCircle, Phone, Plus, Search, Store as StoreIcon, UserRou
 import { useStore, type Row } from '../lib/store';
 import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, money } from '../lib/format';
-import { AddCustomer, Empty, Sheet, TopBar, useToast } from '../ui';
+import { AddCustomer, Empty, Sheet, TopBar, useToast , useCan } from '../ui';
 
 export default function Customers() {
+  const can = useCan();
   const { customers, setCustomer, customer, profile, online, refreshData } = useStore();
   const nav = useNavigate();
   const [q, setQ] = useState('');
@@ -32,7 +33,7 @@ export default function Customers() {
 
   return (
     <div>
-      <TopBar title="Customers" back right={online && <button className="rounded-full p-2 active:bg-white/10" onClick={() => setAdding(true)}><Plus size={22} /></button>} />
+      <TopBar title="Customers" back right={online && can('customers') && <button className="rounded-full p-2 active:bg-white/10" onClick={() => setAdding(true)}><Plus size={22} /></button>} />
       <div className="sticky top-14 z-20 space-y-2 bg-ink-50/95 px-3 pb-2 pt-3 backdrop-blur">
         <div className="relative">
           <Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-300" />

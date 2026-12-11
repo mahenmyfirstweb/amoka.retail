@@ -267,8 +267,10 @@ export const MENU: Group[] = [
     icon: <ShieldCheck size={17} />,
     need: 'users',
     items: [
+      { to: '/user-groups', label: 'User Group' },
       { to: '/users', label: 'User Master' },
-      { to: '/roles', label: 'Roles & Menu Access' },
+      { to: '/user-roles', label: 'User Roles' },
+      { to: '/mobile-roles', label: 'Mobile User Roles' },
     ],
   },
   {
@@ -281,24 +283,16 @@ export const MENU: Group[] = [
       { to: '/opening-balances', label: 'Opening Balance', need: 'opening_balance' },
       { to: '/deleted', label: 'Deleted Invoices', need: 'void_docs' },
       { to: '/pos/sessions', label: 'POS Settlements', need: 'pos' },
+      { to: '/live-map', label: 'Live Map (Salesmen)', need: 'track_staff' },
     ],
   },
   {
     label: 'Reports',
-    region: 'SG',
+    region: 'ALL',
     icon: <BarChart3 size={17} />,
     need: 'reports',
     items: [
-      { to: '/reports/customer-outstanding', label: 'Customer Outstanding' },
-      { to: '/reports/sales', label: 'Sales Report' },
-      { to: '/reports/receipts', label: 'Receipt Report' },
-      { to: '/reports/fuel', label: 'Diesel / Fuel Report' },
-      { to: '/live-map', label: 'Live Map (Salesmen)', need: 'track_staff' },
-      { to: '/products/stock', label: 'Product Stock Report' },
-      { to: '/statement', label: 'Customer Statement' },
-      { to: '/reports/profit', label: 'Profit Analysis' },
-      { to: '/reports/receivable', label: 'Receivable Aging' },
-      { to: '/reports/payable', label: 'Payable Aging' },
+      { to: '/reports', label: 'Report Management', need: 'reports' },
     ],
   },
 ];
@@ -370,6 +364,16 @@ export function Layout() {
     if (r && r !== regionState && regions.includes(r)) setRegion(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loc.pathname]);
+  // Report opened from Report Management with "IsPdf": print (save as PDF) once nothing is loading any more
+  useEffect(() => {
+    if (new URLSearchParams(loc.search).get('pdf') !== '1' || loc.pathname.startsWith('/reports/run/')) return;
+    let quiet = 0;
+    const t = setInterval(() => {
+      if (document.querySelector('.animate-spin')) quiet = 0;
+      else if (++quiet >= 3) { clearInterval(t); window.print(); }
+    }, 400);
+    return () => clearInterval(t);
+  }, [loc.pathname, loc.search]);
   const inHome = can('india_stock') || can('india_packing') || can('export_invoice') ? '/india/home' : can('india_accounts') ? '/gst' : '/india/home';
   const homeOf = (r: Region) => (r === 'IN' && !exporter ? inHome : '/');
   const switchTo = (r: Region) => { setRegion(r); nav(homeOf(r)); };

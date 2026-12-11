@@ -18,6 +18,10 @@ import Products, { PriceChanges, ProductStock, StockMovements } from './pages/Pr
 import ProductBulk from './pages/ProductBulk';
 import CartonSizes from './pages/CartonSizes';
 import ProductForm from './pages/ProductForm';
+import UserGroups from './pages/UserGroups';
+import UserRoles from './pages/UserRoles';
+import MobileRoles from './pages/MobileRoles';
+import { ReportManagement, ReportRun } from './pages/ReportCenter';
 import { LoaEdit, LoaList, LoaView } from './pages/sg/Loa';
 import { ShippingInstructionEdit, ShippingInstructionList, ShippingInstructionView } from './pages/ShippingInstruction';
 import { ExportInvoiceEdit, ExportInvoiceList, ExportInvoiceView } from './pages/ExportInvoice';
@@ -189,6 +193,9 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="account" element={<Account />} />
                   <Route path="users" element={<Users />} />
                   <Route path="roles" element={<RolesAccess />} />
+                  <Route path="user-groups" element={<UserGroups />} />
+                  <Route path="user-roles" element={<UserRoles />} />
+                  <Route path="mobile-roles" element={<MobileRoles />} />
 
                   <Route path="products" element={<Products />} />
                   <Route path="products/bulk" element={<ProductBulk />} />
@@ -242,6 +249,8 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="opening-balances" element={<OpeningBalances />} />
                   <Route path="pos/sessions" element={<PosSessions />} />
 
+                  <Route path="reports" element={<ReportManagement />} />
+                  <Route path="reports/run/:id" element={<ReportRun />} />
                   <Route path="reports/customer-outstanding" element={<CustomerOutstandingReport />} />
                   <Route path="reports/receipts" element={<ReceiptReport />} />
                   <Route path="reports/fuel" element={<FuelReport />} />

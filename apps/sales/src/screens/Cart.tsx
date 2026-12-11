@@ -6,9 +6,10 @@ import { ShoppingCart, Trash2 } from 'lucide-react';
 import { newClientRef, useStore, type Row } from '../lib/store';
 import { rpc } from '../lib/supabase';
 import { computeTotals, price } from '../lib/format';
-import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar, isCreditBlock, useToast, CompanyPicker, NumInput, CtnPcs } from '../ui';
+import { CreditBlockSheet, CustomerBar, Empty, ProductImage, Sheet, Stepper, TopBar, isCreditBlock, useToast, CompanyPicker, NumInput, CtnPcs , useCan } from '../ui';
 
 export default function Cart() {
+  const can = useCan();
   const s = useStore();
   const { cart, customer, setCustomer, settings, setQty, updateLine, clearCart, paymodes, profile, online, queueOrder, permissions, products } = s;
   // Carton size of a cart line (older carts saved before this: look it up from the product list).
@@ -34,6 +35,7 @@ export default function Cart() {
   // permissions arrive after the first paint on a fresh login: switch to invoice once known (only if still untouched)
   const [touched, setTouched] = useState(false);
   useEffect(() => { if (!touched) setType(canInvoice ? 'INVOICE' : 'ORDER'); }, [canInvoice, touched]);
+  const canPrice = can('m_edit_price');
   // Default = first paymode in Master → Paymode order (Bill to Bill).
   const cash = paymodes[0];
 
@@ -129,7 +131,7 @@ export default function Cart() {
           </div>
 
           <div className="card space-y-3 p-4">
-            {canInvoice && (
+            {canInvoice && can('sales_order') && (
               <div className="grid grid-cols-2 rounded-xl bg-ink-50 p-1 text-sm font-semibold">
                 {(['INVOICE', 'ORDER'] as const).map((t) => (
                   <button key={t} className={`rounded-lg py-2 ${type === t ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-400'}`} onClick={() => { setType(t); setTouched(true); }}>
@@ -143,7 +145,7 @@ export default function Cart() {
             </p>
             <label className="block"><span className="label">Shop's PO / reference</span><input className="input" value={refNo} onChange={(e) => setRefNo(e.target.value)} /></label>
             <label className="block"><span className="label">Notes / delivery instructions</span><textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-            <label className="block"><span className="label">Bill discount</span><NumInput className="input" value={discount} onValue={(v) => setDiscount(v)} /></label>
+            {canPrice && <label className="block"><span className="label">Bill discount</span><NumInput className="input" value={discount} onValue={(v) => setDiscount(v)} /></label>}
             {type === 'INVOICE' && (
               <div className="grid grid-cols-2 gap-2">
                 <label className="block"><span className="label">Collect now</span><NumInput className="input" value={collect} placeholder="0.00" onValue={(v) => setCollect(v)} /></label>
@@ -202,8 +204,8 @@ export default function Cart() {
               <div className="flex items-end pb-2 text-xs text-ink-500">1 CTN = {perFor(line)} · total {line.qty}</div>
             </>) : (
             <label className="block"><span className="label">Qty</span><NumInput showZero className="input" value={line.qty} onValue={(v) => setQty(line.product_id, v)} /></label>)}
-            <label className="block"><span className="label">Price</span><NumInput showZero className="input" value={line.price} onValue={(v) => updateLine(line.product_id, { price: v })} /></label>
-            <label className="block"><span className="label">Discount</span><NumInput className="input" value={line.discount} onValue={(v) => updateLine(line.product_id, { discount: v })} /></label>
+            {canPrice && <label className="block"><span className="label">Price</span><NumInput showZero className="input" value={line.price} onValue={(v) => updateLine(line.product_id, { price: v })} /></label>}
+            {canPrice && <label className="block"><span className="label">Discount</span><NumInput className="input" value={line.discount} onValue={(v) => updateLine(line.product_id, { discount: v })} /></label>}
             <button className="btn-secondary col-span-3 text-rose-600" onClick={() => { setQty(line.product_id, 0); setEditing(null); }}>Remove item</button>
           </div>
         )}

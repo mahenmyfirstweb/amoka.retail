@@ -7,7 +7,7 @@ import { rpc, supabase } from '../lib/supabase';
 import { dateFmt, dateTimeFmt, price, qtyFmt, round2 } from '../lib/format';
 import { ReturnFinder } from './Money';
 import { downloadInvoicePdf, invoiceDataFromDoc, invoiceHtml, invoicePdf, preparePdf, printCopies, printReceipt, whatsappInvoice } from '../lib/printer';
-import { CreditBlockSheet, Empty, OutstandingPanel, PrintPreview, Sheet, TopBar, isCreditBlock, useToast } from '../ui';
+import { CreditBlockSheet, Empty, OutstandingPanel, PrintPreview, Sheet, TopBar, isCreditBlock, useToast , useCan } from '../ui';
 
 const LABEL: Record<string, string> = { ORDER: 'Order', INVOICE: 'Invoice', QUOTE: 'Quote', RETURN: 'Return', DELIVERY: 'Delivery' };
 
@@ -197,6 +197,7 @@ function SalesmanReport() {
 }
 
 export function OrderView() {
+  const can = useCan();
   const { id } = useParams();
   const [sp] = useSearchParams();
   const nav = useNavigate();
@@ -335,9 +336,9 @@ export function OrderView() {
 
         <div className="grid grid-cols-2 gap-2">
           <div className="col-span-2 grid grid-cols-3 gap-2">
-            <button className="btn-primary" onClick={() => (d.type === 'INVOICE' ? setPrintChoice(true) : openPrint('final'))}><Printer size={17} /> Print</button>
-            <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> PDF</button>
-            <button className="btn-secondary !text-emerald-700" disabled={busy} onClick={share}><MessageCircle size={17} /> WhatsApp</button>
+            {can('m_print') && <button className="btn-primary" onClick={() => (d.type === 'INVOICE' ? setPrintChoice(true) : openPrint('final'))}><Printer size={17} /> Print</button>}
+            {can('m_whatsapp') && <button className="btn-secondary" onClick={pdf}><FileDown size={17} /> PDF</button>}
+            {can('m_whatsapp') && <button className="btn-secondary !text-emerald-700" disabled={busy} onClick={share}><MessageCircle size={17} /> WhatsApp</button>}
           </div>
           {d.type === 'ORDER' && d.status === 'OPEN' && permissions.has('sales_invoice') && d.user_id === profile?.id && (
             <button className="btn-gold col-span-2" disabled={busy} onClick={convert}><FileText size={17} /> Convert to invoice</button>
