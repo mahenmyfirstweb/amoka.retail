@@ -50,7 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [locationId, setLoc] = useState<number | null>(() => Number(localStorage.getItem(LOC_KEY)) || null);
 
-  async function loadProfile(s: Session | null) {
+  /** background = periodic re-check: a failure there keeps the current profile instead of logging out. */
+  async function loadProfile(s: Session | null, background = false, retried = false): Promise<void> {
     if (!s) {
       setProfile(null);
       setPermissions(new Set());
@@ -62,6 +63,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabase.rpc('my_permissions'),
     ]);
     const err = pErr ?? permErr;
+    if (err && !retried && (err.code === 'PGRST303' || /jwt expired/i.test(err.message))) {
+      // Token ran out (computer asleep / tab in background): renew it and try once more.
+      const { data: r } = await supabase.auth.refreshSession();
+      if (r.session) return loadProfile(r.session, background, true);
+    }
+    if (err && background) return; // keep what we have; the next check will try again
     setProfileError(err ? `${err.message}${err.code ? ` (${err.code})` : ''}` : null);
     setProfile((p as Profile) ?? null);
     setPermissions(new Set((perms as string[]) ?? []));
@@ -108,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const uid = session?.user.id;
   useEffect(() => {
     if (!uid) return;
-    const refresh = () => { if (document.visibilityState === 'visible') supabase.auth.getSession().then(({ data }) => data.session && loadProfile(data.session)); };
+    const refresh = () => { if (document.visibilityState === 'visible') supabase.auth.getSession().then(({ data }) => data.session && loadProfile(data.session, true)); };
     const t = setInterval(refresh, 60_000);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
