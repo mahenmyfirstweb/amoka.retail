@@ -1111,7 +1111,7 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
       <table>
         <colgroup><col style={{ width: '19%' }} /><col style={{ width: '19%' }} /><col style={{ width: '34%' }} /><col style={{ width: '28%' }} /></colgroup>
         <tbody>
-          <tr><td colSpan={4} className="ew-title">COMMERCIAL INVOICE (Original)</td></tr>
+          <tr><td colSpan={4} className="ew-title">TAX INVOICE (Original)</td></tr>
           <tr>
             <td colSpan={2}>
               {inv.exporter_logo && <img className="ew-logo" src={String(inv.exporter_logo)} alt="" />}

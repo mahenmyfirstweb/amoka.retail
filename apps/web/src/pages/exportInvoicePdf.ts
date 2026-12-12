@@ -313,7 +313,7 @@ async function buildEway(inv: Row, safe = false) {
   const [exLogo, coLogo] = safe ? [null, null] : await Promise.all([loadImage(inv.exporter_logo), loadImage(inv.consignee_logo)]);
   const fy = (() => { const [a, b] = finYear(String(inv.invoice_date)).split('-'); return `20${a}-${b}`; })();
 
-  let y = title(pen, 'COMMERCIAL INVOICE (Original)', M);
+  let y = title(pen, 'TAX INVOICE (Original)', M);
   const C1 = 36, C2 = 36, C3 = 65, C4 = 53;
   const A = C1 + C2;
 
