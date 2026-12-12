@@ -116,7 +116,7 @@ export function EwbSettings() {
         {edit && (
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Environment">
-              <select className="input" value={edit.environment} onChange={(e) => setEdit({ ...edit, environment: e.target.value, api_url: e.target.value === 'sandbox' ? 'https://sandb-api.mastersindia.co' : edit.api_url })}>
+              <select className="input" value={edit.environment} onChange={(e) => setEdit({ ...edit, environment: e.target.value, api_url: e.target.value === 'sandbox' ? 'https://sandb-api.mastersindia.co' : !edit.api_url || /sandb/.test(edit.api_url) ? 'https://prod-api.mastersindia.co' : edit.api_url })}>
                 <option value="sandbox">Sandbox (test)</option><option value="production">Production (live)</option>
               </select>
             </Field>

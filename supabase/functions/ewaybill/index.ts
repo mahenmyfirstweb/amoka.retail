@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
         const rec: Row = {
           id: 1, enabled: true, provider: 'MASTERS_INDIA',
           environment: n.environment === 'production' ? 'production' : 'sandbox',
-          api_url: String(n.api_url || cur.api_url || 'https://sandb-api.mastersindia.co').trim(),
+          api_url: (() => { const prod = n.environment === 'production'; const u = String(n.api_url || cur.api_url || '').trim(); return prod ? (!u || /sandb/.test(u) ? 'https://prod-api.mastersindia.co' : u) : u || 'https://sandb-api.mastersindia.co'; })(),
           gstin: String(n.gstin ?? '').trim().toUpperCase(),
           auth_mode: n.auth_mode === 'api_key' ? 'api_key' : 'password',
           username: String(n.username ?? '').trim(),
