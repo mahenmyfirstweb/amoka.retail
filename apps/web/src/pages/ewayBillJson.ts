@@ -73,7 +73,7 @@ export function buildEwayBillJson(inv: Row): { json: object | null; errors: stri
     itemNo: i + 1,
     productName: clean(l.description, 100),
     productDesc: clean([l.brand, l.description].filter(Boolean).join(' - '), 100),
-    hsnCode: Number(l.hsn),
+    hsnCode: String(l.hsn), // text: keeps the leading 0 (08028090 must stay 8 digits)
     quantity: round2(qtyOf(l)),
     qtyUnit: UQC[l.basis],
     taxableAmount: lineAmount(l, 1),   // INR
