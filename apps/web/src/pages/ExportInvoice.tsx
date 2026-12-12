@@ -3,7 +3,7 @@
  *  List -> New / Edit (header + goods grid, paste from Excel) -> View (A4 sheet in the exporter's format, Print / PDF / Excel).
  *  Box numbers (001 TO 024, 025 TO 035 …) and totals are calculated automatically.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
@@ -23,6 +23,7 @@ export interface ExLine {
   description: string; brand: string; boxes: string; net_kg: string; gross_kg: string;
   price: string; basis: Basis; pcs: string; hsn: string;
   product_id?: string;   // linked product (Products master) — selling price comes from / goes back to it
+  group?: string;        // "Merge as": lines with the same name print as one row (e.g. DHALL ITEMS)
 }
 const blankLine = (): ExLine => ({ description: '', brand: '', boxes: '', net_kg: '', gross_kg: '', price: '', basis: 'KG', pcs: '', hsn: '' });
 export const num = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
@@ -48,6 +49,46 @@ export function boxRanges(lines: ExLine[], first: number) {
     return n === 1 ? pad(from) : `${pad(from)} TO ${pad(from + n - 1)}`;
   });
   return { labels, all: total ? (total === 1 ? pad(first) : `${pad(first)} TO ${pad(first + total - 1)}`) : '', total };
+}
+
+/** A row as printed: merged lines ("Merge as") become one row with summed boxes / weights / amount. */
+export interface PLine extends ExLine { box: string; amount: number; unit: number; varieties: string; merged: boolean }
+export function printLines(raw: ExLine[], first: number, rate = 1): PLine[] {
+  const total = raw.reduce((s, l) => s + Math.max(0, Math.round(num(l.boxes))), 0);
+  const width = Math.max(3, String(first + total - 1).length);
+  const pad = (n: number) => String(n).padStart(width, '0');
+  const label = (rs: [number, number][]) => rs.map(([a, b]) => (a === b ? pad(a) : `${pad(a)} TO ${pad(b)}`)).join(', ');
+  const out: (PLine & { _r: [number, number][]; _names: string[]; _brands: string[]; _hsn: string[] })[] = [];
+  const byKey = new Map<string, (typeof out)[number]>();
+  let cur = first;
+  for (const l of raw) {
+    const n = Math.max(0, Math.round(num(l.boxes)));
+    const range: [number, number] | null = n ? [cur, cur + n - 1] : null;
+    cur += n;
+    const g = String(l.group ?? '').trim().toUpperCase();
+    const amount = lineAmount(l, rate);
+    if (!g) { out.push({ ...l, box: range ? label([range]) : '', amount, unit: unitPrice(l, rate), varieties: '', merged: false, _r: [], _names: [], _brands: [], _hsn: [] }); continue; }
+    const key = `${g}|${l.basis}`;
+    let m = byKey.get(key);
+    if (!m) {
+      m = { ...l, description: g, brand: '', boxes: '0', net_kg: '0', gross_kg: '0', pcs: '0', hsn: '', box: '', amount: 0, unit: 0, varieties: '', merged: true, _r: [], _names: [], _brands: [], _hsn: [] };
+      byKey.set(key, m); out.push(m);
+    }
+    m.boxes = String(num(m.boxes) + num(l.boxes));
+    m.net_kg = String(round2(num(m.net_kg) + num(l.net_kg)));
+    m.gross_kg = String(round2(num(m.gross_kg) + num(l.gross_kg)));
+    m.pcs = String(num(m.pcs) + num(l.pcs));
+    m.amount = round2(m.amount + amount);
+    if (range) { const last = m._r[m._r.length - 1]; if (last && last[1] + 1 === range[0]) last[1] = range[1]; else m._r.push(range); }
+    if (l.description.trim() && !m._names.includes(l.description.trim())) m._names.push(l.description.trim());
+    if (l.brand.trim() && !m._brands.includes(l.brand.trim())) m._brands.push(l.brand.trim());
+    if (l.hsn.trim() && !m._hsn.includes(l.hsn.trim())) m._hsn.push(l.hsn.trim());
+  }
+  return out.map(({ _r, _names, _brands, _hsn, ...p }) => {
+    if (!p.merged) return p;
+    const q = lineQty(p);
+    return { ...p, box: label(_r), varieties: _names.join(', '), brand: _brands.join(', '), hsn: _hsn.join(', '), unit: q ? round2(p.amount / q) : 0 };
+  });
 }
 
 export function totalsOf(lines: ExLine[], rate = 1) {
@@ -222,6 +263,20 @@ export function ExportInvoiceEdit() {
 
   // Saved exporters / consignees / shipment details.
   // Products master: selling price / unit / HSN for the goods lines
+  /** Lines from earlier invoices (latest first): a product typed once comes back with its brand, HSN, unit and merge name. */
+  const pastQ = useQuery({
+    queryKey: ['ci-past-lines'],
+    queryFn: async () => {
+      const rows = ((await supabase.from('export_invoices').select('lines').order('id', { ascending: false }).limit(200)).data ?? []) as Row[];
+      const seen = new Map<string, ExLine>();
+      for (const r of rows) for (const x of toLines(r.lines)) {
+        const k = x.description.trim().toLowerCase();
+        if (k && !seen.has(k)) seen.set(k, { ...x, description: x.description.trim() });
+      }
+      return [...seen.values()];
+    },
+  });
+  const past = pastQ.data ?? [];
   const products = useQuery({
     queryKey: ['india-products-sell'],
     queryFn: async () => ((await supabase.from('india_items').select('id, name, unit, hsn, sell_price').eq('category', 'GOODS').eq('is_active', true).order('name')).data ?? []) as Row[],
@@ -230,8 +285,14 @@ export function ExportInvoiceEdit() {
   /** Typing / picking a product name fills its selling price (INR), unit basis and HSN. */
   function setDescription(i: number, v: string) {
     const p = (products.data ?? []).find((x) => String(x.name).trim().toLowerCase() === v.trim().toLowerCase());
-    setLines((ls) => ls.map((l, j) => {
-      if (j !== i) return l;
+    const prev = past.find((x) => x.description.toLowerCase() === v.trim().toLowerCase());
+    setLines((ls) => ls.map((l0, j) => {
+      if (j !== i) return l0;
+      // same product as on an earlier invoice: bring back brand, HSN, merge name (and unit / price when not in Products)
+      const l = prev ? {
+        ...l0, brand: l0.brand || prev.brand, hsn: l0.hsn || prev.hsn, group: l0.group || prev.group,
+        ...(p ? {} : { basis: l0.price ? l0.basis : prev.basis, price: l0.price || prev.price, pcs: l0.pcs || prev.pcs }),
+      } : l0;
       if (!p) return { ...l, description: v, product_id: l.product_id && v.trim() ? l.product_id : undefined };
       const fresh = String(p.id) !== l.product_id;
       return {
@@ -291,6 +352,10 @@ export function ExportInvoiceEdit() {
     else fetchRate(cur);
   }
   const ranges = boxRanges(lines, Number(h?.first_box ?? 1));
+  // "Merge as" names: the ones on this invoice + ones used on earlier invoices
+  const groupNames = [...new Set([...lines.map((l) => String(l.group ?? '').trim()), ...past.map((x) => x.group ?? '')].filter(Boolean))].sort();
+  const brandNames = [...new Set(past.map((x) => x.brand).filter(Boolean))].sort();
+  const pastNames = past.filter((x) => !(products.data ?? []).some((p) => String(p.name).trim().toLowerCase() === x.description.toLowerCase()));
 
   function onPaste(e: React.ClipboardEvent<HTMLInputElement>, row: number, col: number) {
     const text = e.clipboardData.getData('text/plain');
@@ -335,6 +400,7 @@ export function ExportInvoiceEdit() {
     rec.lines = filled.map((l) => ({
       description: l.description.trim(), brand: l.brand.trim(), boxes: num(l.boxes), net_kg: num(l.net_kg), gross_kg: num(l.gross_kg),
       price: num(l.price), basis: l.basis, pcs: num(l.pcs), hsn: l.hsn.replace(/\D/g, ''), product_id: Number(pidOf(l)) || null,
+      ...(String(l.group ?? '').trim() ? { group: String(l.group).trim().toUpperCase() } : {}),
     }));
     rec.total_boxes = t.boxes; rec.net_weight = t.net; rec.gross_weight = t.gross; rec.total_amount = t.amount;
     rec.updated_at = new Date().toISOString();
@@ -491,12 +557,17 @@ export function ExportInvoiceEdit() {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <datalist id="ci-products">{(products.data ?? []).map((p) => <option key={p.id} value={p.name}>{Number(p.sell_price) ? `₹ ${Number(p.sell_price)} / ${p.unit}` : p.unit}</option>)}</datalist>
+            <datalist id="ci-brands">{brandNames.map((b) => <option key={b} value={b} />)}</datalist>
+            <datalist id="ci-groups">{groupNames.map((g) => <option key={g} value={g} />)}</datalist>
+            <datalist id="ci-products">
+              {(products.data ?? []).map((p) => <option key={p.id} value={p.name}>{Number(p.sell_price) ? `₹ ${Number(p.sell_price)} / ${p.unit}` : p.unit}</option>)}
+              {pastNames.map((x) => <option key={`p-${x.description}`} value={x.description}>{[x.brand, x.hsn && `HSN ${x.hsn}`, 'earlier invoice'].filter(Boolean).join(' · ')}</option>)}
+            </datalist>
             <table className="table">
               <thead>
                 <tr>
                   <th className="w-8">#</th><th className="w-32">Box no</th>
-                  {GRID.map((c) => <th key={c.key} className={c.numeric ? 'num' : ''}>{c.key === 'price' ? 'Unit price (INR)' : c.label}</th>)}
+                  {GRID.map((c) => <Fragment key={c.key}><th className={c.numeric ? 'num' : ''}>{c.key === 'price' ? 'Unit price (INR)' : c.label}</th>{c.key === 'description' && <th title="Lines with the same name print as one row on the invoice and packing list">Merge as (print)</th>}</Fragment>)}
                   <th>Price is</th>
                   {foreign && <th className="num">Price in {h.currency}</th>}
                   <th className="num">Total ({h.currency})</th><th className="w-8" />
@@ -508,11 +579,20 @@ export function ExportInvoiceEdit() {
                     <td className="text-ink-400">{i + 1}</td>
                     <td className="whitespace-nowrap text-xs text-ink-500">{ranges.labels[i]}</td>
                     {GRID.map((c, ci) => (
-                      <td key={c.key} className="px-1 py-1">
+                      <Fragment key={c.key}>
+                      <td className="px-1 py-1">
                         <input className={`input py-1.5 ${c.cls} ${c.numeric ? 'num' : ''}`} inputMode={c.numeric ? 'decimal' : undefined}
-                          value={l[c.key] ?? ''} list={c.key === 'description' ? 'ci-products' : undefined}
+                          value={l[c.key] ?? ''} list={c.key === 'description' ? 'ci-products' : c.key === 'brand' ? 'ci-brands' : undefined}
                           onChange={(e) => (c.key === 'description' ? setDescription(i, e.target.value) : setCell(i, c.key, e.target.value))} onPaste={(e) => onPaste(e, i, ci)} />
                       </td>
+                      {c.key === 'description' && (
+                        <td className="px-1 py-1">
+                          <input className="input w-36 py-1.5 uppercase" list="ci-groups" placeholder="— own row —" value={l.group ?? ''}
+                            title="Pick or type a name: lines with the same name print as one row (varieties listed under it)"
+                            onChange={(e) => setCell(i, 'group', e.target.value.toUpperCase())} />
+                        </td>
+                      )}
+                      </Fragment>
                     ))}
                     <td className="px-1 py-1">
                       <div className="flex items-center gap-1">
@@ -530,7 +610,7 @@ export function ExportInvoiceEdit() {
               </tbody>
               <tfoot>
                 <tr className="font-semibold">
-                  <td colSpan={4} className="text-right">Totals</td>
+                  <td colSpan={5} className="text-right">Totals</td>
                   <td className="num">{qtyFmt(t.boxes)}</td>
                   <td className="num">{wt(t.net)}</td>
                   <td className="num">{wt(t.gross)}</td>
@@ -787,20 +867,20 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
           </tr>
         </thead>
         <tbody>
-          {lines.map((l, i) => (
+          {printLines(lines, Number(inv.first_box ?? 1), rate).map((l, i) => (
             <tr key={i}>
               <td className="c">{i + 1}</td>
-              <td className="c">{r.labels[i]}</td>
-              <td>{l.description}</td>
+              <td className="c">{l.box}</td>
+              <td>{l.description}{l.varieties && <div className="ci-sub">{l.varieties}</div>}</td>
               <td className="c">{l.brand}</td>
               <td className="n">{qtyFmt(num(l.boxes))}</td>
               <td className="n">{wt(num(l.net_kg))}</td>
               <td className="n">{wt(num(l.gross_kg))}</td>
               <td className="n">
-                {amt(unitPrice(l, rate))}
+                {amt(l.unit)}
                 <span className="ci-sub"> {PER[l.basis]}</span>{l.basis === 'PCS' && <div className="ci-sub">× {qtyFmt(num(l.pcs))} pcs</div>}
               </td>
-              <td className="n">{amt(lineAmount(l, rate))}</td>
+              <td className="n">{amt(l.amount)}</td>
             </tr>
           ))}
           {Array.from({ length: fill }).map((_, i) => (
@@ -902,11 +982,11 @@ async function downloadExcel(inv: Row) {
   heads.forEach((hd, i) => { const c = ws.getCell(row, i + 1); c.value = hd; c.font = { bold: true, size: 9 }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = box; });
   ws.getRow(row).height = 30; row++;
   const firstLine = row;
-  lines.forEach((l, i) => {
+  printLines(lines, Number(inv.first_box ?? 1), rateOf(inv)).forEach((l, i) => {
     const qtyCol = byPackage(l.basis) ? 'E' : l.basis === 'KG' ? 'F' : null;
     const vals: (string | number | { formula: string; result: number })[] = [
-      i + 1, r.labels[i], l.description + (l.basis === 'PCS' ? ` (${num(l.pcs)} PCS)` : ''), l.brand, num(l.boxes), num(l.net_kg), num(l.gross_kg), unitPrice(l, rateOf(inv)),
-      qtyCol ? { formula: `${qtyCol}${row}*H${row}`, result: lineAmount(l, rateOf(inv)) } : { formula: `${num(l.pcs)}*H${row}`, result: lineAmount(l, rateOf(inv)) },
+      i + 1, l.box, l.description + (l.varieties ? `\n${l.varieties}` : '') + (l.basis === 'PCS' ? ` (${num(l.pcs)} PCS)` : ''), l.brand, num(l.boxes), num(l.net_kg), num(l.gross_kg), l.unit,
+      l.merged ? l.amount : qtyCol ? { formula: `${qtyCol}${row}*H${row}`, result: l.amount } : { formula: `${num(l.pcs)}*H${row}`, result: l.amount },
     ];
     vals.forEach((v, ci) => {
       const c = ws.getCell(row, ci + 1);
@@ -1086,14 +1166,14 @@ export function EwayInvoiceSheet({ inv }: { inv: Row }) {
         <colgroup><col style={{ width: '7%' }} /><col style={{ width: '47%' }} /><col style={{ width: '10%' }} /><col style={{ width: '9%' }} /><col style={{ width: '12%' }} /><col style={{ width: '15%' }} /></colgroup>
         <thead><tr><th className="ew-nobt">S.No</th><th className="ew-nobt">Description of Product</th><th className="ew-nobt">Qty</th><th className="ew-nobt">Unit</th><th className="ew-nobt">Unit Rate</th><th className="ew-nobt">Total</th></tr></thead>
         <tbody>
-          {lines.map((l, i) => (
+          {printLines(lines, Number(inv.first_box ?? 1), rate).map((l, i) => (
             <tr key={i}>
               <td className="c">{i + 1}</td>
-              <td>{l.description}</td>
+              <td>{l.description}{l.varieties && <div style={{ fontSize: '8pt' }}>{l.varieties}</div>}</td>
               <td className="c">{qtyFmt(ewQty(l))}</td>
               <td className="c">{EW_UNIT[l.basis]}</td>
-              <td className="n">{money(unitPrice(l, rate))}</td>
-              <td className="n">{money(lineAmount(l, rate))}</td>
+              <td className="n">{money(l.unit)}</td>
+              <td className="n">{money(l.amount)}</td>
             </tr>
           ))}
           {Array.from({ length: fill }).map((_, i) => <tr key={`b${i}`} className="blank">{Array.from({ length: 6 }).map((__, j) => <td key={j} />)}</tr>)}

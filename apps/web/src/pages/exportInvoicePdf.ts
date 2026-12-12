@@ -8,7 +8,7 @@ import type { jsPDF as JsPDF } from 'jspdf';
 import type { Row } from '../lib/data';
 import { qtyFmt } from '../lib/format';
 import {
-  amountInWords, amt, boxRanges, dmy, EW_UNIT, PER, ewQty, finYear, lineAmount, num, rateOf, SYMBOL, toLines, totalsOf, unitPrice, wt,
+  amountInWords, amt, boxRanges, dmy, printLines, EW_UNIT, PER, ewQty, finYear, lineAmount, num, rateOf, SYMBOL, toLines, totalsOf, unitPrice, wt,
   type ExLine,
 } from './ExportInvoice';
 
@@ -242,7 +242,7 @@ async function buildCommercial(inv: Row, safe = false) {
     startY: y,
     head: [['S.No', 'Box No.', 'Description of goods', 'Brand', 'Box / Ctn / Bag', 'Net wt (kg)', 'Gross wt (kg)', `Unit price (${cur})`, `Amount (${cur})`]],
     body: [
-      ...lines.map((l, i) => [String(i + 1), r.labels[i], l.description, l.brand, qtyFmt(num(l.boxes)), wt(num(l.net_kg)), wt(num(l.gross_kg)), `${amt(unitPrice(l, rate))} ${per(l)}`, amt(lineAmount(l, rate))]),
+      ...printLines(lines, Number(inv.first_box ?? 1), rate).map((l, i) => [String(i + 1), l.box, l.varieties ? `${l.description}\n${l.varieties}` : l.description, l.brand, qtyFmt(num(l.boxes)), wt(num(l.net_kg)), wt(num(l.gross_kg)), `${amt(l.unit)} ${per(l)}`, amt(l.amount)]),
       [
         { content: 'TOTAL', colSpan: 4, styles: { ...bold, halign: 'right' as const } },
         { content: qtyFmt(t.boxes), styles: { ...bold, halign: 'right' as const } },
@@ -367,8 +367,8 @@ async function buildEway(inv: Row, safe = false) {
     startY: y,
     head: [['S.No', 'Description of Product', 'Qty', 'Unit', 'Unit Rate', 'Total']],
     body: [
-      ...lines.map((l, i) => [String(i + 1), l.description, qtyFmt(ewQty(l)), EW_UNIT[l.basis], money(unitPrice(l, rate)), money(lineAmount(l, rate))]),
-      ...Array.from({ length: Math.max(0, 3 - lines.length) }, () => ['', '', '', '', '', '']),
+      ...printLines(lines, Number(inv.first_box ?? 1), rate).map((l, i) => [String(i + 1), l.varieties ? `${l.description}\n${l.varieties}` : l.description, qtyFmt(ewQty(l)), EW_UNIT[l.basis], money(l.unit), money(l.amount)]),
+      ...Array.from({ length: Math.max(0, 3 - printLines(lines, Number(inv.first_box ?? 1), rate).length) }, () => ['', '', '', '', '', '']),
       [{ content: 'Total Invoice Amount', colSpan: 5, styles: big }, { content: money(t.amount), styles: { ...big, fontStyle: 'bold' as const } }],
       [{ content: 'Total no of box', colSpan: 5, styles: big }, { content: qtyFmt(t.boxes), styles: { ...big, fontStyle: 'bold' as const } }],
       [{ content: 'E & O.E', colSpan: 6, styles: { halign: 'right' as const, fontSize: 7.5 } }],
