@@ -211,12 +211,12 @@ export function ExportInvoiceList() {
 // Editor
 // ---------------------------------------------------------------------------------------------
 const GRID: { key: keyof ExLine; label: string; cls: string; numeric?: boolean }[] = [
-  { key: 'description', label: 'Description of goods *', cls: 'min-w-72' },
-  { key: 'brand', label: 'Brand', cls: 'w-32' },
-  { key: 'boxes', label: 'Boxes / Ctn / Bag', cls: 'w-24', numeric: true },
-  { key: 'net_kg', label: 'Net wt kg', cls: 'w-24', numeric: true },
-  { key: 'gross_kg', label: 'Gross wt kg', cls: 'w-24', numeric: true },
-  { key: 'price', label: 'Unit price', cls: 'w-24', numeric: true },
+  { key: 'description', label: 'Description of goods *', cls: 'w-full min-w-52' },
+  { key: 'brand', label: 'Brand', cls: 'w-28' },
+  { key: 'boxes', label: 'Boxes', cls: 'w-16', numeric: true },
+  { key: 'net_kg', label: 'Net kg', cls: 'w-20', numeric: true },
+  { key: 'gross_kg', label: 'Gross kg', cls: 'w-20', numeric: true },
+  { key: 'price', label: 'Unit price', cls: 'w-20', numeric: true },
   { key: 'hsn', label: 'HSN code', cls: 'w-24' },
 ];
 
@@ -449,7 +449,7 @@ export function ExportInvoiceEdit() {
   const foreign = String(h.currency ?? 'INR') !== 'INR';
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="w-full">
       <PageHeader
         title={id ? `Edit ${h.invoice_no}` : 'New Commercial Invoice & Packing List'}
         back="/export-invoices"
@@ -563,10 +563,10 @@ export function ExportInvoiceEdit() {
               {(products.data ?? []).map((p) => <option key={p.id} value={p.name}>{Number(p.sell_price) ? `₹ ${Number(p.sell_price)} / ${p.unit}` : p.unit}</option>)}
               {pastNames.map((x) => <option key={`p-${x.description}`} value={x.description}>{[x.brand, x.hsn && `HSN ${x.hsn}`, 'earlier invoice'].filter(Boolean).join(' · ')}</option>)}
             </datalist>
-            <table className="table">
+            <table className="table w-full [&_td]:px-1 [&_th]:px-1.5">
               <thead>
                 <tr>
-                  <th className="w-8">#</th><th className="w-32">Box no</th>
+                  <th className="w-8">#</th><th className="w-24 whitespace-nowrap">Box no</th>
                   {GRID.map((c) => <Fragment key={c.key}><th className={c.numeric ? 'num' : ''}>{c.key === 'price' ? 'Unit price (INR)' : c.label}</th>{c.key === 'description' && <th title="Lines with the same name print as one row on the invoice and packing list">Print together as<div className="text-[10px] font-normal normal-case text-ink-400">same name = one row · empty = own row</div></th>}</Fragment>)}
                   <th>Price is</th>
                   {foreign && <th className="num">Price in {h.currency}</th>}
@@ -587,7 +587,7 @@ export function ExportInvoiceEdit() {
                       </td>
                       {c.key === 'description' && (
                         <td className="px-1 py-1">
-                          <input className="input w-36 py-1.5 uppercase" list="ci-groups" placeholder="e.g. DAL ITEMS" value={l.group ?? ''}
+                          <input className="input w-32 py-1.5 uppercase" list="ci-groups" placeholder="e.g. DAL ITEMS" value={l.group ?? ''}
                             title="Pick or type a name: lines with the same name print as one row (varieties listed under it)"
                             onChange={(e) => setCell(i, 'group', e.target.value.toUpperCase())} />
                         </td>
@@ -596,7 +596,7 @@ export function ExportInvoiceEdit() {
                     ))}
                     <td className="px-1 py-1">
                       <div className="flex items-center gap-1">
-                        <select className="input w-28 py-1.5" value={l.basis} onChange={(e) => setCell(i, 'basis', e.target.value)} title={BASIS_LABEL[l.basis]}>
+                        <select className="input w-24 py-1.5" value={l.basis} onChange={(e) => setCell(i, 'basis', e.target.value)} title={BASIS_LABEL[l.basis]}>
                           <option value="KG">per kg</option><option value="BOX">per box</option><option value="CTN">per ctn</option><option value="BAG">per bag</option><option value="PCS">per pc</option>
                         </select>
                         {l.basis === 'PCS' && <input className="input num w-20 py-1.5" placeholder="pcs" inputMode="numeric" value={l.pcs} onChange={(e) => setCell(i, 'pcs', e.target.value)} />}
