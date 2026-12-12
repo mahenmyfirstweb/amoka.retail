@@ -195,8 +195,9 @@ export function ExportInvoiceEdit() {
   useEffect(() => {
     (async () => {
       if (id) {
-        const { data, error } = await supabase.from('export_invoices').select('*').eq('id', Number(id)).single();
+        const { data, error } = await supabase.from('export_invoices').select('*').eq('id', Number(id)).maybeSingle();
         if (error) return setError(errorMessage(error));
+        if (!data) return setError('This invoice no longer exists (it was deleted).');
         setH(data);
         setLines([...toLines(data.lines), ...Array.from({ length: 3 }, blankLine)]);
         return;
@@ -368,7 +369,7 @@ export function ExportInvoiceEdit() {
     else if (!id) nav(`/export-invoices/${res.data.id}/edit`, { replace: true });
   }
 
-  if (!h) return error ? <ErrorBox error={error} /> : <Loading />;
+  if (!h) return error ? <div className="mx-auto max-w-3xl"><ErrorBox error={error} /><Link className="btn-secondary mt-3" to="/export-invoices">Back to invoices</Link></div> : <Loading />;
   if (h.status === 'FINAL') return <div className="mx-auto max-w-3xl"><ErrorBox error="This invoice is final. Open it and click “Reopen” to change it." /><Link className="btn-secondary mt-3" to={`/export-invoices/${id}`}>Open invoice</Link></div>;
 
   const text = (k: string, label: string, extra = '') => (
@@ -558,13 +559,14 @@ export function ExportInvoiceView() {
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
     queryFn: async () => {
-      const { data, error } = await supabase.from('export_invoices').select('*').eq('id', Number(id)).single();
+      const { data, error } = await supabase.from('export_invoices').select('*').eq('id', Number(id)).maybeSingle();
       if (error) throw new Error(errorMessage(error));
+      if (!data) throw new Error('This invoice no longer exists (it was deleted).');
       return data as Row;
     },
   });
   if (isLoading) return <Loading />;
-  if (error || !inv) return <ErrorBox error={error ?? 'Not found'} />;
+  if (error || !inv) return <div className="mx-auto max-w-3xl"><ErrorBox error={error ?? 'Not found'} /><Link className="btn-secondary mt-3" to="/export-invoices">Back to invoices</Link></div>;
 
   async function setStatus(status: 'DRAFT' | 'FINAL') {
     const { error } = await supabase.from('export_invoices').update({ status, updated_at: new Date().toISOString() }).eq('id', inv!.id);
