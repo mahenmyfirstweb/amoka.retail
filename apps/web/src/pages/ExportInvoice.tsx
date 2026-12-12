@@ -645,6 +645,7 @@ export function ExportInvoiceView() {
   const toast = useToast();
   const [pdfBusy, setPdfBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [withHsn, setWithHsn] = useState(() => localStorage.getItem('ci-print-hsn') === '1');
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
     queryFn: async () => {
@@ -675,7 +676,7 @@ export function ExportInvoiceView() {
     setPrinting(true);
     try {
       const { printExportInvoicePdf } = await import('./exportInvoicePdf');
-      await printExportInvoicePdf(inv!, 'CI');
+      await printExportInvoicePdf({ ...inv!, _hsn: withHsn }, 'CI');
     } catch (e) {
       toast('err', `Could not print: ${(e as Error).message}`);
     } finally {
@@ -686,7 +687,7 @@ export function ExportInvoiceView() {
     setPdfBusy(true);
     try {
       const { downloadExportInvoicePdf } = await import('./exportInvoicePdf');
-      await downloadExportInvoicePdf(inv!, 'CI');
+      await downloadExportInvoicePdf({ ...inv!, _hsn: withHsn }, 'CI');
     } catch (e) {
       toast('err', `Could not create the PDF: ${(e as Error).message}`);
     } finally {
@@ -711,6 +712,9 @@ export function ExportInvoiceView() {
             ? <button className="btn-secondary" onClick={() => setStatus('DRAFT')}><Unlock size={15} /> Reopen</button>
             : <button className="btn-secondary" onClick={() => setStatus('FINAL')}><Lock size={15} /> Mark final</button>}
           {!final && <button className="btn-ghost text-rose-600" onClick={remove}><Trash2 size={15} /></button>}
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 text-sm font-medium text-ink-700" title="Show the HSN code column on the invoice & packing list">
+            <input type="checkbox" checked={withHsn} onChange={(e) => { setWithHsn(e.target.checked); localStorage.setItem('ci-print-hsn', e.target.checked ? '1' : '0'); }} /> With HSN code
+          </label>
           <button className="btn-secondary" onClick={excel}><FileSpreadsheet size={15} /> Excel</button>
           <button className="btn-secondary" disabled={printing} onClick={printPdf}><Printer size={15} /> {printing ? 'Preparing…' : 'Print'}</button>
           <button className="btn-gold" disabled={pdfBusy} onClick={pdf}><Download size={15} /> {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</button>
@@ -721,7 +725,7 @@ export function ExportInvoiceView() {
         <p className="text-xs text-ink-400"><b>Download PDF</b> saves an A4 PDF file — open it and print any time.</p>
       </div>
       <div className="card print-area overflow-x-auto bg-white p-4 print:overflow-visible">
-        <ExportInvoiceSheet inv={inv} />
+        <ExportInvoiceSheet inv={{ ...inv, _hsn: withHsn }} />
       </div>
     </div>
   );
@@ -780,6 +784,7 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
       <div className="ci-value">{children || ' '}</div>
     </div>
   );
+  const hsn = !!inv._hsn; // optional HSN code column
   const fill = Math.max(0, 6 - lines.length); // keep the goods table a sensible height on short invoices
 
   return (
@@ -865,12 +870,12 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
       {/* Goods */}
       <table className="ci-goods">
         <colgroup>
-          <col style={{ width: '4.5%' }} /><col style={{ width: '11%' }} /><col style={{ width: '26%' }} /><col style={{ width: '10%' }} />
+          <col style={{ width: '4.5%' }} /><col style={{ width: '11%' }} /><col style={{ width: hsn ? '19%' : '26%' }} /><col style={{ width: '10%' }} />{hsn && <col style={{ width: '7%' }} />}
           <col style={{ width: '6.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '12%' }} /><col style={{ width: '13%' }} />
         </colgroup>
         <thead>
           <tr>
-            <th>S.No</th><th>Box No.</th><th>Description of goods</th><th>Brand</th><th>Box / Ctn / Bag</th>
+            <th>S.No</th><th>Box No.</th><th>Description of goods</th><th>Brand</th>{hsn && <th>HSN code</th>}<th>Box / Ctn / Bag</th>
             <th>Net wt (kg)</th><th>Gross wt (kg)</th><th>Unit price ({cur})</th><th>Amount ({cur})</th>
           </tr>
         </thead>
@@ -881,6 +886,7 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
               <td className="c">{l.box}</td>
               <td>{l.description}{l.varieties && <div className="ci-sub">{l.varieties}</div>}</td>
               <td className="c">{l.brand}</td>
+              {hsn && <td className="c">{l.hsn}</td>}
               <td className="n">{qtyFmt(num(l.boxes))}</td>
               <td className="n">{wt(num(l.net_kg))}</td>
               <td className="n">{wt(num(l.gross_kg))}</td>
@@ -892,10 +898,10 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
             </tr>
           ))}
           {Array.from({ length: fill }).map((_, i) => (
-            <tr key={`b${i}`} className="blank">{Array.from({ length: 9 }).map((__, j) => <td key={j} />)}</tr>
+            <tr key={`b${i}`} className="blank">{Array.from({ length: hsn ? 10 : 9 }).map((__, j) => <td key={j} />)}</tr>
           ))}
           <tr className="ci-total">
-            <td colSpan={4} style={{ textAlign: 'right' }}>TOTAL</td>
+            <td colSpan={hsn ? 5 : 4} style={{ textAlign: 'right' }}>TOTAL</td>
             <td className="n">{qtyFmt(t.boxes)}</td>
             <td className="n">{wt(t.net)}</td>
             <td className="n">{wt(t.gross)}</td>

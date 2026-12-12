@@ -235,16 +235,18 @@ async function buildCommercial(inv: Row, safe = false) {
   ];
   y = twoColumns(pen, M, y, left, right, LW);
 
+  const hsn = !!inv._hsn; // optional HSN code column
+  const withH = <T,>(a: T[], h: T) => (hsn ? [...a.slice(0, 4), h, ...a.slice(4)] : a);
   const per = (l: ExLine) => (l.basis === 'PCS' ? `/pc\n× ${qtyFmt(num(l.pcs))} pcs` : PER[l.basis]);
   const bold = { fontStyle: 'bold' as const, fillColor: 238 };
   autoTable(pdf, {
     ...tableBase(font),
     startY: y,
-    head: [['S.No', 'Box No.', 'Description of goods', 'Brand', 'Box / Ctn / Bag', 'Net wt (kg)', 'Gross wt (kg)', `Unit price (${cur})`, `Amount (${cur})`]],
+    head: [withH(['S.No', 'Box No.', 'Description of goods', 'Brand', 'Box / Ctn / Bag', 'Net wt (kg)', 'Gross wt (kg)', `Unit price (${cur})`, `Amount (${cur})`], 'HSN code')],
     body: [
-      ...printLines(lines, Number(inv.first_box ?? 1), rate).map((l, i) => [String(i + 1), l.box, l.varieties ? `${l.description}\n${l.varieties}` : l.description, l.brand, qtyFmt(num(l.boxes)), wt(num(l.net_kg)), wt(num(l.gross_kg)), `${amt(l.unit)}\n${per(l)}`, amt(l.amount)]),
+      ...printLines(lines, Number(inv.first_box ?? 1), rate).map((l, i) => withH([String(i + 1), l.box, l.varieties ? `${l.description}\n${l.varieties}` : l.description, l.brand, qtyFmt(num(l.boxes)), wt(num(l.net_kg)), wt(num(l.gross_kg)), `${amt(l.unit)}\n${per(l)}`, amt(l.amount)], l.hsn)),
       [
-        { content: 'TOTAL', colSpan: 4, styles: { ...bold, halign: 'right' as const } },
+        { content: 'TOTAL', colSpan: hsn ? 5 : 4, styles: { ...bold, halign: 'right' as const } },
         { content: qtyFmt(t.boxes), styles: { ...bold, halign: 'right' as const } },
         { content: wt(t.net), styles: { ...bold, halign: 'right' as const } },
         { content: wt(t.gross), styles: { ...bold, halign: 'right' as const } },
@@ -252,11 +254,11 @@ async function buildCommercial(inv: Row, safe = false) {
         { content: amt(t.amount), styles: { ...bold, halign: 'right' as const } },
       ],
     ],
-    columnStyles: {
-      0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 21, halign: 'center' }, 2: { cellWidth: 49.5 }, 3: { cellWidth: 19, halign: 'center' },
-      4: { cellWidth: 13, halign: 'right' }, 5: { cellWidth: 16.5, halign: 'right' }, 6: { cellWidth: 16.5, halign: 'right' },
-      7: { cellWidth: 22, halign: 'right' }, 8: { cellWidth: 23.5, halign: 'right' },
-    },
+    columnStyles: Object.fromEntries(withH<Record<string, unknown>>([
+      { cellWidth: 9, halign: 'center' }, { cellWidth: 21, halign: 'center' }, { cellWidth: hsn ? 35.5 : 49.5 }, { cellWidth: 19, halign: 'center' },
+      { cellWidth: 13, halign: 'right' }, { cellWidth: 16.5, halign: 'right' }, { cellWidth: 16.5, halign: 'right' },
+      { cellWidth: 22, halign: 'right' }, { cellWidth: 23.5, halign: 'right' },
+    ], { cellWidth: 14, halign: 'center' }).map((s, i) => [i, s])),
   });
   y = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 
