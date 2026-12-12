@@ -621,6 +621,11 @@ export function ExportInvoiceEdit() {
               </tfoot>
             </table>
           </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ink-100 p-3">
+            <span className="mr-auto text-xs text-ink-400">Save = keep editing · Save &amp; view = open the invoice &amp; packing list to print</span>
+            <button className="btn-secondary" disabled={saving} onClick={() => save(false)}><Save size={15} /> Save</button>
+            <button className="btn-gold" disabled={saving} onClick={() => save(true)}><Printer size={15} /> {saving ? 'Saving…' : 'Save & view'}</button>
+          </div>
         </div>
       </div>
     </div>
