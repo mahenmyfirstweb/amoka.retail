@@ -354,7 +354,7 @@ export function ExportInvoiceEdit() {
   const ranges = boxRanges(lines, Number(h?.first_box ?? 1));
   // "Merge as" names: the ones on this invoice + ones used on earlier invoices
   const groupNames = [...new Set([...lines.map((l) => String(l.group ?? '').trim()), ...past.map((x) => x.group ?? '')].filter(Boolean))].sort();
-  const brandNames = [...new Set(past.map((x) => x.brand).filter(Boolean))].sort();
+  const brandNames = [...new Set([...lines.map((l) => l.brand.trim().toUpperCase()), ...past.map((x) => x.brand.trim().toUpperCase())].filter(Boolean))].sort();
   const pastNames = past.filter((x) => !(products.data ?? []).some((p) => String(p.name).trim().toLowerCase() === x.description.toLowerCase()));
 
   function onPaste(e: React.ClipboardEvent<HTMLInputElement>, row: number, col: number) {
@@ -413,6 +413,7 @@ export function ExportInvoiceEdit() {
       return setError(/duplicate|unique/i.test(m) ? `Invoice number ${rec.invoice_no} already exists` : m);
     }
     qc.invalidateQueries({ queryKey: ['export-invoices'] });
+    qc.invalidateQueries({ queryKey: ['ci-past-lines'] });
     qc.invalidateQueries({ queryKey: ['export-invoice'] });
     // Remember exporter / consignee / shipment details for next time.
     const saved = (Object.keys(MASTER_KEYS) as MasterKind[])
@@ -622,6 +623,8 @@ export function ExportInvoiceEdit() {
             </table>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ink-100 p-3">
+            <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, blankLine()])}><Plus size={14} /> Row</button>
+            <button className="btn-secondary btn-sm" onClick={() => setLines((l) => [...l, ...Array.from({ length: 5 }, blankLine)])}><Plus size={14} /> 5 rows</button>
             <span className="mr-auto text-xs text-ink-400">Save = keep editing · Save &amp; view = open the invoice &amp; packing list to print</span>
             <button className="btn-secondary" disabled={saving} onClick={() => save(false)}><Save size={15} /> Save</button>
             <button className="btn-gold" disabled={saving} onClick={() => save(true)}><Printer size={15} /> {saving ? 'Saving…' : 'Save & view'}</button>
