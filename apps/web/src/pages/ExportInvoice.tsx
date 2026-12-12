@@ -113,7 +113,7 @@ const CARRY_KEYS = HEADER_KEYS.filter((k) => !['invoice_no', 'invoice_date', 'ot
 const DEFAULTS: Row = {
   country_origin: 'INDIA', pre_carriage: 'BY SEA', place_of_receipt: 'NA', port_of_loading: 'CHENNAI (INMAA)',
   port_of_discharge: 'SINGAPORE (SGSIN)', final_destination: 'SINGAPORE', terms: 'C&F (100% advance payment)', currency: 'INR',
-  first_box: 1, freight_term: 'C&F', ew_loading: 'MADURAI', ew_discharge: 'CHENNAI', ew_destination: 'CHENNAI',
+  first_box: 1, export_type: 'WOPAY', freight_term: 'C&F', ew_loading: 'MADURAI', ew_discharge: 'CHENNAI', ew_destination: 'CHENNAI',
   declaration: 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.',
 };
 
@@ -326,6 +326,7 @@ export function ExportInvoiceEdit() {
     for (const k of HEADER_KEYS) rec[k] = typeof h[k] === 'string' ? (h[k] as string).trim() || null : h[k] ?? null;
     rec.invoice_no = String(h.invoice_no).trim().toUpperCase();
     rec.currency = rec.currency || 'INR';
+    rec.export_type = rec.export_type || 'WOPAY'; // shown as "without payment of IGST" when not chosen
     rec.exchange_rate = rec.currency === 'INR' ? 1 : Number(h.exchange_rate) || 0;
     if (rec.exchange_rate <= 0) { setSaving(false); return setError(`Enter the exchange rate (1 ${rec.currency} = ? INR)`); }
     rec.invoice_prefix = prefixFor(h);
