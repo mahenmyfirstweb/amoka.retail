@@ -209,7 +209,7 @@ async function buildCommercial(inv: Row, safe = false) {
   const r = boxRanges(lines, Number(inv.first_box ?? 1));
   const [exLogo, coLogo] = safe ? [null, null] : await Promise.all([loadImage(inv.exporter_logo), loadImage(inv.consignee_logo)]);
 
-  let y = title(pen, 'COMMERCIAL INVOICE & PACKING LIST', M);
+  let y = title(pen, 'TAX INVOICE & PACKING LIST', M);
   const LW = 99, RW = W - LW;
   const half = (w: number) => [w / 2, w / 2];
   const pair = (a: Box, b: Box, w: number) => ({ boxes: [a, b], widths: half(w) });
@@ -242,7 +242,7 @@ async function buildCommercial(inv: Row, safe = false) {
     startY: y,
     head: [['S.No', 'Box No.', 'Description of goods', 'Brand', 'Box / Ctn / Bag', 'Net wt (kg)', 'Gross wt (kg)', `Unit price (${cur})`, `Amount (${cur})`]],
     body: [
-      ...printLines(lines, Number(inv.first_box ?? 1), rate).map((l, i) => [String(i + 1), l.box, l.varieties ? `${l.description}\n${l.varieties}` : l.description, l.brand, qtyFmt(num(l.boxes)), wt(num(l.net_kg)), wt(num(l.gross_kg)), `${amt(l.unit)} ${per(l)}`, amt(l.amount)]),
+      ...printLines(lines, Number(inv.first_box ?? 1), rate).map((l, i) => [String(i + 1), l.box, l.varieties ? `${l.description}\n${l.varieties}` : l.description, l.brand, qtyFmt(num(l.boxes)), wt(num(l.net_kg)), wt(num(l.gross_kg)), `${amt(l.unit)}\n${per(l)}`, amt(l.amount)]),
       [
         { content: 'TOTAL', colSpan: 4, styles: { ...bold, halign: 'right' as const } },
         { content: qtyFmt(t.boxes), styles: { ...bold, halign: 'right' as const } },
@@ -253,9 +253,9 @@ async function buildCommercial(inv: Row, safe = false) {
       ],
     ],
     columnStyles: {
-      0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 21, halign: 'center' }, 2: { cellWidth: 52 }, 3: { cellWidth: 19, halign: 'center' },
+      0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 21, halign: 'center' }, 2: { cellWidth: 49.5 }, 3: { cellWidth: 19, halign: 'center' },
       4: { cellWidth: 13, halign: 'right' }, 5: { cellWidth: 16.5, halign: 'right' }, 6: { cellWidth: 16.5, halign: 'right' },
-      7: { cellWidth: 19.5, halign: 'right' }, 8: { cellWidth: 23.5, halign: 'right' },
+      7: { cellWidth: 22, halign: 'right' }, 8: { cellWidth: 23.5, halign: 'right' },
     },
   });
   y = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;

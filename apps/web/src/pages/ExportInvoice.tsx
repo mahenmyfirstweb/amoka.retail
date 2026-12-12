@@ -823,7 +823,7 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
         }
       `}</style>
 
-      <div className="ci-title">COMMERCIAL INVOICE &amp; PACKING LIST</div>
+      <div className="ci-title">TAX INVOICE &amp; PACKING LIST</div>
 
       {/* Exporter / consignee / shipment (left)  —  invoice details (right) */}
       <div className="ci-grid">
@@ -865,8 +865,8 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
       {/* Goods */}
       <table className="ci-goods">
         <colgroup>
-          <col style={{ width: '4.5%' }} /><col style={{ width: '11%' }} /><col style={{ width: '28.5%' }} /><col style={{ width: '10%' }} />
-          <col style={{ width: '6.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '9.5%' }} /><col style={{ width: '13%' }} />
+          <col style={{ width: '4.5%' }} /><col style={{ width: '11%' }} /><col style={{ width: '26%' }} /><col style={{ width: '10%' }} />
+          <col style={{ width: '6.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '12%' }} /><col style={{ width: '13%' }} />
         </colgroup>
         <thead>
           <tr>
@@ -885,8 +885,8 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
               <td className="n">{wt(num(l.net_kg))}</td>
               <td className="n">{wt(num(l.gross_kg))}</td>
               <td className="n">
-                {amt(l.unit)}
-                <span className="ci-sub"> {PER[l.basis]}</span>{l.basis === 'PCS' && <div className="ci-sub">× {qtyFmt(num(l.pcs))} pcs</div>}
+                <div>{amt(l.unit)}</div>
+                <div className="ci-sub">{PER[l.basis]}{l.basis === 'PCS' && ` × ${qtyFmt(num(l.pcs))} pcs`}</div>
               </td>
               <td className="n">{amt(l.amount)}</td>
             </tr>
@@ -966,7 +966,7 @@ async function downloadExcel(inv: Row) {
   const lines2 = (s: unknown) => String(s ?? '');
   const money2 = '#,##0.00';
 
-  put('A', 'I', 'COMMERCIAL INVOICE & PACKING LIST', { bold: true, size: 13, align: 'center' }); row++;
+  put('A', 'I', 'TAX INVOICE & PACKING LIST', { bold: true, size: 13, align: 'center' }); row++;
   const exp = ['EXPORTER', lines2(inv.exporter_name), lines2(inv.exporter_address)].filter(Boolean).join('\n');
   const startExp = row;
   put('E', 'G', `INVOICE NO & DATE\n${lines2(inv.invoice_no)}`); put('H', 'I', `DATE\n${dmy(inv.invoice_date)}`); ws.getRow(row).height = 30; row++;
