@@ -814,6 +814,8 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
         .ci-goods tr.blank td { height: 6mm; border-top: none; border-bottom: none; }
         .ci-goods tr.ci-total td { font-weight: 600; background: #f0f0f0; border-top: 1.5px solid #000; }
         .ci-goods tr { page-break-inside: avoid; }
+        .ci-goods.ci-hsn td { font-size: 7.8pt; padding: 2px 3px; }
+        .ci-goods.ci-hsn th { padding: 2px 2px; }
         .ci-sub { font-size: 7pt; color: #444; }
         .ci-sum { display: grid; grid-template-columns: 1fr 62mm; border: 1px solid #000; border-top: none; page-break-inside: avoid; }
         .ci-sum > div + div { border-left: 1px solid #000; }
@@ -868,10 +870,9 @@ export function ExportInvoiceSheet({ inv }: { inv: Row }) {
       </div>
 
       {/* Goods */}
-      <table className="ci-goods">
+      <table className={`ci-goods${hsn ? ' ci-hsn' : ''}`}>
         <colgroup>
-          <col style={{ width: '4.5%' }} /><col style={{ width: '11%' }} /><col style={{ width: hsn ? '19%' : '26%' }} /><col style={{ width: '10%' }} />{hsn && <col style={{ width: '7%' }} />}
-          <col style={{ width: '6.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '8.5%' }} /><col style={{ width: '12%' }} /><col style={{ width: '13%' }} />
+          {(hsn ? [4, 9.5, 24, 8.5, 7.5, 6, 8, 8, 11, 13.5] : [4.5, 11, 26, 10, 6.5, 8.5, 8.5, 12, 13]).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}
         </colgroup>
         <thead>
           <tr>

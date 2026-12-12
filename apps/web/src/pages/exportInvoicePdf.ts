@@ -254,11 +254,12 @@ async function buildCommercial(inv: Row, safe = false) {
         { content: amt(t.amount), styles: { ...bold, halign: 'right' as const } },
       ],
     ],
-    columnStyles: Object.fromEntries(withH<Record<string, unknown>>([
-      { cellWidth: 9, halign: 'center' }, { cellWidth: 21, halign: 'center' }, { cellWidth: hsn ? 35.5 : 49.5 }, { cellWidth: 19, halign: 'center' },
-      { cellWidth: 13, halign: 'right' }, { cellWidth: 16.5, halign: 'right' }, { cellWidth: 16.5, halign: 'right' },
-      { cellWidth: 22, halign: 'right' }, { cellWidth: 23.5, halign: 'right' },
-    ], { cellWidth: 14, halign: 'center' }).map((s, i) => [i, s])),
+    // With HSN: every column gives a little room so the description stays wide (total 190 mm either way).
+    ...(hsn ? { styles: { ...tableBase(font).styles, fontSize: 7.2, cellPadding: { top: 0.9, bottom: 0.9, left: 1.2, right: 1.2 } } } : {}),
+    columnStyles: Object.fromEntries((hsn
+      ? [[8, 'center'], [18, 'center'], [47.5, 'left'], [16, 'center'], [14, 'center'], [12, 'right'], [15, 'right'], [15, 'right'], [21, 'right'], [23.5, 'right']]
+      : [[9, 'center'], [21, 'center'], [49.5, 'left'], [19, 'center'], [13, 'right'], [16.5, 'right'], [16.5, 'right'], [22, 'right'], [23.5, 'right']]
+    ).map(([w, h], i) => [i, { cellWidth: w as number, halign: h as 'left' | 'center' | 'right' }])),
   });
   y = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 
