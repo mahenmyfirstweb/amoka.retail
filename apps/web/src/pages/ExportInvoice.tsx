@@ -567,7 +567,7 @@ export function ExportInvoiceEdit() {
               <thead>
                 <tr>
                   <th className="w-8">#</th><th className="w-32">Box no</th>
-                  {GRID.map((c) => <Fragment key={c.key}><th className={c.numeric ? 'num' : ''}>{c.key === 'price' ? 'Unit price (INR)' : c.label}</th>{c.key === 'description' && <th title="Lines with the same name print as one row on the invoice and packing list">Merge as (print)</th>}</Fragment>)}
+                  {GRID.map((c) => <Fragment key={c.key}><th className={c.numeric ? 'num' : ''}>{c.key === 'price' ? 'Unit price (INR)' : c.label}</th>{c.key === 'description' && <th title="Lines with the same name print as one row on the invoice and packing list">Print together as<div className="text-[10px] font-normal normal-case text-ink-400">same name = one row · empty = own row</div></th>}</Fragment>)}
                   <th>Price is</th>
                   {foreign && <th className="num">Price in {h.currency}</th>}
                   <th className="num">Total ({h.currency})</th><th className="w-8" />
@@ -587,7 +587,7 @@ export function ExportInvoiceEdit() {
                       </td>
                       {c.key === 'description' && (
                         <td className="px-1 py-1">
-                          <input className="input w-36 py-1.5 uppercase" list="ci-groups" placeholder="— own row —" value={l.group ?? ''}
+                          <input className="input w-36 py-1.5 uppercase" list="ci-groups" placeholder="e.g. DAL ITEMS" value={l.group ?? ''}
                             title="Pick or type a name: lines with the same name print as one row (varieties listed under it)"
                             onChange={(e) => setCell(i, 'group', e.target.value.toUpperCase())} />
                         </td>
