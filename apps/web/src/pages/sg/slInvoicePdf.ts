@@ -17,6 +17,11 @@ const sgdFmt = (v: unknown) => `SGD ${Number(v ?? 0).toLocaleString('en-SG', { m
 export const dmy = (d: unknown) => { const s = String(d ?? '').slice(0, 10); const [y, m, dd] = s.split('-'); return y && m && dd ? `${dd}/${m}/${y}` : ''; };
 /** Payment terms as printed: 0 days = COD. */
 export const termsText = (d: unknown) => (Number(d ?? 0) > 0 ? `${Number(d)} days` : 'COD');
+/** Discount is stored as a minus line with this description (it lowers the GST base of its tax code). */
+export const DISC_LABEL = 'Less: Discount';
+export const isDiscLine = (l: Row) => String(l.description ?? '').startsWith(DISC_LABEL) && Number(l.amount) < 0;
+/** Item lines and the discount (positive number) of an invoice. */
+export const splitDiscount = (lines: Row[]) => ({ items: lines.filter((l) => !isDiscLine(l)), discount: Math.round(lines.filter(isDiscLine).reduce((s, l) => s - Number(l.amount), 0) * 100) / 100 });
 export const TAX_NAMES: Record<string, string> = { ST: 'Standard-rated, GST charged', ZR: 'Zero-rated (0%)', ES: 'Exempt', NT: 'Not taxable / no GST' };
 
 interface Img { data: string; w: number; h: number }
@@ -97,7 +102,7 @@ async function build(inv: Row, co: Row) {
   }
 
   // ---- lines
-  const lines = (inv.lines ?? []) as Row[];
+  const { items: lines, discount } = splitDiscount((inv.lines ?? []) as Row[]);
   const body: string[][] = [];
   lines.forEach((l, i) => {
     const [first, ...more] = String(l.description ?? '').split('\n');
@@ -108,7 +113,8 @@ async function build(inv: Row, co: Row) {
   while (body.length < 10) body.push(['', '', '', '']);
   const paid = Number(inv.paid ?? 0), total = Number(inv.total ?? 0);
   const foot: [string, string, boolean][] = [
-    ['SubTotal', sgdFmt(inv.subtotal), false],
+    ['SubTotal', sgdFmt(Number(inv.subtotal ?? 0) + discount), false],
+    ...(discount ? [['Less: Discount', `- ${sgdFmt(discount)}`, false] as [string, string, boolean]] : []),
     [`GST ${Number(inv.gst_rate ?? 9)}% Only ST Items`, sgdFmt(inv.gst), true],
     ['Total Amount', sgdFmt(total), true],
     ['Advance Payment', sgdFmt(paid), false],

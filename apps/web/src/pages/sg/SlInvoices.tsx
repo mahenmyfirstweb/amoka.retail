@@ -15,7 +15,7 @@ import { useActiveCompany } from '../../lib/company';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, SearchInput, useToast } from '../../components/ui';
 import { ExportButtons } from '../../components/ExportButtons';
 import { num, sgToday, sgd, useSgSettings } from './sgLib';
-import { dmy, downloadSlInvoice, printSlInvoice, TAX_NAMES, termsText } from './slInvoicePdf';
+import { DISC_LABEL, dmy, downloadSlInvoice, isDiscLine, printSlInvoice, splitDiscount, TAX_NAMES, termsText } from './slInvoicePdf';
 
 const amt = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
 const balance = (i: Row) => Math.round((num(i.total) - num(i.paid)) * 100) / 100;
@@ -157,6 +157,14 @@ export function SlInvoiceEdit() {
   const [busy, setBusy] = useState(false);
   const [newCust, setNewCust] = useState(false);
   const [noTouched, setNoTouched] = useState(false);
+  const [disc, setDisc] = useState('');                 // discount amount (SGD, before GST)
+  const [discTax, setDiscTax] = useState('ST');         // tax code of the lines the discount is on
+  const [adv, setAdv] = useState<Row>({ amount: '', account_id: null, reference: '' }); // advance received (new invoice)
+  const moneyAccs = useQuery({
+    queryKey: ['sl-money-accs', companyId],
+    enabled: !!companyId && !editId,
+    queryFn: async () => ((await supabase.from('sg_accounts').select('id, name, sub_type').eq('company_id', companyId!).in('sub_type', ['BANK', 'CASH']).eq('is_active', true).order('code')).data ?? []) as Row[],
+  });
   const sgSettings = useSgSettings(companyId);
   const defTerms = String(sgSettings.data?.default_terms_days ?? 0);
   // Always load fresh for editing (own key, no cache), then fill the form once
@@ -171,7 +179,9 @@ export function SlInvoiceEdit() {
     const r = existing.data;
     if (!r) return;
     setF({ ...r, terms_days: String(r.terms_days ?? '') });
-    setLines((r.lines as Row[]).map((l) => ({ description: l.description, tax_code: l.tax_code, amount: String(l.amount), account_id: l.account_id })));
+    const d = (r.lines as Row[]).find(isDiscLine);
+    setDisc(d ? String(splitDiscount(r.lines as Row[]).discount) : ''); setDiscTax(d ? String(d.tax_code) : 'ST');
+    setLines((r.lines as Row[]).filter((l) => !isDiscLine(l)).map((l) => ({ description: l.description, tax_code: l.tax_code, amount: String(l.amount), account_id: l.account_id })));
   }, [existing.data]);
   const nextNo = useQuery({
     queryKey: ['sl-next-no', companyId, f?.inv_date],
@@ -183,9 +193,12 @@ export function SlInvoiceEdit() {
   useEffect(() => { if (!editId && !noTouched && nextNo.data) setF((p) => (p ? { ...p, invoice_no: nextNo.data } : p)); }, [editId, noTouched, nextNo.data]);
   useEffect(() => { if (!editId && sgSettings.isSuccess) setF((p) => (p && p.terms_days === '' && !p.customer_id ? { ...p, terms_days: defTerms } : p)); }, [editId, sgSettings.isSuccess, defTerms]);
   const rate = company?.gst_registered === false ? 0 : num(company?.tax_rate) || 9;
-  const sub = lines.reduce((s, l) => s + amt(l.amount), 0);
-  const stBase = lines.filter((l) => l.tax_code === 'ST').reduce((s, l) => s + amt(l.amount), 0);
+  const gross = lines.reduce((s, l) => s + amt(l.amount), 0);
+  const dAmt = Math.round(amt(disc) * 100) / 100;
+  const sub = gross - dAmt;
+  const stBase = lines.filter((l) => l.tax_code === 'ST').reduce((s, l) => s + amt(l.amount), 0) - (discTax === 'ST' ? dAmt : 0);
   const gst = Math.round(stBase * rate) / 100;
+  const advAmt = editId ? 0 : Math.round(amt(adv.amount) * 100) / 100;
   const set = (k: string, v: unknown) => setF((p) => ({ ...p, [k]: v }));
   const setLine = (i: number, k: keyof Line, v: unknown) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
   const cust = (customers.data ?? []).find((c) => c.id === f?.customer_id);
@@ -198,13 +211,24 @@ export function SlInvoiceEdit() {
     if (!f.customer_id) return setErr('Choose the customer');
     if (!ls.length) return setErr('Add at least one line');
     if (ls.some((l) => !l.description.trim())) return setErr('Every line needs a description');
+    const discBase = ls.filter((l) => l.tax_code === discTax).reduce((s, l) => s + amt(l.amount), 0);
+    if (dAmt < 0) return setErr('Discount cannot be negative');
+    if (dAmt > 0 && dAmt > discBase + 0.004) return setErr(`Discount is more than the ${discTax} lines (${sgd(discBase)})`);
+    if (advAmt > 0 && !adv.account_id) return setErr('Choose where the advance was received (bank / cash)');
+    if (advAmt > Math.round((sub + gst) * 100) / 100 + 0.004) return setErr('Advance is more than the invoice total');
+    const discLine = dAmt > 0 ? [{ description: DISC_LABEL, tax_code: discTax, amount: -dAmt, account_id: ls.find((l) => l.tax_code === discTax)?.account_id ?? null }] : [];
     setBusy(true);
     try {
       const r = await rpc<Row>('sg_save_invoice', { p: {
         id: editId, company_id: companyId, invoice_no: f.invoice_no, inv_date: f.inv_date, customer_id: f.customer_id,
         terms_days: f.terms_days === '' ? null : Number(f.terms_days), subject: f.subject, cargo: f.cargo, container_no: f.container_no, notes: f.notes,
-        lines: ls.map((l) => ({ description: l.description, tax_code: l.tax_code, amount: amt(l.amount), account_id: l.account_id })),
+        lines: [...ls.map((l) => ({ description: l.description, tax_code: l.tax_code, amount: amt(l.amount), account_id: l.account_id })), ...discLine],
       } });
+      if (advAmt > 0) {
+        try {
+          await rpc('sg_add_invoice_payment', { p: { invoice_id: r.id, pay_date: f.inv_date, amount: advAmt, account_id: adv.account_id, reference: adv.reference || 'Advance' } });
+        } catch (e) { toast('err', `Invoice saved, but the advance was not recorded: ${errorMessage(e)} — use Record payment`); }
+      }
       toast('ok', `Invoice ${r.invoice_no} saved`);
       qc.invalidateQueries({ queryKey: ['sl-invoices'] }); qc.invalidateQueries({ queryKey: ['sl-invoice'] }); qc.invalidateQueries({ queryKey: ['sl-next-no'] }); qc.invalidateQueries({ queryKey: ['sg-sync'] });
       nav(`/sl/invoices/${r.id}`, { replace: true });
@@ -264,9 +288,29 @@ export function SlInvoiceEdit() {
         <div className="flex flex-wrap items-start justify-between gap-4 border-t border-ink-100 p-4">
           <button className="btn-secondary" onClick={() => setLines((ls) => [...ls, blank()])}><Plus size={14} /> Add line</button>
           <div className="min-w-[260px] space-y-1 text-sm">
-            <div className="flex justify-between"><span>SubTotal</span><span>{sgd(sub)}</span></div>
+            <div className="flex justify-between"><span>SubTotal</span><span>{sgd(gross)}</span></div>
+            <div className="flex items-center justify-between gap-2"><span>Less: Discount</span>
+              <span className="flex items-center gap-1">
+                <select className="input w-20 px-1.5 py-1 text-xs" title="Which lines the discount is on (ST lowers the GST)" value={discTax} onChange={(e) => setDiscTax(e.target.value)}>
+                  {Object.keys(TAX_NAMES).map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+                <input className="input w-28 py-1 text-right" inputMode="decimal" placeholder="0.00" value={disc} onChange={(e) => setDisc(e.target.value)} />
+              </span></div>
+            {dAmt > 0 && <div className="flex justify-between text-ink-500"><span>After discount</span><span>{sgd(sub)}</span></div>}
             <div className="flex justify-between font-medium"><span>GST {rate}% (only ST items)</span><span>{sgd(gst)}</span></div>
             <div className="flex justify-between border-t border-ink-100 pt-1 text-base font-semibold"><span>Total Amount</span><span>{sgd(sub + gst)}</span></div>
+            {!editId && <>
+              <div className="flex items-center justify-between gap-2 pt-1"><span>Advance received</span>
+                <input className="input w-28 py-1 text-right" inputMode="decimal" placeholder="0.00" value={adv.amount} onChange={(e) => setAdv({ ...adv, amount: e.target.value })} /></div>
+              {advAmt > 0 && <div className="flex gap-1">
+                <select className="input flex-1 py-1 text-xs" value={adv.account_id ?? ''} onChange={(e) => setAdv({ ...adv, account_id: Number(e.target.value) || null })}>
+                  <option value="">Received in…</option>{(moneyAccs.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+                <input className="input w-28 py-1 text-xs" placeholder="Ref (PayNow…)" value={adv.reference ?? ''} onChange={(e) => setAdv({ ...adv, reference: e.target.value })} />
+              </div>}
+              <div className="flex justify-between font-semibold"><span>Balance due</span><span>{sgd(sub + gst - advAmt)}</span></div>
+            </>}
+            {editId && <p className="pt-1 text-xs text-ink-400">Advance / payments: use <b>Record payment</b> on the invoice.</p>}
           </div>
         </div>
       </div>
@@ -346,11 +390,12 @@ export function SlInvoiceView() {
         <table className="table">
           <thead><tr><th className="w-12">Item</th><th>Description</th><th>Tax</th><th className="num">Amount</th></tr></thead>
           <tbody>
-            {(inv.lines as Row[]).map((l, i) => <tr key={l.id}><td>{i + 1}</td><td className="whitespace-pre-line">{l.description}</td><td>{l.tax_code}</td><td className="num">{sgd(l.amount)}</td></tr>)}
-            <tr><td colSpan={3} className="text-right">SubTotal</td><td className="num">{sgd(inv.subtotal)}</td></tr>
+            {splitDiscount(inv.lines as Row[]).items.map((l, i) => <tr key={l.id}><td>{i + 1}</td><td className="whitespace-pre-line">{l.description}</td><td>{l.tax_code}</td><td className="num">{sgd(l.amount)}</td></tr>)}
+            <tr><td colSpan={3} className="text-right">SubTotal</td><td className="num">{sgd(num(inv.subtotal) + splitDiscount(inv.lines as Row[]).discount)}</td></tr>
+            {splitDiscount(inv.lines as Row[]).discount > 0 && <tr><td colSpan={3} className="text-right">Less: Discount ({(inv.lines as Row[]).find(isDiscLine)?.tax_code})</td><td className="num">- {sgd(splitDiscount(inv.lines as Row[]).discount)}</td></tr>}
             <tr className="font-medium"><td colSpan={3} className="text-right">GST {num(inv.gst_rate)}% Only ST Items</td><td className="num">{sgd(inv.gst)}</td></tr>
             <tr className="font-semibold"><td colSpan={3} className="text-right">Total Amount</td><td className="num">{sgd(inv.total)}</td></tr>
-            <tr><td colSpan={3} className="text-right">Payment received</td><td className="num">{sgd(inv.paid)}</td></tr>
+            <tr><td colSpan={3} className="text-right">Advance / payment received</td><td className="num">{sgd(inv.paid)}</td></tr>
             <tr className="font-semibold"><td colSpan={3} className="text-right">Balance Outstanding</td><td className="num">{sgd(bal)}</td></tr>
           </tbody>
         </table>
