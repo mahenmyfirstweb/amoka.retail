@@ -165,6 +165,27 @@ export function SlInvoiceEdit() {
     enabled: !!companyId && !editId,
     queryFn: async () => ((await supabase.from('sg_accounts').select('id, name, sub_type').eq('company_id', companyId!).in('sub_type', ['BANK', 'CASH']).eq('is_active', true).order('code')).data ?? []) as Row[],
   });
+  // Charge names used on earlier invoices (latest first): suggested while typing, fill the tax code and income account.
+  const pastQ = useQuery({
+    queryKey: ['sl-past-lines', companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const { data } = await supabase.from('sg_invoice_lines').select('description, tax_code, account_id, inv:sg_invoices!inner(company_id, status)')
+        .eq('inv.company_id', companyId!).neq('inv.status', 'VOID').order('id', { ascending: false }).limit(1000);
+      const seen = new Map<string, Row>();
+      for (const l of (data ?? []) as Row[]) {
+        const d = String(l.description ?? '').trim();
+        if (!d || d.startsWith(DISC_LABEL)) continue;
+        if (!seen.has(d.toUpperCase())) seen.set(d.toUpperCase(), { description: d, tax_code: l.tax_code, account_id: l.account_id });
+      }
+      return [...seen.values()];
+    },
+  });
+  const [sugAt, setSugAt] = useState<number | null>(null);
+  const suggestions = (text: string) => {
+    const t = text.trim().toUpperCase();
+    return (pastQ.data ?? []).filter((p) => (!t || p.description.toUpperCase().includes(t)) && p.description.toUpperCase() !== t).slice(0, 8);
+  };
   const sgSettings = useSgSettings(companyId);
   const defTerms = String(sgSettings.data?.default_terms_days ?? 0);
   // Always load fresh for editing (own key, no cache), then fill the form once
@@ -230,7 +251,7 @@ export function SlInvoiceEdit() {
         } catch (e) { toast('err', `Invoice saved, but the advance was not recorded: ${errorMessage(e)} — use Record payment`); }
       }
       toast('ok', `Invoice ${r.invoice_no} saved`);
-      qc.invalidateQueries({ queryKey: ['sl-invoices'] }); qc.invalidateQueries({ queryKey: ['sl-invoice'] }); qc.invalidateQueries({ queryKey: ['sl-next-no'] }); qc.invalidateQueries({ queryKey: ['sg-sync'] });
+      qc.invalidateQueries({ queryKey: ['sl-invoices'] }); qc.invalidateQueries({ queryKey: ['sl-invoice'] }); qc.invalidateQueries({ queryKey: ['sl-next-no'] }); qc.invalidateQueries({ queryKey: ['sl-past-lines'] }); qc.invalidateQueries({ queryKey: ['sg-sync'] });
       nav(`/sl/invoices/${r.id}`, { replace: true });
     } catch (e) { setErr(errorMessage(e)); } finally { setBusy(false); }
   }
@@ -264,14 +285,29 @@ export function SlInvoiceEdit() {
         <Field label="Cargo"><input className="input" placeholder="e.g. Garments" value={f.cargo ?? ''} onChange={(e) => set('cargo', e.target.value)} /></Field>
       </div>
 
-      <div className="card mb-4 overflow-x-auto p-0">
+      <div className="card mb-4 overflow-x-auto md:overflow-visible p-0">
         <table className="table">
           <thead><tr><th className="w-10">Item</th><th>Description</th><th className="w-48">Tax</th>{showAcc && <th className="w-48">Income account</th>}<th className="num w-36">Amount (SGD)</th><th className="w-8" /></tr></thead>
           <tbody>
             {lines.map((l, i) => (
               <tr key={i} className="align-top">
                 <td className="pt-4 text-center">{i + 1}</td>
-                <td><textarea className="input min-h-[2.6rem]" rows={l.description.includes('\n') ? 2 : 1} placeholder="e.g. Garments 6 Bags - lot 18 (Enter = second line)" value={l.description} onChange={(e) => setLine(i, 'description', e.target.value)} /></td>
+                <td className="relative">
+                  <textarea className="input min-h-[2.6rem]" rows={l.description.includes('\n') ? 2 : 1} placeholder="Type or pick a charge used before (Enter = second line)" value={l.description}
+                    onFocus={() => setSugAt(i)} onBlur={() => setTimeout(() => setSugAt((s) => (s === i ? null : s)), 150)}
+                    onChange={(e) => { setLine(i, 'description', e.target.value); setSugAt(i); }} />
+                  {sugAt === i && suggestions(l.description).length > 0 && (
+                    <div className="absolute left-2 right-2 top-full z-20 -mt-1 max-h-64 overflow-auto rounded-lg border border-ink-200 bg-white py-1 shadow-lg">
+                      <div className="px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-ink-400">Used on earlier invoices</div>
+                      {suggestions(l.description).map((p) => (
+                        <button key={p.description} type="button" className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-sm hover:bg-ink-50"
+                          onMouseDown={(e) => { e.preventDefault(); setLines((ls) => ls.map((x, j) => (j === i ? { ...x, description: p.description, tax_code: p.tax_code || x.tax_code, account_id: p.account_id ?? x.account_id } : x))); setSugAt(null); }}>
+                          <span className="whitespace-pre-line">{p.description}</span><span className="shrink-0 text-xs text-ink-400">{p.tax_code}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </td>
                 <td><select className="input" value={l.tax_code} onChange={(e) => setLine(i, 'tax_code', e.target.value)}>
                   {Object.entries(TAX_NAMES).map(([k, v]) => <option key={k} value={k}>{k} — {k === 'ST' ? `${rate}% GST` : v}</option>)}
                 </select></td>
