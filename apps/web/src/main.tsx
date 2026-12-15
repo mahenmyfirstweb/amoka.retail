@@ -39,6 +39,7 @@ import { IndiaSaleNew, IndiaSalesList } from './pages/gst/IndiaSales';
 import { SgAging, SgBalanceSheet, SgFinanceDashboard, SgJournals, SgLedger, SgProfitLoss, SgTrialBalance } from './pages/sg/SgReports';
 import { SgBankRec, SgBills, SgChart, SgCorporateTax, SgGstF5, SgSettingsPage } from './pages/sg/SgOps';
 import { SlCustomers, SlInternalInvoices, SlInvoiceEdit, SlInvoiceList, SlInvoiceView } from './pages/sg/SlInvoices';
+import { SlReceiptList } from './pages/sg/SlReceipts';
 import { BankBookPage, ExpensesPage, LedgersPage, PaymentsPage, ProfitLossPage } from './pages/gst/Money';
 import DocList from './pages/docs/DocList';
 import DocEditor from './pages/docs/DocEditor';
@@ -184,6 +185,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="sg/accounts" element={<SgChart />} />
                   <Route path="sg/settings" element={<SgSettingsPage />} />
                   <Route path="sl/invoices" element={<SlInvoiceList />} />
+                  <Route path="sl/receipts" element={<SlReceiptList />} />
                   <Route path="sl/invoices/new" element={<SlInvoiceEdit />} />
                   <Route path="sl/invoices/:id" element={<SlInvoiceView />} />
                   <Route path="sl/invoices/:id/edit" element={<SlInvoiceEdit />} />

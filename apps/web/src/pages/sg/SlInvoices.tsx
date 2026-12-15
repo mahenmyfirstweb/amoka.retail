@@ -15,7 +15,7 @@ import { useActiveCompany } from '../../lib/company';
 import { Badge, Empty, ErrorBox, Field, Loading, Modal, PageHeader, SearchInput, useToast } from '../../components/ui';
 import { ExportButtons } from '../../components/ExportButtons';
 import { num, sgToday, sgd, useSgSettings } from './sgLib';
-import { DISC_LABEL, dmy, downloadSlInvoice, isDiscLine, printSlInvoice, splitDiscount, TAX_NAMES, termsText } from './slInvoicePdf';
+import { DISC_LABEL, dmy, downloadSlInvoice, isDiscLine, printSlInvoice, printSlReceipt, receiptNo, splitDiscount, TAX_NAMES, termsText } from './slInvoicePdf';
 
 const amt = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
 const balance = (i: Row) => Math.round((num(i.total) - num(i.paid)) * 100) / 100;
@@ -442,10 +442,10 @@ export function SlInvoiceView() {
         <h3 className="mb-2 font-semibold">Payments received</h3>
         {!(inv.payments as Row[]).length ? <p className="text-sm text-ink-400">No payments yet.</p> : (
           <table className="table">
-            <thead><tr><th>Date</th><th>Received in</th><th>Reference</th><th className="num">Amount</th><th /></tr></thead>
+            <thead><tr><th>Date</th><th>Receipt no</th><th>Received in</th><th>Reference</th><th className="num">Amount</th><th /></tr></thead>
             <tbody>{(inv.payments as Row[]).map((p) => (
-              <tr key={p.id}><td>{dmy(p.pay_date)}</td><td>{p.acc?.name}</td><td>{p.reference}</td><td className="num">{sgd(p.amount)}</td>
-                <td>{canDo('delete', 'sg_invoices_delete') && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Remove payment" onClick={() => {
+              <tr key={p.id}><td>{dmy(p.pay_date)}</td><td>{receiptNo(p)}</td><td>{p.acc?.name}</td><td>{p.reference}</td><td className="num">{sgd(p.amount)}</td>
+                <td className="whitespace-nowrap"><button className="btn-ghost p-1.5" title="Print receipt" onClick={() => run('rcpt', () => printSlReceipt(p, inv, co))}><Printer size={14} /></button>{canDo('delete', 'sg_invoices_delete') && <button className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" title="Remove payment" onClick={() => {
                   if (!confirm(`Remove payment of ${sgd(p.amount)} on ${dmy(p.pay_date)}?`)) return;
                   run('delpay', async () => { await rpc('sg_delete_invoice_payment', { p_id: p.id }); refresh(); });
                 }}><Trash2 size={14} /></button>}</td></tr>

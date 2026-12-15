@@ -219,6 +219,7 @@ export const MENU: Group[] = [
     items: [
       { to: '/sl/internal-invoices', label: 'Internal Invoice', need: 'sales_invoice' },
       { to: '/sl/invoices', label: 'Customer Invoice', need: 'sg_invoices' },
+      { to: '/sl/receipts', label: 'Customer Receipts', need: 'sg_invoices' },
     ],
   },
   {

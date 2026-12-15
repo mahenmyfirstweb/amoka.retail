@@ -191,3 +191,69 @@ export async function printSlInvoice(inv: Row, co: Row) {
 
 /** For tests. */
 export async function slInvoicePdfBytes(inv: Row, co: Row) { return (await build(inv, co)).output('arraybuffer'); }
+
+// ---------------------------------------------------------------------------------------------
+// Payment receipt (one payment on a customer invoice)
+// ---------------------------------------------------------------------------------------------
+/** Receipt number shown for a payment (no separate numbering in the database). */
+export const receiptNo = (p: Row) => `RC${String(p.id ?? '').padStart(5, '0')}`;
+
+/** pay: sg_invoice_payments row (+ acc.name); inv: its sg_invoices row; co: company. */
+async function buildReceipt(pay: Row, inv: Row, co: Row) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  const pdf: JsPDF = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'landscape' });
+  const W = 210, MM = 10, RR = W - MM;
+  const [logo, sign] = await Promise.all([loadImage(co.logo_url), loadImage(co.signature_url)]);
+  const text = (t: string, x: number, y: number, size = 9, bold = false, color: [number, number, number] | number = 0, align: 'left' | 'right' | 'center' = 'left') => {
+    pdf.setFont('helvetica', bold ? 'bold' : 'normal'); pdf.setFontSize(size);
+    if (Array.isArray(color)) pdf.setTextColor(...color); else pdf.setTextColor(color);
+    pdf.text(t, x, y, { align });
+  };
+  let x = MM;
+  if (logo) { const h = 12, w = Math.min(18, (logo.w / logo.h) * h); pdf.addImage(logo.data, fmt(logo), MM, 7, w, h); x = MM + w + 3; }
+  text(String(co.name ?? '').replace(/PTE LTD$/i, 'PTE. LTD.'), x, 15, 14, true, TEAL);
+  const sub = [co.reg_no ? `Co Reg No. ${co.reg_no}` : '', co.gst_reg_no && co.gst_reg_no !== co.reg_no ? `GST Reg No. ${co.gst_reg_no}` : '', co.phone ? `Phone: ${co.phone}` : ''].filter(Boolean).join('   ·   ');
+  text(sub, x, 20, 7.5, false, 90);
+  text('OFFICIAL RECEIPT', RR, 15, 15, true, TITLE, 'right');
+  pdf.setDrawColor(...NAVY); pdf.setLineWidth(0.5); pdf.line(MM, 25, RR, 25);
+
+  const total = Number(inv.total ?? 0), paidAll = Number(inv.paid ?? 0);
+  const rows: [string, string][] = [
+    ['Receipt No', receiptNo(pay)], ['Date', dmy(pay.pay_date)],
+    ['Received from', `${inv.cust_name ?? ''}${inv.cust_code ? ` (Customer ID ${inv.cust_code})` : ''}`],
+    ['Amount', sgdFmt(pay.amount)],
+    ['Being payment for', `Invoice ${inv.invoice_no ?? ''} dated ${dmy(inv.inv_date)}${inv.subject ? ` · ${inv.subject}` : ''}`],
+    ['Paid by', `${pay.acc?.name ?? ''}${pay.reference ? ` · Ref: ${pay.reference}` : ''}`],
+  ];
+  autoTable(pdf, {
+    startY: 30, margin: { left: MM, right: MM }, theme: 'grid', body: rows,
+    styles: { font: 'helvetica', fontSize: 9.5, cellPadding: 2, lineColor: 180, lineWidth: 0.2, textColor: 0 },
+    columnStyles: { 0: { cellWidth: 42, fontStyle: 'bold', fillColor: [242, 242, 242] } },
+    didParseCell: (d) => { if (d.row.index === 3 && d.column.index === 1) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fontSize = 12; } },
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let y = ((pdf as any).lastAutoTable?.finalY ?? 80) + 6;
+  text(`Invoice total ${sgdFmt(total)}   ·   Received to date ${sgdFmt(paidAll)}   ·   Balance outstanding ${sgdFmt(total - paidAll)}`, MM, y, 8.5, false, 60);
+  y += 8;
+  if (sign) { const h = 14, w = Math.min(40, (sign.w / sign.h) * h); pdf.addImage(sign.data, fmt(sign), RR - 50, y, w, h); }
+  pdf.setDrawColor(0); pdf.setLineWidth(0.2); pdf.line(RR - 55, y + 16, RR, y + 16);
+  text(`For ${co.name ?? ''}`, RR - 27.5, y + 20, 8, false, 60, 'center');
+  text('Authorised Signature', RR - 27.5, y + 24, 7.5, false, 90, 'center');
+  text('This is a receipt for the payment above.', MM, y + 24, 7.5, false, 120);
+  return pdf;
+}
+export async function downloadSlReceipt(pay: Row, inv: Row, co: Row) {
+  const pdf = await buildReceipt(pay, inv, co);
+  pdf.save(`Receipt_${receiptNo(pay)}_${String(inv.invoice_no ?? '').replace(/[^\w-]+/g, '_')}.pdf`);
+}
+export async function printSlReceipt(pay: Row, inv: Row, co: Row) {
+  const pdf = await buildReceipt(pay, inv, co);
+  pdf.autoPrint();
+  const url = URL.createObjectURL(pdf.output('blob'));
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  frame.src = url;
+  frame.onload = () => { try { frame.contentWindow?.focus(); frame.contentWindow?.print(); } catch { window.open(url, '_blank'); } };
+  document.body.appendChild(frame);
+  setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 120_000);
+}
