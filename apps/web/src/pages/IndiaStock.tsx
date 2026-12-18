@@ -68,8 +68,8 @@ export function IndiaPurchaseList() {
       return (data as Row[]).map((r) => {
         const lines = (r.lines as Row[]).filter((l) => (l.item?.category ?? 'GOODS') === 'GOODS');
         const sum = (k: string) => lines.reduce((a, l) => a + Number(l[k] ?? 0), 0);
-        return { ...r, lines, value: sum('value'), gst_amount: sum('gst_amount'), total: sum('total') };
-      }).filter((r) => r.lines.length);
+        return { ...r, lines, value: sum('value'), gst_amount: sum('gst_amount'), total: sum('total') } as Row;
+      }).filter((r) => (r.lines as Row[]).length);
     },
   });
   const tot = data.reduce((a, r) => ({ v: a.v + Number(r.value), g: a.g + Number(r.gst_amount), t: a.t + Number(r.total) }), { v: 0, g: 0, t: 0 });
@@ -284,7 +284,7 @@ export function IndiaReleaseList() {
         .is('adjustment_id', null).gte('release_date', from).lte('release_date', to).order('release_date', { ascending: false }).order('id', { ascending: false });
       if (error) throw new Error(errorMessage(error));
       // Products only (stickers / covers: Sticker & Cover Stock menu)
-      return (data as Row[]).map((r) => { const lines = (r.lines as Row[]).filter((l) => (l.item?.category ?? 'GOODS') === 'GOODS'); return { ...r, lines, value: lines.reduce((a, l) => a + Number(l.value ?? 0), 0) }; }).filter((r) => r.lines.length);
+      return (data as Row[]).map((r) => { const lines = (r.lines as Row[]).filter((l) => (l.item?.category ?? 'GOODS') === 'GOODS'); return { ...r, lines, value: lines.reduce((a, l) => a + Number(l.value ?? 0), 0) } as Row; }).filter((r) => (r.lines as Row[]).length);
     },
   });
   async function remove(r: Row) {
