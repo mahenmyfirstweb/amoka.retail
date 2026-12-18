@@ -166,7 +166,7 @@ export const MENU: Group[] = [
     ],
   },
   {
-    label: 'Product Stock',
+    label: 'Purchase',
     region: 'IN',
     icon: <Warehouse size={17} />,
     items: [
