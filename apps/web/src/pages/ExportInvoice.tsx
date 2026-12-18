@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
+import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Ship, Trash2, Unlock, X } from 'lucide-react';
 import { supabase, rpc, errorMessage } from '../lib/supabase';
 import { type Row } from '../lib/data';
 import { dateFmt, isoDate, qtyFmt, round2 } from '../lib/format';
@@ -406,8 +406,8 @@ export function ExportInvoiceEdit() {
     if (!filled.length) return setError('Add at least one line of goods');
     const bad = filled.findIndex((l) => num(l.boxes) <= 0);
     if (bad >= 0) return setError(`Line ${bad + 1} (${filled[bad].description}): enter the number of boxes`);
-    const noStk = filled.findIndex((l) => num(l.stk_pcs) > 0 && !stickerOf(l));
-    if (noStk >= 0) return setError(`Line ${noStk + 1} (${filled[noStk].description}): choose the sticker for the ${num(filled[noStk].stk_pcs)} sticker pcs`);
+    const noStk = filled.findIndex((l) => num(l.stk_pcs) > 0 && !stickerOf(l) && !pidOf(l));
+    if (noStk >= 0) return setError(`Line ${noStk + 1} (${filled[noStk].description}): pick the product from the list (or choose its sticker) for the ${num(filled[noStk].stk_pcs)} pcs`);
     setSaving(true);
     const rec: Row = {};
     for (const k of HEADER_KEYS) rec[k] = typeof h[k] === 'string' ? (h[k] as string).trim() || null : h[k] ?? null;
@@ -459,7 +459,9 @@ export function ExportInvoiceEdit() {
     // Sticker pcs -> the invoice's Sticker Outward (created / updated / removed to match)
     try {
       const r = await rpc<Row>('india_sync_invoice_stickers', { p_invoice: res.data.id });
-      if (r?.doc_no) toast('ok', `Sticker outward ${r.doc_no}: ${qtyFmt(Number(r.pcs))} stickers`);
+      if (r?.doc_no) toast('ok', `Outward ${r.doc_no}: ${qtyFmt(Number(r.pcs))} product pcs · ${qtyFmt(Number(r.stickers ?? 0))} stickers`);
+      const short = (r?.short ?? []) as Row[];
+      if (short.length) toast('err', `Short in India stock (saved anyway, outward only what is in stock): ${short.map((x) => `${x.name} ${qtyFmt(Number(x.asked))} asked, ${qtyFmt(Number(x.available))} in stock`).join(' · ')}`);
       for (const k of ['india-balance', 'india-items-cat', 'india-releases', 'india-ledger']) qc.invalidateQueries({ queryKey: [k] });
     } catch (e) {
       toast('err', `Invoice saved, but the sticker outward was not updated: ${errorMessage(e)}`);
@@ -629,6 +631,7 @@ export function ExportInvoiceEdit() {
                     ))}
                     <td className="px-1 py-1 align-top">
                       <input className="input num w-24 py-1.5" inputMode="numeric" placeholder="pcs" value={l.stk_pcs ?? ''} onChange={(e) => setCell(i, 'stk_pcs', e.target.value.replace(/[^0-9]/g, ''))} />
+                      {num(l.stk_pcs) > 0 && !pidOf(l) && <div className="mt-1 w-24 text-[10px] leading-tight text-amber-700" title="Pick the product name from the list so the pcs go out of India stock and to Singapore">Not a listed product</div>}
                       {num(l.stk_pcs) > 0 && (
                         <select className={`input mt-1 w-24 px-1 py-1 text-[11px] ${stickerOf(l) ? '' : 'border-rose-400 text-rose-700'}`} title="Sticker used for this line" value={stickerOf(l)} onChange={(e) => setCell(i, 'sticker_id', e.target.value)}>
                           <option value="">Choose sticker…</option>
@@ -689,6 +692,11 @@ export function ExportInvoiceView() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [withHsn, setWithHsn] = useState(() => localStorage.getItem('ci-print-hsn') === '1');
+  const [sending, setSending] = useState(false);
+  const intake = useQuery({
+    queryKey: ['export-invoice-intake', id],
+    queryFn: async () => ((await supabase.from('stock_intakes').select('id, intake_no, status').eq('export_invoice_id', Number(id)).order('id', { ascending: false }).limit(1).maybeSingle()).data ?? null) as Row | null,
+  });
   const { data: inv, isLoading, error } = useQuery({
     queryKey: ['export-invoice', id],
     queryFn: async () => {
@@ -737,6 +745,33 @@ export function ExportInvoiceView() {
       setPdfBusy(false);
     }
   }
+  /** Invoice -> Stock Intake for SG Star Lucents (SG products, pcs, cost per pc in SGD). Re-sending updates it until it is approved. */
+  async function sendToSg() {
+    const ls = toLines(inv!.lines).filter((l) => l.product_id && num(l.stk_pcs) > 0);
+    if (!ls.length) return toast('err', 'No line has a product from the list with Product pcs — edit the invoice and enter the Product pcs first');
+    const cur = String(inv!.currency ?? 'INR');
+    let sgd = cur === 'SGD' ? Number(inv!.exchange_rate) || 0 : 0;   // INR for 1 SGD
+    if (!sgd) {
+      const ans = prompt('Exchange rate for the Singapore cost — 1 SGD = how many INR?', localStorage.getItem('ci-sgd-inr') ?? '');
+      if (ans === null) return;
+      sgd = num(ans);
+      if (!(sgd > 0)) return toast('err', 'Enter the INR value of 1 SGD');
+      localStorage.setItem('ci-sgd-inr', String(sgd));
+    }
+    const pcs = ls.reduce((a, l) => a + num(l.stk_pcs), 0);
+    if (!confirm(`Send ${inv!.invoice_no} to SG Star Lucents as a stock intake?\n\n${ls.length} line(s), ${qtyFmt(pcs)} pcs · 1 SGD = ${sgd} INR\n\nSingapore approves the intake when the container arrives — then the stock goes in.`)) return;
+    setSending(true);
+    try {
+      const r = await rpc<Row>('send_invoice_to_sg', { p: { invoice_id: inv!.id, lines: ls.map((l) => ({ item_id: Number(l.product_id), qty: num(l.stk_pcs), amount_sgd: round2(lineAmount(l, 1) / sgd) })) } });
+      toast('ok', `Stock intake ${r.intake_no} sent to SG Star Lucents`);
+      intake.refetch();
+      qc.invalidateQueries({ queryKey: ['stock-intakes'] });
+    } catch (e) {
+      toast('err', errorMessage(e));
+    } finally {
+      setSending(false);
+    }
+  }
   async function excel() {
     try { await downloadExcel(inv!); } catch (e) { toast('err', (e as Error).message); }
   }
@@ -762,6 +797,15 @@ export function ExportInvoiceView() {
           <button className="btn-secondary" disabled={printing} onClick={printPdf}><Printer size={15} /> {printing ? 'Preparing…' : 'Print'}</button>
           <button className="btn-gold" disabled={pdfBusy} onClick={pdf}><Download size={15} /> {pdfBusy ? 'Preparing PDF…' : 'Download PDF'}</button>
         </div>
+      </div>
+      <div className="no-print mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm">
+        <Ship size={16} className="text-gold-700" />
+        {intake.data?.status === 'APPROVED'
+          ? <span>Received in SG Star Lucents — stock intake <b>{intake.data.intake_no}</b> approved.</span>
+          : intake.data && intake.data.status !== 'REJECTED'
+            ? <span>Sent to SG Star Lucents as stock intake <b>{intake.data.intake_no}</b> ({String(intake.data.status).toLowerCase()}). Changed the pcs? Send again to update it.</span>
+            : <span className="text-ink-500">Not sent to Singapore yet.</span>}
+        {intake.data?.status !== 'APPROVED' && <button className="btn-secondary ml-auto py-1.5" disabled={sending} onClick={sendToSg}><Ship size={15} /> {sending ? 'Sending…' : intake.data && intake.data.status !== 'REJECTED' ? 'Send again' : 'Send to SG Star Lucents'}</button>}
       </div>
       <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
         <Link to={`/eway-invoices/${inv.id}`} className="text-sm font-medium text-gold-700 hover:underline">Open the E-way Bill Invoice for this invoice →</Link>

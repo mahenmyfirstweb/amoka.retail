@@ -231,7 +231,7 @@ export function IntakeView() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [h, setH] = useState({ location_id: 0, origin: '', container_no: '', arrival_date: isoDate(), lot_no: '', review_note: '' });
+  const [h, setH] = useState({ location_id: 0, origin: '', container_no: '', arrival_date: isoDate(), lot_no: '', review_note: '', import_gst: '', permit_no: '' });
   const [lines, setLines] = useState<ALine[]>([]);
 
   const { data: doc, isLoading, refetch } = useQuery({
@@ -280,6 +280,7 @@ export function IntakeView() {
         p_id: doc!.id,
         p: {
           location_id: h.location_id || null, origin: h.origin || null, container_no: h.container_no, arrival_date: h.arrival_date, lot_no: h.lot_no || null, review_note: h.review_note || null,
+          import_gst: Number(h.import_gst) || null, permit_no: h.permit_no || null,
           lines: lines.map((l) => (l.extra && !l.id
             ? { product_id: l.product_id, deduct_qty: ded(l), deduct_reason: l.reason }
             : { id: l.id, received_qty: rec(l), deduct_qty: ded(l), deduct_reason: l.reason })),
@@ -419,6 +420,13 @@ export function IntakeView() {
               <div className="mb-2 text-sm font-medium text-ink-700">Deduct another product (e.g. customs took a sample of a product not in this shipment)</div>
               <ProductPicker onPick={(p) => setLines((ls) => [...ls, { product_id: p.id, code: p.code, name: p.name, uom: p.uom?.code, pcs: perCarton(p), qty: 0, rc: 0, rl: 0, dc: 0, dl: 1, reason: 'Customs sample', extra: true }])} placeholder="Search product to deduct…" />
             </div>
+            {doc.export_invoice_id && (
+              <div className="grid gap-4 rounded-xl bg-white p-3 ring-1 ring-ink-100 md:grid-cols-3">
+                <p className="text-xs text-ink-500 md:col-span-3">From commercial invoice <b>{doc.shipment_ref}</b> — approving also books the <b>Import of goods</b> bill in Finance (value SGD {((doc.lines ?? []) as Row[]).reduce((a, l) => a + Number(l.qty) * Number(l.unit_cost ?? 0), 0).toFixed(2)}). Import GST from the customs permit is optional; you can also enter it later in Finance → Bills.</p>
+                <Field label="Import GST paid (SGD)"><input className="input num" inputMode="decimal" value={h.import_gst} onChange={(e) => setH({ ...h, import_gst: e.target.value.replace(/[^0-9.]/g, '') })} placeholder="optional" /></Field>
+                <Field label="Permit number"><input className="input" value={h.permit_no} onChange={(e) => setH({ ...h, permit_no: e.target.value.toUpperCase() })} placeholder="optional" /></Field>
+              </div>
+            )}
             <Field label="Remarks (optional)"><input className="input" value={h.review_note} onChange={(e) => setH({ ...h, review_note: e.target.value })} /></Field>
             <button className="btn-gold w-full py-3.5 text-base" disabled={busy} onClick={approve}>
               <CheckCircle2 size={18} /> {busy ? 'Approving…' : `Approve & add ${qtyFmt(totals.add)} units to stock`}
