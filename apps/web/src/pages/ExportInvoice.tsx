@@ -600,7 +600,7 @@ export function ExportInvoiceEdit() {
                 <tr>
                   <th className="w-8">#</th><th className="w-24 whitespace-nowrap">Box no</th>
                   {GRID.map((c) => <Fragment key={c.key}><th className={c.numeric ? 'num' : ''}>{c.key === 'price' ? 'Unit price (INR)' : c.label}</th>{c.key === 'description' && <th title="Lines with the same name print as one row on the invoice and packing list">Print together as<div className="text-[10px] font-normal normal-case text-ink-400">same name = one row · empty = own row</div></th>}</Fragment>)}
-                  <th className="num" title="Not printed. Used for the Sticker Outward of this invoice.">Sticker pcs<div className="text-[10px] font-normal normal-case text-ink-400">optional · not printed</div></th>
+                  <th className="num" title="Not printed. Used for the Sticker Outward of this invoice.">Product pcs<div className="text-[10px] font-normal normal-case text-ink-400">optional · not printed</div></th>
                   <th>Price is</th>
                   {foreign && <th className="num">Price in {h.currency}</th>}
                   <th className="num">Total ({h.currency})</th><th className="w-8" />
