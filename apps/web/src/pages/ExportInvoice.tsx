@@ -281,7 +281,7 @@ export function ExportInvoiceEdit() {
   const past = pastQ.data ?? [];
   const products = useQuery({
     queryKey: ['india-products-sell'],
-    queryFn: async () => ((await supabase.from('india_items').select('id, name, unit, hsn, sell_price').eq('category', 'GOODS').eq('is_active', true).order('name')).data ?? []) as Row[],
+    queryFn: async () => ((await supabase.from('india_items').select('id, name, unit, hsn, sell_price, product_id').eq('category', 'GOODS').eq('is_active', true).order('name')).data ?? []) as Row[],
   });
   const stickers = useQuery({
     queryKey: ['india-items-cat', 'STICKER'],
@@ -318,7 +318,7 @@ export function ExportInvoiceEdit() {
       return {
         ...l, description: v, product_id: String(p.id),
         price: fresh && Number(p.sell_price) ? String(Number(p.sell_price)) : l.price,
-        basis: fresh ? UNIT_BASIS[String(p.unit)] ?? l.basis : l.basis,
+        basis: fresh && !p.product_id ? UNIT_BASIS[String(p.unit)] ?? l.basis : l.basis,   // Sales products: keep the line's own basis (per kg etc.)
         hsn: l.hsn || String(p.hsn ?? ''),
       };
     }));
