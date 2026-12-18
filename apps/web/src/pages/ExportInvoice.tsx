@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardPaste, Copy, Download, FileSpreadsheet, Lock, Pencil, Plus, Printer, RefreshCw, Save, Trash2, Unlock, X } from 'lucide-react';
-import { supabase, errorMessage } from '../lib/supabase';
+import { supabase, rpc, errorMessage } from '../lib/supabase';
 import { type Row } from '../lib/data';
 import { dateFmt, isoDate, qtyFmt, round2 } from '../lib/format';
 import { BackButton, Badge, Empty, ErrorBox, Field, Loading, PageHeader, useToast } from '../components/ui';
@@ -24,6 +24,8 @@ export interface ExLine {
   price: string; basis: Basis; pcs: string; hsn: string;
   product_id?: string;   // linked product (Products master) — selling price comes from / goes back to it
   group?: string;        // "Merge as": lines with the same name print as one row (e.g. DHALL ITEMS)
+  stk_pcs?: string;      // sticker pieces used (not printed) -> Sticker Outward for this invoice
+  sticker_id?: string;   // which sticker (india_items, category STICKER)
 }
 const blankLine = (): ExLine => ({ description: '', brand: '', boxes: '', net_kg: '', gross_kg: '', price: '', basis: 'KG', pcs: '', hsn: '' });
 export const num = (v: unknown) => Number(String(v ?? '').replace(/[^0-9.\-]/g, '')) || 0;
@@ -281,6 +283,24 @@ export function ExportInvoiceEdit() {
     queryKey: ['india-products-sell'],
     queryFn: async () => ((await supabase.from('india_items').select('id, name, unit, hsn, sell_price').eq('category', 'GOODS').eq('is_active', true).order('name')).data ?? []) as Row[],
   });
+  const stickers = useQuery({
+    queryKey: ['india-items-cat', 'STICKER'],
+    queryFn: async () => ((await supabase.from('india_items').select('*').eq('category', 'STICKER').order('name')).data ?? []) as Row[],
+  });
+  /** Sticker for a product name: "TAMARIND 500GM" -> sticker "Tamarind" (weights / brackets ignored, longest match wins). */
+  const stickerFor = (desc: string): string => {
+    const nz = (x: unknown) => String(x ?? '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/\d+(\.\d+)?\s*(gm|gms|g|kg|kgs|ml|ltr|l)\b/g, ' ').replace(/sticker/g, ' ').replace(/[^a-z0-9]/g, '');
+    const d = nz(desc);
+    if (d.length < 3) return '';
+    let best: Row | null = null, bestLen = 0;
+    for (const st of stickers.data ?? []) {
+      if (st.is_active === false) continue;
+      const n2 = nz(st.for_product || st.name);
+      if (n2.length >= 3 && (d === n2 || d.startsWith(n2) || n2.startsWith(d)) && n2.length > bestLen) { best = st; bestLen = n2.length; }
+    }
+    return best ? String(best.id) : '';
+  };
+  const stickerOf = (l: ExLine) => (l.sticker_id === undefined || l.sticker_id === '' && !num(l.stk_pcs) ? stickerFor(l.description) : l.sticker_id);
   const UNIT_BASIS: Record<string, Basis> = { KG: 'KG', CTN: 'CTN', BAG: 'BAG', BOX: 'BOX', PCS: 'PCS', NOS: 'PCS', PKT: 'PCS' };
   /** Typing / picking a product name fills its selling price (INR), unit basis and HSN. */
   function setDescription(i: number, v: string) {
@@ -290,7 +310,7 @@ export function ExportInvoiceEdit() {
       if (j !== i) return l0;
       // same product as on an earlier invoice: bring back brand, HSN, merge name (and unit / price when not in Products)
       const l = prev ? {
-        ...l0, brand: l0.brand || prev.brand, hsn: l0.hsn || prev.hsn, group: l0.group || prev.group,
+        ...l0, brand: l0.brand || prev.brand, hsn: l0.hsn || prev.hsn, group: l0.group || prev.group, sticker_id: l0.sticker_id || prev.sticker_id || undefined,
         ...(p ? {} : { basis: l0.price ? l0.basis : prev.basis, price: l0.price || prev.price, pcs: l0.pcs || prev.pcs }),
       } : l0;
       if (!p) return { ...l, description: v, product_id: l.product_id && v.trim() ? l.product_id : undefined };
@@ -386,6 +406,8 @@ export function ExportInvoiceEdit() {
     if (!filled.length) return setError('Add at least one line of goods');
     const bad = filled.findIndex((l) => num(l.boxes) <= 0);
     if (bad >= 0) return setError(`Line ${bad + 1} (${filled[bad].description}): enter the number of boxes`);
+    const noStk = filled.findIndex((l) => num(l.stk_pcs) > 0 && !stickerOf(l));
+    if (noStk >= 0) return setError(`Line ${noStk + 1} (${filled[noStk].description}): choose the sticker for the ${num(filled[noStk].stk_pcs)} sticker pcs`);
     setSaving(true);
     const rec: Row = {};
     for (const k of HEADER_KEYS) rec[k] = typeof h[k] === 'string' ? (h[k] as string).trim() || null : h[k] ?? null;
@@ -401,6 +423,7 @@ export function ExportInvoiceEdit() {
       description: l.description.trim(), brand: l.brand.trim(), boxes: num(l.boxes), net_kg: num(l.net_kg), gross_kg: num(l.gross_kg),
       price: num(l.price), basis: l.basis, pcs: num(l.pcs), hsn: l.hsn.replace(/\D/g, ''), product_id: Number(pidOf(l)) || null,
       ...(String(l.group ?? '').trim() ? { group: String(l.group).trim().toUpperCase() } : {}),
+      ...(num(l.stk_pcs) > 0 ? { stk_pcs: num(l.stk_pcs), sticker_id: Number(stickerOf(l)) || null } : stickerOf(l) ? { sticker_id: Number(stickerOf(l)) } : {}),
     }));
     rec.total_boxes = t.boxes; rec.net_weight = t.net; rec.gross_weight = t.gross; rec.total_amount = t.amount;
     rec.updated_at = new Date().toISOString();
@@ -433,6 +456,14 @@ export function ExportInvoiceEdit() {
     for (const [pid, price] of priceChanges) await supabase.from('india_items').update({ sell_price: price }).eq('id', pid);
     if (priceChanges.size) { products.refetch(); qc.invalidateQueries({ queryKey: ['india-items-cat'] }); }
     toast('ok', priceChanges.size ? `Invoice saved · selling price updated for ${priceChanges.size} product(s)` : 'Invoice saved');
+    // Sticker pcs -> the invoice's Sticker Outward (created / updated / removed to match)
+    try {
+      const r = await rpc<Row>('india_sync_invoice_stickers', { p_invoice: res.data.id });
+      if (r?.doc_no) toast('ok', `Sticker outward ${r.doc_no}: ${qtyFmt(Number(r.pcs))} stickers`);
+      for (const k of ['india-balance', 'india-items-cat', 'india-releases', 'india-ledger']) qc.invalidateQueries({ queryKey: [k] });
+    } catch (e) {
+      toast('err', `Invoice saved, but the sticker outward was not updated: ${errorMessage(e)}`);
+    }
     if (view) nav(`/export-invoices/${res.data.id}`, { replace: true });
     else if (!id) nav(`/export-invoices/${res.data.id}/edit`, { replace: true });
   }
@@ -569,6 +600,7 @@ export function ExportInvoiceEdit() {
                 <tr>
                   <th className="w-8">#</th><th className="w-24 whitespace-nowrap">Box no</th>
                   {GRID.map((c) => <Fragment key={c.key}><th className={c.numeric ? 'num' : ''}>{c.key === 'price' ? 'Unit price (INR)' : c.label}</th>{c.key === 'description' && <th title="Lines with the same name print as one row on the invoice and packing list">Print together as<div className="text-[10px] font-normal normal-case text-ink-400">same name = one row · empty = own row</div></th>}</Fragment>)}
+                  <th className="num" title="Not printed. Used for the Sticker Outward of this invoice.">Sticker pcs<div className="text-[10px] font-normal normal-case text-ink-400">optional · not printed</div></th>
                   <th>Price is</th>
                   {foreign && <th className="num">Price in {h.currency}</th>}
                   <th className="num">Total ({h.currency})</th><th className="w-8" />
@@ -595,6 +627,15 @@ export function ExportInvoiceEdit() {
                       )}
                       </Fragment>
                     ))}
+                    <td className="px-1 py-1 align-top">
+                      <input className="input num w-24 py-1.5" inputMode="numeric" placeholder="pcs" value={l.stk_pcs ?? ''} onChange={(e) => setCell(i, 'stk_pcs', e.target.value.replace(/[^0-9]/g, ''))} />
+                      {num(l.stk_pcs) > 0 && (
+                        <select className={`input mt-1 w-24 px-1 py-1 text-[11px] ${stickerOf(l) ? '' : 'border-rose-400 text-rose-700'}`} title="Sticker used for this line" value={stickerOf(l)} onChange={(e) => setCell(i, 'sticker_id', e.target.value)}>
+                          <option value="">Choose sticker…</option>
+                          {(stickers.data ?? []).filter((x) => x.is_active !== false || String(x.id) === stickerOf(l)).map((x) => <option key={x.id} value={x.id}>{x.for_product || x.name}{x.size ? ` · ${x.size}` : ''}</option>)}
+                        </select>
+                      )}
+                    </td>
                     <td className="px-1 py-1">
                       <div className="flex items-center gap-1">
                         <select className="input w-24 py-1.5" value={l.basis} onChange={(e) => setCell(i, 'basis', e.target.value)} title={BASIS_LABEL[l.basis]}>
@@ -615,7 +656,9 @@ export function ExportInvoiceEdit() {
                   <td className="num">{qtyFmt(t.boxes)}</td>
                   <td className="num">{wt(t.net)}</td>
                   <td className="num">{wt(t.gross)}</td>
-                  <td colSpan={foreign ? 3 : 2} />
+                  <td colSpan={2} />
+                  <td className="num">{(() => { const sp = filled.reduce((a, l) => a + num(l.stk_pcs), 0); return sp ? qtyFmt(sp) : ''; })()}</td>
+                  <td colSpan={foreign ? 2 : 1} />
                   <td className="num whitespace-nowrap">{h.currency} {amt(t.amount)}</td>
                   <td />
                 </tr>
