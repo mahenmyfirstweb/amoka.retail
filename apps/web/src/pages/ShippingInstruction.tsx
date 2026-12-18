@@ -20,7 +20,20 @@ const dmy = (d: unknown) => (d ? String(d).slice(0, 10).split('-').reverse().joi
 const SIZES = ["20'", "40'", "40'HC", "45'"];
 
 const TEXT_KEYS = ['si_date', 'export_invoice_id', 'invoice_no', 'shipper', 'consignee', 'notify_party', 'bl_no', 'place_of_receipt', 'place_of_delivery',
-  'vessel_voyage', 'port_of_loading', 'port_of_discharge', 'final_destination', 'marks', 'description', 'measurement', 'movement', 'freight', 'package_kind', 'notes'] as const;
+  'vessel_voyage', 'port_of_loading', 'port_of_discharge', 'final_destination', 'marks', 'description', 'measurement', 'movement', 'freight', 'package_kind', 'notes', 'shipping_bill_no', 'shipping_bill_date'] as const;
+
+/** Description of goods with the shipping bill lines placed right under "INV.NO:" (old SB lines replaced). */
+export function withSbLines(descr: string, sbNo: string, sbDate: string) {
+  const ls = String(descr ?? '').split('\n').filter((l) => !/^\s*SB\s*(NO|DATE)\s*[:.]/i.test(l));
+  const sb = [sbNo.trim() && `SB NO: ${sbNo.trim().toUpperCase()}`, sbDate && `SB DATE: ${dmy(sbDate)}`].filter(Boolean) as string[];
+  const at = ls.findIndex((l) => /^\s*INV\.?\s*NO/i.test(l));
+  if (at >= 0) ls.splice(at + 1, 0, ...sb);
+  else {
+    while (ls.length && !ls[ls.length - 1].trim()) ls.pop();
+    ls.push(...sb);
+  }
+  return ls.join('\n');
+}
 
 // ---------------------------------------------------------------- list
 export function ShippingInstructionList() {
@@ -86,6 +99,7 @@ function fromInvoice(inv: Row): Row {
     inv.shipping_bill_date && `SB DATE: ${dmy(inv.shipping_bill_date)}`,
   ].filter(Boolean).join('\n');
   return {
+    shipping_bill_no: inv.shipping_bill_no || '', shipping_bill_date: inv.shipping_bill_date || '',
     export_invoice_id: inv.id, invoice_no: inv.invoice_no, shipper, consignee, notify_party: consignee,
     place_of_receipt: inv.place_of_receipt || inv.port_of_loading || '', place_of_delivery: inv.final_destination || inv.port_of_discharge || '',
     vessel_voyage: inv.vessel_voyage || '', port_of_loading: inv.port_of_loading || '', port_of_discharge: inv.port_of_discharge || '',
@@ -131,12 +145,17 @@ export function ShippingInstructionEdit() {
     const { data, error } = await supabase.from('export_invoices').select('*').eq('id', invId).single();
     if (error) return toast('err', errorMessage(error));
     const f = fromInvoice(data as Row);
-    setH((x) => ({ ...x, ...f, containers: undefined }));
+    setH((x) => {
+      const sbNo = String(f.shipping_bill_no || x.shipping_bill_no || ''), sbDate = String(f.shipping_bill_date || x.shipping_bill_date || '');
+      return { ...x, ...f, containers: undefined, shipping_bill_no: sbNo, shipping_bill_date: sbDate, description: withSbLines(String(f.description ?? ''), sbNo, sbDate) };
+    });
     setCs(f.containers as SiContainer[]);
   }
 
   async function save() {
     setError(null);
+    if (!String(h.shipping_bill_no ?? '').trim()) return setError('Enter the shipping bill number');
+    if (!h.shipping_bill_date) return setError('Enter the shipping bill date');
     if (!String(h.vessel_voyage ?? '').trim()) return setError('Enter the vessel name and voyage number');
     const list = cs.filter((c) => c.container_no || c.seal_no || c.packages || c.gross_kg || c.net_kg);
     if (!list.length || list.some((c) => !c.container_no.trim())) return setError('Enter the container number');
@@ -182,6 +201,15 @@ export function ShippingInstructionEdit() {
           </Field>
           <Field label="Date"><input type="date" className="input" value={(h.si_date as string) ?? ''} onChange={(e) => set('si_date', e.target.value)} /></Field>
           <Field label="BL No (if known)">{inp('bl_no')}</Field>
+          <Field label="Shipping bill no *">
+            <input className="input" value={(h.shipping_bill_no as string) ?? ''} placeholder="e.g. 1234567"
+              onChange={(e) => { const v = e.target.value.toUpperCase(); setH((x) => ({ ...x, shipping_bill_no: v, description: withSbLines(String(x.description ?? ''), v, String(x.shipping_bill_date ?? '')) })); }} />
+          </Field>
+          <Field label="Shipping bill date *">
+            <input type="date" className="input" value={(h.shipping_bill_date as string) ?? ''}
+              onChange={(e) => { const v = e.target.value; setH((x) => ({ ...x, shipping_bill_date: v, description: withSbLines(String(x.description ?? ''), String(x.shipping_bill_no ?? ''), v) })); }} />
+          </Field>
+          <p className="self-end pb-2 text-xs text-ink-400">Shown in the description of goods, under the invoice number.</p>
         </div>
 
         <div className="card space-y-4 p-5">
@@ -302,6 +330,7 @@ export function ShippingInstructionView() {
           {box('Vessel and voyage no', si.vessel_voyage)}
           {box('BL no', si.bl_no)}
           {box('Invoice no', si.invoice_no)}
+          {box('Shipping bill', [si.shipping_bill_no, si.shipping_bill_date && dmy(si.shipping_bill_date)].filter(Boolean).join(' · '))}
           {box('Shipper', si.shipper)}
           {box('Consignee', si.consignee)}
           {box('Notify party', si.notify_party || 'SAME AS CONSIGNEE')}
