@@ -39,7 +39,7 @@ function ItemSelect({ items, value, onChange }: { items: Row[]; value: number | 
   return (
     <select className="input w-full py-1.5" value={value} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}>
       <option value="">Select item…</option>
-      {([['GOODS', 'Goods'], ['STICKER', 'Stickers'], ['COVER', 'Packing covers']] as const).map(([c, label]) => {
+      {([['GOODS', 'Goods']] as const).map(([c, label]) => { // products only — stickers / covers: Sticker & Cover Stock menu
         const list = items.filter((i) => (i.category ?? 'GOODS') === c && (i.is_active || i.id === value));
         return list.length ? <optgroup key={c} label={label}>{list.map((i) => <option key={i.id} value={i.id}>{i.name}{i.size ? ` · ${i.size}` : ''} ({i.unit})</option>)}</optgroup> : null;
       })}
@@ -61,10 +61,15 @@ export function IndiaPurchaseList() {
     queryKey: ['india-purchases', from, to],
     queryFn: async () => {
       const { data, error } = await supabase.from('india_purchases')
-        .select('*, lines:india_batches(id, qty, rate, value, gst_rate, gst_amount, total, remaining_qty, item:india_items(name, unit, hsn))')
+        .select('*, lines:india_batches(id, qty, rate, value, gst_rate, gst_amount, total, remaining_qty, item:india_items(name, unit, hsn, category))')
         .is('adjustment_id', null).gte('purchase_date', from).lte('purchase_date', to).order('purchase_date', { ascending: false }).order('id', { ascending: false });
       if (error) throw new Error(errorMessage(error));
-      return data as Row[];
+      // Products only: keep goods lines; documents with only stickers / covers are left out
+      return (data as Row[]).map((r) => {
+        const lines = (r.lines as Row[]).filter((l) => (l.item?.category ?? 'GOODS') === 'GOODS');
+        const sum = (k: string) => lines.reduce((a, l) => a + Number(l[k] ?? 0), 0);
+        return { ...r, lines, value: sum('value'), gst_amount: sum('gst_amount'), total: sum('total') };
+      }).filter((r) => r.lines.length);
     },
   });
   const tot = data.reduce((a, r) => ({ v: a.v + Number(r.value), g: a.g + Number(r.gst_amount), t: a.t + Number(r.total) }), { v: 0, g: 0, t: 0 });
@@ -275,10 +280,11 @@ export function IndiaReleaseList() {
     queryKey: ['india-releases', from, to],
     queryFn: async () => {
       const { data, error } = await supabase.from('india_releases')
-        .select('*, lines:india_release_lines(id, qty, value, remarks, item:india_items(name, unit), alloc:india_release_alloc(qty, rate, batch:india_batches(purchase:india_purchases(doc_no, purchase_date, supplier))))')
+        .select('*, lines:india_release_lines(id, qty, value, remarks, item:india_items(name, unit, category), alloc:india_release_alloc(qty, rate, batch:india_batches(purchase:india_purchases(doc_no, purchase_date, supplier))))')
         .is('adjustment_id', null).gte('release_date', from).lte('release_date', to).order('release_date', { ascending: false }).order('id', { ascending: false });
       if (error) throw new Error(errorMessage(error));
-      return data as Row[];
+      // Products only (stickers / covers: Sticker & Cover Stock menu)
+      return (data as Row[]).map((r) => { const lines = (r.lines as Row[]).filter((l) => (l.item?.category ?? 'GOODS') === 'GOODS'); return { ...r, lines, value: lines.reduce((a, l) => a + Number(l.value ?? 0), 0) }; }).filter((r) => r.lines.length);
     },
   });
   async function remove(r: Row) {
@@ -430,9 +436,9 @@ export function IndiaStockBalance() {
   const [search, setSearch] = useState('');
   const [onlyStock, setOnlyStock] = useState(false);
   const [onlyLow, setOnlyLow] = useState(false);
-  const [cat, setCat] = useState('');
+  // Products only: stickers and packing covers have their own Sticker & Cover Stock menu.
   const { data = [], isLoading, error } = useBalance(asOf);
-  const rows = data.filter((r) => (!search || `${r.code} ${r.name}`.toLowerCase().includes(search.toLowerCase())) && (!cat || (r.category ?? 'GOODS') === cat) && (!onlyLow || r.is_low) && (!onlyStock || Number(r.available) > 0));
+  const rows = data.filter((r) => (!search || `${r.code} ${r.name}`.toLowerCase().includes(search.toLowerCase())) && (r.category ?? 'GOODS') === 'GOODS' && (!onlyLow || r.is_low) && (!onlyStock || Number(r.available) > 0));
   const totalValue = rows.reduce((s, r) => s + Number(r.value), 0);
   const today = asOf === isoDate();
   const sub = `${today ? 'Today' : asOf > isoDate() ? 'Planned for' : 'As of'} ${dateFmt(asOf)} · stock value ${inr(totalValue)} (excl. GST)`;
@@ -446,7 +452,6 @@ export function IndiaStockBalance() {
         <div className="w-64"><SearchInput value={search} onChange={setSearch} placeholder="Item…" /></div>
         <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" checked={onlyStock} onChange={(e) => setOnlyStock(e.target.checked)} /> Only items in stock</label>
         <label className="flex items-center gap-2 pb-2.5 text-sm text-rose-700"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Only below minimum</label>
-        <Field label="Type"><select className="input" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All</option><option value="GOODS">Goods</option><option value="STICKER">Stickers</option><option value="COVER">Packing covers</option></select></Field>
       </div>
       <ErrorBox error={error} />
       <div className="card overflow-x-auto" data-report>
