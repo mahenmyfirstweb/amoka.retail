@@ -143,8 +143,10 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="india/stock" element={<IndiaStockBalance />} />
                   <Route path="india/purchases" element={<IndiaPurchaseList />} />
                   <Route path="india/purchases/new" element={<IndiaPurchaseNew />} />
+                  <Route path="india/purchases/:id/edit" element={<IndiaPurchaseNew />} />
                   <Route path="india/releases" element={<IndiaReleaseList />} />
                   <Route path="india/releases/new" element={<IndiaReleaseNew />} />
+                  <Route path="india/releases/:id/edit" element={<IndiaReleaseNew />} />
                   <Route path="india/adjustments" element={<IndiaAdjustList />} />
                   <Route path="india/adjustments/new" element={<IndiaAdjustNew />} />
                   <Route path="india/adjustments/:id" element={<IndiaAdjustView />} />
@@ -156,6 +158,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="india/:kind/:dir" element={<PackingList />} />
                   <Route path="india/:kind/:dir/new" element={<PackingRegister />} />
                   <Route path="india/:kind/:dir/:docId" element={<PackingDocView />} />
+                  <Route path="india/:kind/:dir/:docId/edit" element={<PackingRegister />} />
                   <Route path="gst" element={<GstDashboard />} />
                   <Route path="gst/sales" element={<IndiaSalesList />} />
                   <Route path="gst/sales/new" element={<IndiaSaleNew />} />

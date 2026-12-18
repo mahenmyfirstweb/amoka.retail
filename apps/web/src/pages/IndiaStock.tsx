@@ -5,10 +5,10 @@
  *  Stock balance    : available quantity / value on any date (today, past or future), low stock.
  *  Item ledger      : every in / out with running balance.
  */
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { supabase, rpc, errorMessage } from '../lib/supabase';
 import type { Row } from '../lib/data';
 import { dateFmt, isoDate, round2 } from '../lib/format';
@@ -111,7 +111,7 @@ export function IndiaPurchaseList() {
       </div>
 
       <Modal open={!!open} onClose={() => setOpen(null)} title={`Purchase ${open?.doc_no ?? ''}`} size="lg"
-        footer={<><button className="btn-ghost mr-auto text-rose-600" onClick={() => open && remove(open)}><Trash2 size={15} /> Delete</button><button className="btn-secondary" onClick={() => setOpen(null)}>Close</button></>}>
+        footer={<><button className="btn-ghost mr-auto text-rose-600" onClick={() => open && remove(open)}><Trash2 size={15} /> Delete</button><button className="btn-secondary" onClick={() => open && nav(`/india/purchases/${open.id}/edit`)}><Pencil size={15} /> Edit</button><button className="btn-secondary" onClick={() => setOpen(null)}>Close</button></>}>
         {open && (
           <div className="space-y-3 text-sm">
             <div className="text-ink-600">{dateFmt(open.purchase_date)} · {open.supplier || '—'} {open.bill_no && `· Bill ${open.bill_no}`}{open.notes && ` · ${open.notes}`}</div>
@@ -138,10 +138,12 @@ export function IndiaPurchaseList() {
   );
 }
 
-interface PLine { item_id: number | ''; qty: string; rate: string; value: string; valueTyped: boolean; cgst: string; sgst: string; igst: string }
+interface PLine { batch_id?: number; item_id: number | ''; qty: string; rate: string; value: string; valueTyped: boolean; cgst: string; sgst: string; igst: string }
 const blankP = (): PLine => ({ item_id: '', qty: '', rate: '', value: '', valueTyped: false, cgst: '', sgst: '', igst: '' });
 
 export function IndiaPurchaseNew() {
+  const { id } = useParams();
+  const editId = id ? Number(id) : null;
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -152,6 +154,25 @@ export function IndiaPurchaseNew() {
   const supplier = (suppliers.data ?? []).find((x) => String(x.name).toLowerCase() === h.supplier.trim().toLowerCase());
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const existing = useQuery({
+    queryKey: ['india-purchase-edit', editId], enabled: !!editId, gcTime: 0,
+    queryFn: async () => {
+      const { data, error: e } = await supabase.from('india_purchases').select('*, lines:india_batches(*)').eq('id', editId!).single();
+      if (e) throw new Error(errorMessage(e));
+      return data as Row;
+    },
+  });
+  const [docNo, setDocNo] = useState('');
+  useEffect(() => {
+    const d = existing.data;
+    if (!d || docNo) return;
+    setDocNo(String(d.doc_no));
+    setH({ purchase_date: String(d.purchase_date), bill_date: String(d.bill_date ?? d.purchase_date), supplier: String(d.supplier ?? ''), bill_no: String(d.bill_no ?? ''), notes: String(d.notes ?? '') });
+    setLines([...((d.lines ?? []) as Row[]).sort((a, b) => Number(a.line_no) - Number(b.line_no)).map((l) => ({
+      batch_id: Number(l.id), item_id: Number(l.item_id), qty: String(Number(l.qty)), rate: Number(l.rate) ? String(Number(l.rate)) : '', value: '', valueTyped: false,
+      cgst: String(Number(l.cgst_rate ?? 0)), sgst: String(Number(l.sgst_rate ?? 0)), igst: String(Number(l.igst_rate ?? 0)),
+    })), blankP()]);
+  }, [existing.data, docNo]);
 
   const calc = (l: PLine) => {
     // Price is optional: per unit (rate) or the total (value)
@@ -182,12 +203,12 @@ export function IndiaPurchaseNew() {
     if (!filled.length) return setError('Enter at least one item with quantity');
     setSaving(true);
     try {
-      const r = await rpc<Row>('india_save_purchase', {
-        p: { ...h, supplier_id: supplier?.id ?? null, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), rate: l.valueTyped ? '' : l.rate === '' ? '' : n(l.rate), value: l.valueTyped ? n(l.value) : '', cgst_rate: n(l.cgst), sgst_rate: n(l.sgst), igst_rate: n(l.igst) })) },
+      const r = await rpc<Row>(editId ? 'india_edit_purchase' : 'india_save_purchase', {
+        p: { ...h, id: editId ?? undefined, supplier_id: supplier?.id ?? null, lines: filled.map((l) => ({ batch_id: l.batch_id ?? null, item_id: l.item_id, qty: n(l.qty), rate: l.valueTyped ? '' : l.rate === '' ? '' : n(l.rate), value: l.valueTyped ? n(l.value) : '', cgst_rate: n(l.cgst), sgst_rate: n(l.sgst), igst_rate: n(l.igst) })) },
       });
       invalidateAll(qc);
       for (const k of ['india-items', 'india-items-cat']) qc.invalidateQueries({ queryKey: [k] });
-      toast('ok', `Inward ${r.doc_no} saved${changed.length ? ` · price updated for ${changed.length} product(s)` : ''}`);
+      toast('ok', `Inward ${r.doc_no} ${editId ? 'updated' : 'saved'}${changed.length ? ` · price updated for ${changed.length} product(s)` : ''}`);
       nav('/india/purchases');
     } catch (e) {
       setError((e as Error).message);
@@ -198,10 +219,11 @@ export function IndiaPurchaseNew() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="New Inward (Purchase)" back="/india/purchases"
+      <PageHeader title={editId ? `Edit Inward ${docNo}` : 'New Inward (Purchase)'} back="/india/purchases"
         actions={<button className="btn-gold" disabled={saving} onClick={save}><Save size={15} /> {saving ? 'Saving…' : 'Save inward'}</button>} />
       <div className="space-y-4">
-        <ErrorBox error={error} />
+        <ErrorBox error={error ?? existing.error} />
+        {editId && <div className="rounded-lg bg-sky-50 px-4 py-2 text-sm text-sky-800">If some of this stock was already released, the quantity can't go below what was released, and that line can't be removed or changed to another item.</div>}
         <div className="card grid gap-4 p-5 md:grid-cols-4">
           <Field label="Goods received date *"><input type="date" className="input" value={h.purchase_date} onChange={(e) => setH({ ...h, purchase_date: e.target.value })} /></Field>
           <Field label="Supplier" hint={supplier ? (supplier.gstin ? `GSTIN ${supplier.gstin} · ${supplier.state}` : 'No GSTIN — no ITC') : h.supplier ? 'Not in the supplier list — add it in Master → Suppliers (India) for GST' : undefined}>
@@ -322,7 +344,7 @@ export function IndiaReleaseList() {
       </div>
 
       <Modal open={!!open} onClose={() => setOpen(null)} title={`Release ${open?.doc_no ?? ''}`} size="lg"
-        footer={<><button className="btn-ghost mr-auto text-rose-600" onClick={() => open && remove(open)}><Trash2 size={15} /> Delete</button><button className="btn-secondary" onClick={() => setOpen(null)}>Close</button></>}>
+        footer={<><button className="btn-ghost mr-auto text-rose-600" onClick={() => open && remove(open)}><Trash2 size={15} /> Delete</button><button className="btn-secondary" onClick={() => open && nav(`/india/releases/${open.id}/edit`)}><Pencil size={15} /> Edit</button><button className="btn-secondary" onClick={() => setOpen(null)}>Close</button></>}>
         {open && (
           <div className="space-y-3 text-sm">
             <div className="text-ink-600">{dateFmt(open.release_date)}{open.notes && ` · ${open.notes}`}</div>
@@ -350,6 +372,8 @@ interface RLine { item_id: number | ''; qty: string; remarks: string }
 const blankR = (): RLine => ({ item_id: '', qty: '', remarks: '' });
 
 export function IndiaReleaseNew() {
+  const { id } = useParams();
+  const editId = id ? Number(id) : null;
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -358,8 +382,29 @@ export function IndiaReleaseNew() {
   const [lines, setLines] = useState<RLine[]>(() => Array.from({ length: 5 }, blankR));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const existing = useQuery({
+    queryKey: ['india-release-edit', editId], enabled: !!editId, gcTime: 0,
+    queryFn: async () => {
+      const { data, error: e } = await supabase.from('india_releases').select('*, lines:india_release_lines(*)').eq('id', editId!).single();
+      if (e) throw new Error(errorMessage(e));
+      return data as Row;
+    },
+  });
+  const [loaded, setLoaded] = useState<Row | null>(null);
+  useEffect(() => {
+    const d = existing.data;
+    if (!d || loaded) return;
+    setLoaded(d);
+    setH({ release_date: String(d.release_date), notes: String(d.notes ?? '') });
+    setLines([...((d.lines ?? []) as Row[]).sort((a, b) => Number(a.line_no) - Number(b.line_no)).map((l) => ({ item_id: Number(l.item_id), qty: String(Number(l.qty)), remarks: String(l.remarks ?? '') })), blankR()]);
+  }, [existing.data, loaded]);
   const bal = useBalance(h.release_date);
-  const avail = useMemo(() => new Map((bal.data ?? []).map((b) => [Number(b.item_id), Number(b.available)])), [bal.data]);
+  // when editing, this release's own quantities go back to stock first
+  const avail = useMemo(() => {
+    const m = new Map((bal.data ?? []).map((b) => [Number(b.item_id), Number(b.available)]));
+    for (const l of (loaded?.lines ?? []) as Row[]) m.set(Number(l.item_id), (m.get(Number(l.item_id)) ?? 0) + Number(l.qty));
+    return m;
+  }, [bal.data, loaded]);
   const setLine = (i: number, patch: Partial<RLine>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const filled = lines.filter((l) => l.item_id && n(l.qty) > 0);
   // Same item on several rows counts together
@@ -372,9 +417,9 @@ export function IndiaReleaseNew() {
     if (over.length) return setError(`Not enough stock: ${over.map(([id]) => items.find((x) => x.id === id)?.name).join(', ')}`);
     setSaving(true);
     try {
-      const r = await rpc<Row>('india_save_release', { p: { ...h, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), remarks: l.remarks })) } });
+      const r = await rpc<Row>(editId ? 'india_edit_release' : 'india_save_release', { p: { ...h, id: editId ?? undefined, lines: filled.map((l) => ({ item_id: l.item_id, qty: n(l.qty), remarks: l.remarks })) } });
       invalidateAll(qc);
-      toast('ok', `Release ${r.doc_no} saved`);
+      toast('ok', `Release ${r.doc_no} ${editId ? 'updated' : 'saved'}`);
       nav('/india/releases');
     } catch (e) {
       setError((e as Error).message);
@@ -385,10 +430,10 @@ export function IndiaReleaseNew() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="New Release for Packing" back="/india/releases"
+      <PageHeader title={editId ? `Edit Release ${loaded?.doc_no ?? ''}` : 'New Release for Packing'} back="/india/releases"
         actions={<button className="btn-gold" disabled={saving} onClick={save}><Save size={15} /> {saving ? 'Saving…' : 'Save release'}</button>} />
       <div className="space-y-4">
-        <ErrorBox error={error} />
+        <ErrorBox error={error ?? existing.error} />
         <div className="card grid gap-4 p-5 md:grid-cols-3">
           <Field label="Release date *"><input type="date" className="input" value={h.release_date} onChange={(e) => setH({ ...h, release_date: e.target.value })} /></Field>
           <Field label="Notes (e.g. packing for container / shipment)" className="md:col-span-2"><input className="input" value={h.notes} onChange={(e) => setH({ ...h, notes: e.target.value })} /></Field>

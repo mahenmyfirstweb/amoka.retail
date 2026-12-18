@@ -24,14 +24,15 @@ const unitPrice = (v: number) => inr(v, v > 0 && v < 1 ? 4 : 2);
 const qty = (v: unknown) => Number(v ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 3 });
 const norm = (s: unknown) => String(s ?? '').toLowerCase().replace(/\s+/g, '').replace(/×/g, 'x');
 
-interface Line { product: string; size: string; qty: string; total: string; note: string; image: string }
+interface Line { product: string; size: string; qty: string; total: string; note: string; image: string; batch_id?: number }
 const blank = (): Line => ({ product: '', size: '', qty: '', total: '', note: '', image: '' });
 /** Strong, easy-to-see highlight on the box being typed in (Tab moves it to the next box). */
 const CELL = 'input w-full py-1.5 focus:border-brand-500 focus:bg-brand-50/40 focus:ring-4 focus:ring-brand-200';
 const isPdf = (u?: string | null) => !!u && /\.pdf($|\?)/i.test(u);
 
 export function PackingRegister() {
-  const { kind = 'stickers', dir = 'inward' } = useParams();
+  const { kind = 'stickers', dir = 'inward', docId } = useParams();
+  const editId = docId ? Number(docId) : null;
   const k = KIND[kind] ?? KIND.stickers;
   const inward = dir !== 'outward';
   const nav = useNavigate();
@@ -62,8 +63,44 @@ export function PackingRegister() {
     queryKey: ['india-goods-names'],
     queryFn: async () => ((await supabase.from('india_items').select('name').eq('category', 'GOODS').eq('is_active', true).order('name')).data ?? []) as Row[],
   });
+  // Edit: load the saved entry once and fill the form
+  const existing = useQuery({
+    queryKey: ['packing-edit', dir, editId],
+    enabled: !!editId,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error: e } = inward
+        ? await supabase.from('india_purchases').select('*, lines:india_batches(id, line_no, item_id, qty, value, item:india_items(name, for_product, size, image_url))').eq('id', editId!).single()
+        : await supabase.from('india_releases').select('*, lines:india_release_lines(id, line_no, item_id, qty, remarks, item:india_items(name, for_product, size, image_url))').eq('id', editId!).single();
+      if (e) throw new Error(errorMessage(e));
+      return data as Row;
+    },
+  });
+  const [loadedDoc, setLoadedDoc] = useState<Row | null>(null);
+  useEffect(() => {
+    const d = existing.data;
+    if (!d || loadedDoc) return;
+    setLoadedDoc(d);
+    setDate(String(inward ? d.purchase_date : d.release_date));
+    setSupplier(String(d.supplier ?? '')); setBillNo(String(d.bill_no ?? ''));
+    const ls = ((d.lines ?? []) as Row[]).sort((a, b) => Number(a.line_no) - Number(b.line_no)).map((l) => ({
+      product: String(l.item?.for_product || l.item?.name || ''), size: String(l.item?.size ?? ''), qty: String(Number(l.qty)),
+      total: inward && Number(l.value) ? String(Number(l.value)) : '', note: String(l.remarks ?? ''), image: '', batch_id: inward ? Number(l.id) : undefined,
+    }));
+    setLines([...ls, blank()]);
+  }, [existing.data, loadedDoc, inward]);
+  // quantities already in the outward being edited go back to stock first
+  const own = useMemo(() => {
+    const m = new Map<number, number>();
+    if (!inward && loadedDoc) for (const l of (loadedDoc.lines ?? []) as Row[]) m.set(Number(l.item_id), (m.get(Number(l.item_id)) ?? 0) + Number(l.qty));
+    return m;
+  }, [loadedDoc, inward]);
   const bal = useQuery({ queryKey: ['india-balance', date], queryFn: () => rpc<Row[]>('india_stock_balance', { p_as_of: date }) });
-  const stock = useMemo(() => new Map((bal.data ?? []).map((b) => [Number(b.item_id), Number(b.available)])), [bal.data]);
+  const stock = useMemo(() => {
+    const m = new Map((bal.data ?? []).map((b) => [Number(b.item_id), Number(b.available)]));
+    for (const [id, q] of own) m.set(id, (m.get(id) ?? 0) + q);
+    return m;
+  }, [bal.data, own]);
 
   const find = (product: string, size: string) => (items.data ?? []).find((i) => norm(i.for_product || i.name) === norm(product) && norm(i.size) === norm(size));
   const products = useMemo(() => [...new Set([...(goods.data ?? []).map((g) => g.name), ...(items.data ?? []).map((i) => i.for_product).filter(Boolean)])].sort(), [goods.data, items.data]);
@@ -125,14 +162,14 @@ export function PackingRegister() {
       const resolved: { item: Row; l: Line }[] = [];
       for (const l of filled) resolved.push({ item: inward ? await ensureItem(l, used) : find(l.product, l.size)!, l });
       if (inward) {
-        saved = await rpc<Row>('india_save_purchase', { p: { purchase_date: date, supplier, bill_no: billNo, notes: `${k.title} inward`,
-          lines: resolved.map(({ item, l }) => ({ item_id: item.id, qty: n(l.qty), rate: '', value: l.total === '' ? '' : n(l.total), gst_rate: 0 })) } });
+        saved = await rpc<Row>(editId ? 'india_edit_purchase' : 'india_save_purchase', { p: { id: editId ?? undefined, purchase_date: date, supplier, bill_no: billNo, notes: `${k.title} inward`,
+          lines: resolved.map(({ item, l }) => ({ batch_id: l.batch_id ?? null, item_id: item.id, qty: n(l.qty), rate: '', value: l.total === '' ? '' : n(l.total), gst_rate: 0 })) } });
       } else {
-        saved = await rpc<Row>('india_save_release', { p: { release_date: date, notes: `${k.title} outward`,
+        saved = await rpc<Row>(editId ? 'india_edit_release' : 'india_save_release', { p: { id: editId ?? undefined, release_date: date, notes: loadedDoc?.notes ?? `${k.title} outward`,
           lines: resolved.map(({ item, l }) => ({ item_id: item.id, qty: n(l.qty), remarks: l.note })) } });
       }
       for (const key of ['india-balance', 'india-items-cat', 'india-items', 'india-old-stock', 'india-purchases', 'india-releases', 'india-ledger', 'india-history']) qc.invalidateQueries({ queryKey: [key] });
-      toast('ok', `${k.title} ${inward ? 'inward' : 'outward'} saved — ${qty(totQty)} pcs`);
+      toast('ok', `${k.title} ${inward ? 'inward' : 'outward'} ${editId ? 'updated' : 'saved'} — ${qty(totQty)} pcs`);
       nav(saved?.id ? `/india/${kind}/${dir}/${saved.id}` : `/india/${kind}/${dir}`, { replace: true });
     } catch (e) {
       setError((e as Error).message);
@@ -143,21 +180,77 @@ export function PackingRegister() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title={`New ${k.title} ${inward ? 'Inward' : 'Outward'}`} subtitle={inward ? `${k.title}s received — the price per piece is worked out from the total value` : `${k.title}s taken for packing`} back={`/india/${kind}/${dir}`}
+      <PageHeader title={editId ? `Edit ${k.title} ${inward ? 'Inward' : 'Outward'} · ${loadedDoc?.doc_no ?? ''}` : `New ${k.title} ${inward ? 'Inward' : 'Outward'}`} subtitle={inward ? `${k.title}s received — the price per piece is worked out from the total value` : `${k.title}s taken for packing`} back={editId ? `/india/${kind}/${dir}/${editId}` : `/india/${kind}/${dir}`}
         actions={<>
           <Link className="btn-secondary" to={`/india/${kind}/${dir}`}>{inward ? 'Past inward entries' : 'Past outward entries'}</Link>
           <button className={inward ? 'btn-primary' : 'btn-gold'} disabled={saving} onClick={save}><Save size={15} /> {saving ? 'Saving…' : 'Save'}</button>
         </>} />
       <div className="space-y-4">
-        <ErrorBox error={error} />
-        <div className="card grid gap-4 p-5 md:grid-cols-4">
+        <ErrorBox error={error ?? existing.error} />
+        {editId && inward && <div className="rounded-lg bg-sky-50 px-4 py-2 text-sm text-sky-800">If some of this stock was already used (outward), the quantity can't go below what was used, and that line can't be removed.</div>}
+        <div className="card grid gap-4 p-4 sm:grid-cols-2 sm:p-5 md:grid-cols-4">
           <Field label="Date *"><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           {inward && <Field label="Supplier (optional)"><input className="input" value={supplier} onChange={(e) => setSupplier(e.target.value)} /></Field>}
           {inward && <Field label="Bill no (optional)"><input className="input" value={billNo} onChange={(e) => setBillNo(e.target.value)} /></Field>}
         </div>
 
-        <div className="card overflow-visible">
-          <table ref={tableRef} className="table min-w-[920px] table-fixed">
+        {/* Phone / small tablet: one card per row */}
+        <div className="space-y-3 lg:hidden">
+          {lines.map((l, i) => {
+            const it = l.product.trim() ? find(l.product, l.size) : undefined;
+            const per = n(l.qty) > 0 && n(l.total) > 0 ? n(l.total) / n(l.qty) : 0;
+            const avail = it ? stock.get(it.id) ?? 0 : null;
+            const over = !inward && avail !== null && n(l.qty) > avail + 0.0005;
+            const url = l.image || it?.image_url;
+            return (
+              <div key={i} className="card space-y-2 p-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 text-sm text-ink-400">{i + 1}</span>
+                  <label className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white ${inward ? 'cursor-pointer border-dashed border-ink-300' : 'border-ink-100'}`}>
+                    {uploading === i ? <Loader2 size={16} className="animate-spin text-ink-400" />
+                      : url ? (isPdf(url) ? <span className="text-[10px] font-semibold text-rose-600">PDF</span> : <img src={url} alt="" className="h-full w-full object-contain" />)
+                      : <ImageUp size={16} className="text-ink-300" />}
+                    {inward && <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadPhoto(i, file); e.target.value = ''; }} />}
+                  </label>
+                  <div className="min-w-0 flex-1"><ProductCombo value={l.product} items={items.data ?? []} products={products} stock={stock}
+                    onChange={(v) => setLine(i, { product: v })} onPick={(product, size) => setLine(i, { product, size })} /></div>
+                  <button title="Remove row" className="btn-ghost p-1.5 text-ink-300 hover:text-rose-600" onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [blank()]))}><Trash2 size={15} /></button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-xs text-ink-500">{k.title} size
+                    <input className={CELL} list={`pk-sizes-m-${i}`} placeholder="e.g. 10 x 15 cm" value={l.size} onChange={(e) => setLine(i, { size: e.target.value })} />
+                    <datalist id={`pk-sizes-m-${i}`}>{sizesFor(l.product).map((x) => <option key={x} value={x} />)}</datalist>
+                  </label>
+                  <label className="text-xs text-ink-500">{inward ? 'Qty received' : 'Qty used'}
+                    <input className={`${CELL} num ${over ? 'border-rose-400 text-rose-700' : ''}`} inputMode="numeric" value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
+                  </label>
+                  {inward ? (
+                    <label className="text-xs text-ink-500">Total value (₹)
+                      <input className={`${CELL} num`} inputMode="decimal" placeholder="optional" value={l.total} onChange={(e) => setLine(i, { total: e.target.value })} />
+                    </label>
+                  ) : (
+                    <label className="text-xs text-ink-500">Note
+                      <input className={CELL} value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} />
+                    </label>
+                  )}
+                  <div className="text-xs text-ink-500">{inward ? 'Old stock / price' : 'In stock'}
+                    <div className="pt-2 text-sm text-ink-800">
+                      {!l.product.trim() ? '—' : avail === null ? (inward ? <span className="text-sky-700">New {k.one}</span> : <span className="text-rose-600">not found</span>) : <b>{qty(avail)}</b>}
+                      {inward && per ? <span className="ml-2 text-ink-500">· {unitPrice(per)}/pc</span> : null}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          <div className="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm font-semibold">
+            <button className="btn-secondary btn-sm" onClick={addRow}><Plus size={14} /> Add row</button>
+            <span>Total {qty(totQty)} pcs{inward && totVal ? ` · ${inr(totVal)}` : ''}</span>
+          </div>
+        </div>
+
+        <div className="card hidden overflow-visible lg:block">
+          <table ref={tableRef} className="table table-fixed">
             <colgroup>
               <col style={{ width: 48 }} /><col style={{ width: 64 }} /><col /><col style={{ width: 170 }} />
               {inward ? <><col style={{ width: 130 }} /><col style={{ width: 140 }} /><col style={{ width: 150 }} /><col style={{ width: 140 }} /></> : <><col style={{ width: 130 }} /><col style={{ width: 150 }} /><col style={{ width: 200 }} /></>}

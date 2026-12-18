@@ -5,7 +5,7 @@
  */
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, ImageUp, Plus, Trash2 } from 'lucide-react';
+import { FileText, ImageUp, Plus, Trash2, Pencil } from 'lucide-react';
 import { supabase, rpc, errorMessage } from '../lib/supabase';
 import type { Row } from '../lib/data';
 import { useAuth } from '../lib/auth';
@@ -154,6 +154,7 @@ export function PackingDocView() {
     <div className="mx-auto max-w-6xl">
       <PageHeader title={`${k.title} ${inward ? 'Inward' : 'Outward'} · ${d.doc_no}`} subtitle={`${dateFmt(inward ? d.purchase_date : d.release_date)} · entered ${dateTimeFmt(d.created_at)}`} back={base}
         actions={<>
+          {canDo('edit', 'india_packing') && <button className="btn-secondary" onClick={() => nav(`${base}/${d.id}/edit`)}><Pencil size={15} /> Edit</button>}
           {canDo('delete', 'india_packing') && <button className="btn-secondary text-rose-600" onClick={remove}><Trash2 size={15} /> Delete</button>}
           {canDo('add', 'india_packing') && <button className={inward ? 'btn-primary' : 'btn-gold'} onClick={() => nav(`${base}/new`)}><Plus size={16} /> New {inward ? 'inward' : 'outward'}</button>}
         </>} />
