@@ -153,3 +153,97 @@ export async function printShippingInstruction(si: Row) {
 export async function shippingInstructionPdfBytes(si: Row) {
   return (await build(si)).output('arraybuffer');
 }
+
+/** Excel copy of the draft bill (same boxes as the PDF), A4 portrait, fit to one page wide. */
+export async function downloadShippingInstructionExcel(si: Row) {
+  const ExcelJS = (await import('exceljs')).default;
+  const cs = ((si.containers as SiContainer[]) ?? []).filter((c) => c.container_no || c.seal_no || c.packages || c.gross_kg || c.net_kg);
+  const t = siTotals(cs);
+  const kind = String(si.package_kind || 'BOX').toUpperCase();
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Shipping Instruction', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } } });
+  ws.columns = [24, 22, 26, 20, 18, 18].map((width) => ({ width }));   // A..F
+  const thin = { style: 'thin' as const };
+  const border = { top: thin, left: thin, bottom: thin, right: thin };
+  const blue = { argb: 'FF1543A0' };
+  let row = 1;
+  /** Boxed cell: blue caption line + value, merged over from..to columns and `rows` rows. */
+  const put = (c1: number, c2: number, rows: number, label: string, value: unknown, opt: { bold?: boolean; size?: number; center?: boolean } = {}) => {
+    ws.mergeCells(row, c1, row + rows - 1, c2);
+    const cell = ws.getCell(row, c1);
+    const v = String(value ?? '');
+    cell.value = label
+      ? { richText: [{ text: label + '\n', font: { bold: true, size: 8, color: blue } }, { text: v, font: { bold: !!opt.bold, size: opt.size ?? 10 } }] }
+      : v;
+    if (!label) cell.font = { bold: !!opt.bold, size: opt.size ?? 10, color: opt.center ? blue : undefined };
+    cell.alignment = { vertical: 'top', horizontal: opt.center ? 'center' : 'left', wrapText: true };
+    for (let r = row; r < row + rows; r++) for (let c = c1; c <= c2; c++) ws.getCell(r, c).border = border;
+  };
+  const height = (rows: number, h: number) => { for (let r = row; r < row + rows; r++) ws.getRow(r).height = h; };
+
+  // Parties (A-C) | DRAFT BILL (D-F)
+  height(3, 95);
+  put(1, 3, 1, 'Shipper', si.shipper);
+  ws.mergeCells(row, 4, row + 1, 6);
+  const db = ws.getCell(row, 4);
+  db.value = { richText: [{ text: 'DRAFT BILL\n', font: { bold: true, size: 22, color: blue } }, { text: 'SHIPPING INSTRUCTION\n', font: { bold: true, size: 10, color: blue } }, { text: `${si.doc_no ?? ''}  ·  ${dmy(si.si_date)}`, font: { size: 9, color: { argb: 'FF555555' } } }] };
+  db.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+  for (let r = row; r <= row + 1; r++) for (let c = 4; c <= 6; c++) ws.getCell(r, c).border = border;
+  row++;
+  put(1, 3, 1, 'Consignee', si.consignee);
+  row++;
+  put(1, 3, 1, 'Notify Party', si.notify_party || 'SAME AS CONSIGNEE');
+  put(4, 6, 1, 'BL NO:', si.bl_no, { bold: true, size: 11 });
+  row++;
+
+  height(1, 32); put(1, 3, 1, 'Invoice No:', si.invoice_no, { bold: true }); put(4, 6, 1, 'Place of Receipt:', si.place_of_receipt); row++;
+  height(1, 32); put(1, 3, 1, 'Vessel and Voyage No:', si.vessel_voyage, { bold: true }); put(4, 6, 1, 'Place of Delivery:', si.place_of_delivery); row++;
+  height(1, 32); put(1, 1, 1, 'Port of Loading:', si.port_of_loading); put(2, 3, 1, 'Port of Discharge:', si.port_of_discharge); put(4, 6, 1, 'Final Destination:', si.final_destination); row++;
+
+  // Goods
+  const descLines = String(si.description ?? '').split('\n').length;
+  height(1, Math.max(170, 15 * (descLines + 2)));
+  put(1, 1, 1, 'Marks & Numbers', si.marks || defaultMarks(cs), { bold: true });
+  put(2, 4, 1, 'Number and Kind of Packages / Description of Goods', si.description, { bold: true });
+  put(5, 5, 1, 'Gross Weight', `${kg(t.gross)} KGS\n\nNET WT.\n${kg(t.net)} KGS`, { bold: true });
+  put(6, 6, 1, 'Measurement', si.measurement || '');
+  row++;
+  height(1, 32);
+  put(1, 2, 1, 'Total No. Containers / Packages:', `${containerCount(cs) || '—'}  /  ${kg(t.packages)} ${kind}`, { bold: true });
+  put(3, 4, 1, 'Movement:', si.movement);
+  put(5, 6, 1, 'Freight:', si.freight, { bold: true });
+  row += 2;
+
+  // Container list
+  const heads = ['CONTAINER NO', 'SEAL NO', `NO. OF ${kind === 'BOX' ? 'BOXES' : kind + 'S'}`, 'GR.WT / KGS', 'NET.WT / KGS'];
+  heads.forEach((h, i) => {
+    const c = ws.getCell(row, i + 1);
+    c.value = h; c.font = { bold: true, size: 9, color: blue }; c.border = border; c.alignment = { vertical: 'middle', wrapText: true };
+  });
+  ws.getRow(row).height = 22;
+  row++;
+  const body = cs.map((c) => [`${c.container_no}${c.size ? ` (1X${c.size})` : ''}`, c.seal_no, n(c.packages), n(c.gross_kg), n(c.net_kg)] as (string | number)[]);
+  body.push(['TOTAL', '', t.packages, t.gross, t.net]);
+  body.forEach((vals, k) => {
+    const last = k === body.length - 1;
+    vals.forEach((v, i) => {
+      const c = ws.getCell(row, i + 1);
+      c.value = v; c.border = border; c.font = { bold: last || i === 0, size: 10 };
+      if (i >= 2) { c.numFmt = '#,##0.###'; c.alignment = { horizontal: 'right' }; }
+    });
+    row++;
+  });
+  if (si.notes) {
+    row++;
+    const c = ws.getCell(row, 1);
+    c.value = { richText: [{ text: 'Remarks: ', font: { bold: true, size: 9, color: blue } }, { text: String(si.notes), font: { size: 9 } }] };
+    ws.mergeCells(row, 1, row, 6);
+    c.alignment = { wrapText: true, vertical: 'top' };
+  }
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = fileName(si).replace(/\.pdf$/, '.xlsx');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}

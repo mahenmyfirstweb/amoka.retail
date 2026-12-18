@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileDown, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { FileDown, FileSpreadsheet, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import { supabase, errorMessage } from '../lib/supabase';
 import type { Row } from '../lib/data';
 import { dateFmt, isoDate } from '../lib/format';
@@ -283,7 +283,7 @@ export function ShippingInstructionView() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
-  const [busy, setBusy] = useState<'' | 'pdf' | 'print'>('');
+  const [busy, setBusy] = useState<'' | 'pdf' | 'print' | 'xlsx'>('');
   const { data: si, isLoading, error } = useQuery({
     queryKey: ['shipping-instruction', id],
     queryFn: async () => {
@@ -292,13 +292,13 @@ export function ShippingInstructionView() {
       return data as Row;
     },
   });
-  async function out(kind: 'pdf' | 'print') {
+  async function out(kind: 'pdf' | 'print' | 'xlsx') {
     if (!si) return;
     setBusy(kind);
     try {
       const m = await import('./shippingInstructionPdf');
-      await (kind === 'pdf' ? m.downloadShippingInstruction(si) : m.printShippingInstruction(si));
-    } catch (e) { toast('err', `Could not make the PDF: ${(e as Error).message}`); } finally { setBusy(''); }
+      await (kind === 'pdf' ? m.downloadShippingInstruction(si) : kind === 'xlsx' ? m.downloadShippingInstructionExcel(si) : m.printShippingInstruction(si));
+    } catch (e) { toast('err', `Could not make the ${kind === 'xlsx' ? 'Excel file' : 'PDF'}: ${(e as Error).message}`); } finally { setBusy(''); }
   }
   async function remove() {
     if (!si || !confirm(`Delete shipping instruction ${si.doc_no}?`)) return;
@@ -322,7 +322,8 @@ export function ShippingInstructionView() {
         actions={<>
           <button className="btn-ghost text-rose-600" onClick={remove}><Trash2 size={15} /> Delete</button>
           <button className="btn-secondary" disabled={!!busy} onClick={() => out('print')}><Printer size={15} /> {busy === 'print' ? 'Preparing…' : 'Print'}</button>
-          <button className="btn-secondary" disabled={!!busy} onClick={() => out('pdf')}><FileDown size={15} /> {busy === 'pdf' ? 'Preparing…' : 'PDF'}</button>
+          <button className="btn-secondary" disabled={!!busy} onClick={() => out('pdf')}><FileDown size={15} /> {busy === 'pdf' ? 'Preparing…' : 'Download PDF'}</button>
+          <button className="btn-secondary" disabled={!!busy} onClick={() => out('xlsx')}><FileSpreadsheet size={15} /> {busy === 'xlsx' ? 'Preparing…' : 'Excel'}</button>
           <Link className="btn-primary" to={`/shipping-instructions/${si.id}/edit`}><Pencil size={15} /> Edit</Link>
         </>} />
       <div className="space-y-5">
