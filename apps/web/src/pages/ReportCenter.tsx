@@ -272,6 +272,16 @@ export const REPORTS: ReportDef[] = [
   { id: 'aging-sg', module: 'Accounts', name: 'Debtors & Creditors Ageing', need: 'sg_accounts', region: 'SG', to: '/sg/aging' },
   { id: 'india-pl', module: 'Accounts', name: 'Profit & Loss (India)', need: 'india_accounts', region: 'IN', to: '/gst/pl' },
   { id: 'india-bank', module: 'Accounts', name: 'Bank / Cash Book (India)', need: 'india_accounts', region: 'IN', to: '/gst/bank-book' },
+
+  // ---- India stock & export (Star Lucents India)
+  { id: 'in-stock', module: 'India Stock', name: 'Product Stock Balance (India)', need: 'india_stock', region: 'IN', to: '/india/stock' },
+  { id: 'in-inward', module: 'India Stock', name: 'Product Inward (Purchase) Register', need: 'india_stock', region: 'IN', to: '/india/purchases' },
+  { id: 'in-outward', module: 'India Stock', name: 'Product Outward (Release) Register', need: 'india_stock', region: 'IN', to: '/india/releases' },
+  { id: 'in-ledger', module: 'India Stock', name: 'Product Stock Ledger', need: 'india_stock', region: 'IN', to: '/india/ledger' },
+  { id: 'in-stickers', module: 'India Stock', name: 'Sticker Stock', need: 'india_packing', region: 'IN', to: '/india/items/stickers' },
+  { id: 'in-covers', module: 'India Stock', name: 'Packing Cover Stock', need: 'india_packing', region: 'IN', to: '/india/items/covers' },
+  { id: 'in-export-inv', module: 'Export', name: 'Commercial Invoice & Packing List Register', need: 'export_invoice', region: 'IN', to: '/export-invoices' },
+  { id: 'in-eway-inv', module: 'Export', name: 'E-way Bill Invoices', need: 'export_invoice', region: 'IN', to: '/eway-invoices' },
 ];
 export const reportKey = (id: string) => `report:${id}`;
 
@@ -417,7 +427,7 @@ async function claimReport(f: Filters) {
 export function useMyReports() {
   const { can, menuHidden } = useAuth();
   const region = (() => { try { return localStorage.getItem('amoka.region') === 'IN' ? 'IN' : 'SG'; } catch { return 'SG'; } })();
-  return REPORTS.filter((r) => can(r.need ?? 'reports') && (!r.region || r.region === region) && !menuHidden.has(reportKey(r.id)));
+  return REPORTS.filter((r) => can(r.need ?? 'reports') && (r.region ?? 'SG') === region && !menuHidden.has(reportKey(r.id)));
 }
 
 export function ReportManagement() {
